@@ -123,6 +123,13 @@ button { font-family: inherit; }
     .section-title { font-size: 22px; }
 }
 
+/* App promo */
+.app-promo { display: flex; align-items: center; gap: 12px; max-width: 760px; margin: 26px auto 0; background: linear-gradient(135deg,#6366f1,#ec4899); color: #fff; border-radius: 24px; padding: 14px 18px; box-shadow: 0 6px 0 #4338ca; border: 3px solid #fff; }
+.app-promo .ico { font-size: 40px; }
+.app-promo strong { display: block; font-size: 19px; }
+.app-promo small { display: block; font-size: 13px; font-weight: 600; opacity: .92; line-height: 1.6; }
+.app-promo .go { margin-inline-start: auto; background: #fde047; color: #1e1b4b; font-weight: 800; border-radius: 999px; padding: 6px 14px; white-space: nowrap; box-shadow: 0 3px 0 #ca8a04; }
+
 /* How it works */
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 760px; margin: 0 auto; }
 .step { background: #fff; border-radius: 22px; padding: 16px 12px; text-align: center; box-shadow: 0 4px 0 #e0e7ff; }
@@ -181,6 +188,12 @@ button { font-family: inherit; }
         <span class="perk">🖨️ قابلة للطباعة</span>
         <span class="perk">🌍 لأطفالنا في كل مكان</span>
     </div>
+
+    <a class="app-promo" href="/kids-world/app">
+        <span class="ico">🎮</span>
+        <span><strong>جديد! تطبيق «حروفي» التفاعلي</strong><small>يسمع الطفل الحرف، يكتبه بإصبعه، ويلعب ويربح نجوم ⭐ — جرّبوه مجانًا</small></span>
+        <span class="go">جرّب ←</span>
+    </a>
 
     <h2 class="section-title" id="books"><span>📚 الكتب</span></h2>
     {% if books %}

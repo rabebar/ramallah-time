@@ -489,6 +489,12 @@ def kids_world_page():
     )
 
 
+@kids_bp.get('/kids-world/app')
+def kids_app():
+    """«حروفي» interactive letters web app (trial: first letters unlocked)."""
+    return render_template('kids_app.html')
+
+
 @kids_bp.get('/kids-world/cover/<int:item_id>')
 def cover(item_id):
     conn = get_db_connection()

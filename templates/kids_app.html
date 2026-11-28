@@ -1,0 +1,361 @@
+{% raw %}<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#7dd3fc">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>حروفي — عالم الأطفال</title>
+<meta name="description" content="تطبيق حروفي من عالم الأطفال: يتعلّم الطفل الحروف العربية بالصوت والكتابة بالإصبع والألعاب.">
+<style>
+@font-face { font-family: B; src: url('/static/kids/baloo.ttf'); font-weight: 400 800; font-display: block; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body { font-family: B, system-ui, sans-serif; color: #1e1b4b; overflow: hidden; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(circle at 20% 20%, rgba(255,255,255,.7) 0 2px, transparent 3px) 0 0/26px 26px, linear-gradient(180deg,#bae6fd,#fef9c3); }
+button { font-family: inherit; border: 0; cursor: pointer; color: inherit; }
+.screen { position: absolute; inset: 0; display: none; flex-direction: column; padding: 14px 16px 18px; max-width: 560px; margin: 0 auto; }
+.screen.on { display: flex; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; }
+.round { width: 46px; height: 46px; border-radius: 50%; background: #fff; font-size: 22px; box-shadow: 0 3px 0 #c7d2fe; display: grid; place-items: center; }
+.stars { background: #fff; border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: 18px; box-shadow: 0 3px 0 #fde68a; }
+.dots { display: flex; gap: 6px; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 2px #c7d2fe; }
+.dots i.on { background: var(--c); box-shadow: none; }
+
+/* Home */
+.hello { text-align: center; margin-top: 6px; }
+.hello h1 { font-size: 40px; line-height: 1.1; color: #1e3a8a; }
+.hello h1 span { color: #ea580c; }
+.hello p { font-weight: 700; color: #475569; margin-top: 4px; }
+.kids { display: flex; justify-content: center; gap: 22px; margin: 14px 0 8px; }
+.kids img { width: 86px; height: 86px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 4px 0 #f472b6; animation: bob 3s ease-in-out infinite; }
+.kids img:last-child { animation-delay: 1.2s; }
+@keyframes bob { 50% { transform: translateY(-6px); } }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; overflow-y: auto; padding: 8px 2px 14px; flex: 1; }
+.tile { aspect-ratio: 1; border-radius: 20px; background: var(--c); color: #fff; font-size: 40px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 5px 0 var(--d); position: relative; line-height: 1.5; }
+.tile.locked { background: #e2e8f0; color: #94a3b8; box-shadow: 0 5px 0 #cbd5e1; }
+.tile .badge { position: absolute; top: -6px; left: -6px; font-size: 18px; line-height: 1; }
+.tile:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--d); }
+.soon { text-align: center; font-weight: 700; color: #64748b; font-size: 14px; }
+
+/* Lesson */
+.card { background: #fff; border-radius: 26px; padding: 16px; box-shadow: 0 6px 0 var(--d), 0 12px 30px rgba(30,27,75,.12); }
+.big { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.bigtile { align-self: center; width: 170px; height: 170px; border-radius: 40px; background: var(--c); color: #fff; font-size: 110px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 8px 0 var(--d); line-height: 1.6; }
+.bigtile:active, .wordcard:active { transform: scale(.97); }
+.hint { text-align: center; font-weight: 700; color: #475569; }
+.wordcard { display: flex; align-items: center; gap: 12px; }
+.wordcard .art { width: 44%; flex-shrink: 0; }
+.wordcard .art svg { width: 100%; display: block; border-radius: 16px; }
+.wordcard { text-align: right; }
+.wordcard .w { font-size: 42px; font-weight: 800; line-height: 1.2; }
+.wordcard .w span { color: var(--c); }
+.fact { font-size: 15px; font-weight: 600; color: #475569; line-height: 1.7; margin-top: 4px; }
+.next { align-self: stretch; background: #22c55e; color: #fff; font-size: 24px; font-weight: 800; border-radius: 999px; padding: 12px; box-shadow: 0 5px 0 #15803d; }
+.next:active { transform: translateY(3px); box-shadow: 0 2px 0 #15803d; }
+.speaker { display: flex; align-items: center; gap: 10px; }
+.speaker img { width: 54px; height: 54px; border-radius: 50%; border: 3px solid var(--c); }
+.speaker div { background: #fff; border-radius: 18px; padding: 8px 14px; font-weight: 700; font-size: 17px; box-shadow: 0 3px 0 #e0e7ff; }
+
+/* Trace */
+.tracebox { position: relative; flex: 1; min-height: 260px; background: #fff; border-radius: 26px; box-shadow: 0 6px 0 var(--d); overflow: hidden; touch-action: none; }
+.tracebox canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.row { display: flex; gap: 10px; }
+.row button { flex: 1; }
+.ghost { background: #fff; border-radius: 999px; padding: 10px; font-size: 20px; font-weight: 800; box-shadow: 0 4px 0 #c7d2fe; }
+
+/* Bubbles */
+.pond { position: relative; flex: 1; border-radius: 26px; overflow: hidden; background: linear-gradient(180deg,#e0f2fe,#bae6fd); box-shadow: 0 6px 0 var(--d); }
+.bub { position: absolute; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font-size: 38px; font-weight: 800; color: #1e1b4b; line-height: 1.6;
+  background: radial-gradient(circle at 30% 30%, #fff 0 12%, rgba(255,255,255,.7) 13% 30%, var(--bc) 70%); box-shadow: inset 0 -6px 0 rgba(0,0,0,.08); }
+.bub.pop { animation: pop .35s forwards; }
+@keyframes pop { to { transform: scale(1.6); opacity: 0; } }
+.bub.no { animation: shake .4s; }
+@keyframes shake { 25% { margin-left: -8px; } 75% { margin-left: 8px; } }
+.count { font-size: 20px; font-weight: 800; text-align: center; }
+
+/* Pictures */
+.pics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; flex: 1; align-content: center; }
+.pic { background: #fff; border-radius: 20px; padding: 8px; box-shadow: 0 5px 0 #c7d2fe; }
+.pic svg { width: 100%; display: block; border-radius: 14px; }
+.pic.ok { box-shadow: 0 0 0 5px #22c55e; }
+.pic.no { animation: shake .4s; opacity: .5; }
+
+/* Done */
+.done { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; }
+.done .medal { font-size: 96px; animation: bob 2s infinite; }
+.done h2 { font-size: 36px; }
+.done p { font-weight: 700; color: #475569; font-size: 18px; }
+.toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%) scale(.6); opacity: 0; background: #fff; border-radius: 26px; padding: 18px 28px; font-size: 32px; font-weight: 800;
+  box-shadow: 0 8px 0 #fbbf24, 0 20px 40px rgba(0,0,0,.2); transition: .25s; pointer-events: none; z-index: 10; }
+.toast.on { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+.confetti { position: fixed; top: -20px; width: 10px; height: 14px; z-index: 9; pointer-events: none; animation: fall 1.6s linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+.voice-note { font-size: 12px; color: #94a3b8; text-align: center; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<section class="screen on" id="home">
+  <div class="bar">
+    <a class="round" href="/kids-world" aria-label="رجوع">🏠</a>
+    <div class="stars">⭐ <span class="starCount">0</span></div>
+  </div>
+  <div class="hello">
+    <h1>حروفي <span>العربية</span></h1>
+    <p>تعلّم الحروف مع يامن وشام 🎈</p>
+  </div>
+  <div class="kids"><img src="/static/kids/yamen.webp" alt="يامن"><img src="/static/kids/sham.webp" alt="شام"></div>
+  <div class="grid" id="grid"></div>
+  <p class="soon">نسخة تجريبية: ٣ حروف متاحة 🔓 والباقي قريبًا</p>
+</section>
+
+<section class="screen" id="listen">
+  <div class="bar"><button class="round" data-home>✕</button><div class="dots"></div><div class="stars">⭐ <span class="starCount">0</span></div></div>
+  <div class="big">
+    <div class="speaker"><img class="spk" alt=""><div class="say"></div></div>
+    <button class="bigtile" id="bigTile"></button>
+    <p class="hint">👆 اضغط على الحرف لتسمعه</p>
+    <button class="card wordcard" id="wordCard"><span class="art"></span><span><div class="w"></div><div class="fact"></div></span></button>
+  </div>
+  <button class="next" data-step="trace">يلّا نكتب ✍️</button>
+</section>
+
+<section class="screen" id="trace">
+  <div class="bar"><button class="round" data-home>✕</button><div class="dots"></div><div class="stars">⭐ <span class="starCount">0</span></div></div>
+  <div class="speaker" style="margin:8px 0"><img class="spk" alt=""><div>مرّر إصبعك فوق الحرف ✍️</div></div>
+  <div class="tracebox" id="traceBox"><canvas id="guide"></canvas><canvas id="ink"></canvas></div>
+  <div class="row" style="margin-top:12px"><button class="ghost" id="clearBtn">🧽 امسح</button><button class="ghost" id="checkBtn" style="background:#22c55e;color:#fff;box-shadow:0 4px 0 #15803d">✔️ خلّصت</button></div>
+</section>
+
+<section class="screen" id="bubbles">
+  <div class="bar"><button class="round" data-home>✕</button><div class="dots"></div><div class="stars">⭐ <span class="starCount">0</span></div></div>
+  <div class="speaker" style="margin:8px 0"><img class="spk" alt=""><div class="say2"></div></div>
+  <div class="pond" id="pond"></div>
+  <div class="count" id="bubCount" style="margin-top:10px"></div>
+</section>
+
+<section class="screen" id="pictures">
+  <div class="bar"><button class="round" data-home>✕</button><div class="dots"></div><div class="stars">⭐ <span class="starCount">0</span></div></div>
+  <div class="speaker" style="margin:8px 0"><img class="spk" alt=""><div class="say3"></div></div>
+  <div class="pics" id="pics"></div>
+</section>
+
+<section class="screen" id="done">
+  <div class="bar"><button class="round" data-home>✕</button><div></div><div class="stars">⭐ <span class="starCount">0</span></div></div>
+  <div class="done">
+    <div class="medal">🏅</div>
+    <h2 id="doneTitle"></h2>
+    <p>ربحت ٣ نجوم جديدة ⭐⭐⭐</p>
+  </div>
+  <button class="next" id="nextLetter">الحرف التالي ➜</button>
+  <button class="ghost" data-home style="margin-top:10px">🏠 كل الحروف</button>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const LETTERS = [{"key": "أ", "name": "الألف", "first": "أ", "rest": "رْوَاد", "fact": "أرواد جزيرة صغيرة قرب مدينة طرطوس، وهي الجزيرة الوحيدة المسكونة في سوريا. أهلها صيادون مهرة يصنعون القوارب الخشبية.", "bubble": "أنا شام! هيا نبدأ رحلتنا من جزيرة أرواد 🌊", "speak": "أرْوَاد"}, {"key": "ب", "name": "الباء", "first": "ب", "rest": "ُوظَة", "fact": "بوظة الشام مشهورة في سوق الحميدية بدمشق، تُصنع من الحليب والقشطة وتُدَقّ باليد بمطرقة خشبية، ثم تُغطّى بالفستق الحلبي.", "bubble": "أنا يامن! من بحر أرواد إلى أطيب بوظة في الشام 🍦", "speak": "بُوظَة"}, {"key": "ت", "name": "التاء", "first": "ت", "rest": "َدْمُر", "fact": "تدمر مدينة أثرية قديمة في وسط سوريا، فيها أعمدة حجرية طويلة بناها الناس قبل آلاف السنين.", "bubble": "شوف يا شام، هالأعمدة أطول من بيتنا! 🏛️", "speak": "تَدْمُر"}, {"key": "ث", "name": "الثاء", "first": "ث", "rest": "َلْج", "fact": "في الشتاء يغطّي الثلج الأبيض قمّة جبل الشيخ، وهو أعلى جبل في سوريا. ويلعب الأطفال بكرات الثلج ويصنعون رجل الثلج.", "bubble": "برررر! يلّا نعمل رجل ثلج ⛄", "speak": "ثَلْج"}, {"key": "ج", "name": "الجيم", "first": "ج", "rest": "َبَل", "fact": "جبل قاسيون يطلّ على مدينة دمشق، ومن فوقه نرى أضواء المدينة تلمع في الليل مثل النجوم.", "bubble": "من فوق جبل قاسيون الشام كلها بتلمع! ✨", "speak": "جَبَل"}, {"key": "ح", "name": "الحاء", "first": "ح", "rest": "َلَب", "fact": "حلب من أقدم المدن في العالم، فيها أسواق مسقوفة طويلة، وهي مشهورة بالصابون والفستق والطعام الطيّب.", "bubble": "جدّي بيحكيلي عن أسواق حلب الطويلة 🏙️", "speak": "حَلَب"}, {"key": "خ", "name": "الخاء", "first": "خ", "rest": "ُبْز", "fact": "الخبز العربي الطازج يُخبز في الأفران كل صباح، ونأكله مع الزعتر وزيت الزيتون على الفطور.", "bubble": "ريحة الخبز الطازة بتفتح النفس! 🥖", "speak": "خُبْز"}, {"key": "د", "name": "الدال", "first": "د", "rest": "َبْكَة", "fact": "الدبكة رقصة شعبية يمسك فيها الأصدقاء أيدي بعضهم، ويدقّون الأرض بأقدامهم معًا في الأعراس والأفراح.", "bubble": "يلّا نمسك إيدين بعض ونرقص دبكة! 💃🕺", "speak": "دَبْكَة"}, {"key": "ذ", "name": "الذال", "first": "ذ", "rest": "ُرَة", "fact": "في الصيف يبيع الباعة عرانيس الذرة المشويّة والمسلوقة في الشوارع والحدائق، ويحبّها الصغار والكبار.", "bubble": "عرنوس ذرة سخن مع شوية ملح… طيّب! 🌽", "speak": "ذُرَة"}, {"key": "ر", "name": "الراء", "first": "ر", "rest": "ُمّان", "fact": "الرمّان السوري حلو وحامض، ومن عصيره نصنع دبس الرمّان الذي يعطي الطعام طعمًا لذيذًا.", "bubble": "حبّات الرمّان حمرا مثل الجواهر! 💎", "speak": "رُمّان"}, {"key": "ز", "name": "الزاي", "first": "ز", "rest": "َيْتون", "fact": "أشجار الزيتون تعيش مئات السنين، ومن ثمارها الخضراء والسوداء نصنع زيت الزيتون.", "bubble": "سيتي بتقول: الزيتون شجرة مباركة 🌿", "speak": "زَيْتون"}, {"key": "س", "name": "السين", "first": "س", "rest": "ُوق", "fact": "سوق الحميدية في دمشق سوق طويل مسقوف، فيه محلات الملابس والحلويات والألعاب، ويزدحم بالناس قبل العيد.", "bubble": "بالسوق في ألعاب وحلويات كتير! 🛍️", "speak": "سُوق"}, {"key": "ش", "name": "الشين", "first": "ش", "rest": "َام", "fact": "أهل سوريا يسمّون مدينة دمشق «الشام»، وبيوتها القديمة فيها ساحة وسطها نافورة ماء وشجرة ليمون… وشام أيضًا اسم صديقتنا!", "bubble": "اسمي شام، مثل أجمل مدينة! 💖", "speak": "شَام"}, {"key": "ص", "name": "الصاد", "first": "ص", "rest": "َابون", "fact": "صابون الغار الحلبي يُصنع من زيت الزيتون وزيت الغار، ويُترك ليجفّ شهورًا طويلة قبل أن نغسل به أيدينا.", "bubble": "نغسل إيدينا بالصابون قبل الأكل 🧼", "speak": "صَابون"}, {"key": "ض", "name": "الضاد", "first": "ض", "rest": "َيْعَة", "fact": "الضيعة هي القرية بلهجة أهل الشام، فيها البيوت الصغيرة والبساتين والدجاج، والهواء فيها نظيف وجميل.", "bubble": "بالصيف منروح عالضيعة عند جدّو 🐓", "speak": "ضَيْعَة"}, {"key": "ط", "name": "الطاء", "first": "ط", "rest": "َرْطوس", "fact": "طرطوس مدينة على شاطئ البحر المتوسط، ومنها تخرج القوارب الصغيرة إلى جزيرة أرواد.", "bubble": "رجعنا للبحر! من طرطوس بنروح لأرواد 🚤", "speak": "طَرْطوس"}, {"key": "ظ", "name": "الظاء", "first": "ظ", "rest": "َبْي", "fact": "الظبي حيوان رشيق وسريع يشبه الغزال، كان يعيش قديمًا في بادية الشام ويركض بين الرمال.", "bubble": "الظبي أسرع منّي ومن يامن! 🦌", "speak": "ظَبْي"}, {"key": "ع", "name": "العين", "first": "ع", "rest": "ِنَب", "fact": "في الصيف تتدلّى عناقيد العنب من الدوالي فوق ساحات البيوت، فنقطفها ونأكلها باردة.", "bubble": "عنقود عنب من دالية جدّتي 🍇", "speak": "عِنَب"}, {"key": "غ", "name": "الغين", "first": "غ", "rest": "ُوطَة", "fact": "غوطة دمشق بساتين خضراء واسعة حول المدينة، فيها أشجار المشمش والجوز، ويسقيها نهر بردى.", "bubble": "بالربيع الغوطة كلها خضرا وزهر! 🌳", "speak": "غُوطَة"}, {"key": "ف", "name": "الفاء", "first": "ف", "rest": "ُسْتُق", "fact": "الفستق الحلبي أخضر ولذيذ، ونزيّن به الحلويات الشامية مثل البقلاوة والمعمول والبوظة.", "bubble": "فستق حلبي أخضر… بيشهّي! 💚", "speak": "فُسْتُق"}, {"key": "ق", "name": "القاف", "first": "ق", "rest": "َلْعَة", "fact": "قلعة حلب قلعة ضخمة فوق تلّ عالٍ في وسط المدينة، يصعد الناس إليها على جسر حجري طويل.", "bubble": "تخيّلي نكون فرسان بالقلعة! 🏰", "speak": "قَلْعَة"}, {"key": "ك", "name": "الكاف", "first": "ك", "rest": "ُبّة", "fact": "الكبّة أكلة شامية مشهورة تُصنع من البرغل واللحم، ولها أشكال كثيرة: مقليّة ومشويّة وباللبن.", "bubble": "ماما بتعمل أطيب كبّة بالعالم! 😋", "speak": "كُبّة"}, {"key": "ل", "name": "اللام", "first": "ل", "rest": "َيْمون", "fact": "شجرة الليمون تزيّن ساحات البيوت الدمشقية القديمة، وعصير الليمون بالنعناع مشروب الصيف المنعش.", "bubble": "ليموناضة بالنعناع… يا سلام! 🍋", "speak": "لَيْمون"}, {"key": "م", "name": "الميم", "first": "م", "rest": "َعْمول", "fact": "المعمول حلوى العيد، نحشوه بالتمر أو الجوز أو الفستق، ونزيّنه بقالب خشبي له نقوش جميلة.", "bubble": "العيد بلا معمول ما بيصير عيد! 🌙", "speak": "مَعْمول"}, {"key": "ن", "name": "النون", "first": "ن", "rest": "َاعُورَة", "fact": "نواعير حماة دواليب خشبية ضخمة ترفع الماء من نهر العاصي، وتُصدر وهي تدور صوتًا جميلًا كالغناء.", "bubble": "اسمعي! الناعورة عم تغنّي 🎵", "speak": "نَاعُورَة"}, {"key": "ه", "name": "الهاء", "first": "ه", "rest": "َرِيسَة", "fact": "الهريسة حلوى شامية من السميد والسمن والقطر، تُقطّع مربّعات وتُزيّن بحبّة لوز فوق كل قطعة.", "bubble": "قطعة هريسة مع كاسة شاي 😋", "speak": "هَرِيسَة"}, {"key": "و", "name": "الواو", "first": "و", "rest": "َرْدَة", "fact": "الوردة الشامية وردة وردية عطرة جدًا، يُصنع منها ماء الورد والمربّى، واسمها معروف في العالم كله.", "bubble": "ريحة الوردة الشامية بتجنّن! 🌹", "speak": "وَرْدَة"}, {"key": "ي", "name": "الياء", "first": "ي", "rest": "َاسَمِين", "fact": "الياسمين الشامي زهر أبيض صغير يعطّر بيوت دمشق وحاراتها، ويرمز إلى الجمال واللطف.", "bubble": "وصلنا لآخر حرف! والياسمين هدية إلنا 🤍", "speak": "يَاسَمِين"}];
+const ART = {"أ": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#bae6fd\"/>\n<circle cx=\"200\" cy=\"34\" r=\"18\" fill=\"#fde047\"/>\n<path d=\"M0 112 Q20 104 40 112 T80 112 T120 112 T160 112 T200 112 T240 112 V170 H0Z\" fill=\"#38bdf8\"/>\n<ellipse cx=\"112\" cy=\"116\" rx=\"78\" ry=\"16\" fill=\"#fcd34d\"/>\n<rect x=\"62\" y=\"80\" width=\"26\" height=\"30\" rx=\"3\" fill=\"#fde68a\" stroke=\"#b45309\" stroke-width=\"2\"/>\n<rect x=\"92\" y=\"72\" width=\"30\" height=\"38\" rx=\"3\" fill=\"#fef3c7\" stroke=\"#b45309\" stroke-width=\"2\"/>\n<path d=\"M90 74 L107 60 L124 74Z\" fill=\"#ef4444\"/>\n<rect x=\"128\" y=\"84\" width=\"22\" height=\"26\" rx=\"3\" fill=\"#fde68a\" stroke=\"#b45309\" stroke-width=\"2\"/>\n<rect x=\"160\" y=\"52\" width=\"12\" height=\"58\" fill=\"#fff\" stroke=\"#334155\" stroke-width=\"2\"/>\n<rect x=\"160\" y=\"64\" width=\"12\" height=\"8\" fill=\"#ef4444\"/><rect x=\"160\" y=\"84\" width=\"12\" height=\"8\" fill=\"#ef4444\"/>\n<path d=\"M156 52 L166 40 L176 52Z\" fill=\"#334155\"/>\n<path d=\"M20 140 h44 l-8 12 h-28z\" fill=\"#f97316\"/><path d=\"M42 140 V112 L58 136Z\" fill=\"#fff\" stroke=\"#64748b\" stroke-width=\"1.5\"/>\n<path d=\"M0 150 Q20 142 40 150 T80 150 T120 150 T160 150 T200 150 T240 150\" stroke=\"#e0f2fe\" stroke-width=\"3\" fill=\"none\"/></svg>", "ب": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#fce7f3\"/>\n<circle cx=\"40\" cy=\"36\" r=\"5\" fill=\"#f9a8d4\"/><circle cx=\"205\" cy=\"128\" r=\"6\" fill=\"#f9a8d4\"/>\n<path d=\"M92 92 L120 162 L148 92Z\" fill=\"#f59e0b\" stroke=\"#b45309\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/>\n<path d=\"M100 100 L140 100 M106 116 L134 116 M112 132 L128 132 M104 96 L128 150 M136 96 L112 150\" stroke=\"#b45309\" stroke-width=\"1.6\"/>\n<circle cx=\"120\" cy=\"80\" r=\"32\" fill=\"#fffbeb\" stroke=\"#e5e7eb\" stroke-width=\"2\"/>\n<circle cx=\"120\" cy=\"46\" r=\"24\" fill=\"#bbf7d0\" stroke=\"#86efac\" stroke-width=\"2\"/>\n<g fill=\"#15803d\"><circle cx=\"108\" cy=\"42\" r=\"3\"/><circle cx=\"124\" cy=\"36\" r=\"3\"/><circle cx=\"130\" cy=\"50\" r=\"3\"/><circle cx=\"114\" cy=\"54\" r=\"3\"/></g>\n<g fill=\"#16a34a\"><circle cx=\"98\" cy=\"72\" r=\"2.6\"/><circle cx=\"112\" cy=\"84\" r=\"2.6\"/><circle cx=\"132\" cy=\"74\" r=\"2.6\"/><circle cx=\"142\" cy=\"86\" r=\"2.6\"/><circle cx=\"122\" cy=\"96\" r=\"2.6\"/></g>\n<path d=\"M150 20 l4 8 8 4 -8 4 -4 8 -4 -8 -8 -4 8 -4z\" fill=\"#fde047\"/></svg>", "ت": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#fef3c7\"/>\n<circle cx=\"196\" cy=\"34\" r=\"17\" fill=\"#fb923c\"/>\n<path d=\"M0 128 Q60 112 120 126 T240 122 V170 H0Z\" fill=\"#fcd34d\"/>\n<rect x=\"40\" y=\"112\" width=\"160\" height=\"10\" rx=\"2\" fill=\"#d6a15c\"/>\n<g fill=\"#e7c08a\" stroke=\"#a16207\" stroke-width=\"2\">\n<rect x=\"50\" y=\"56\" width=\"14\" height=\"56\"/><rect x=\"82\" y=\"44\" width=\"14\" height=\"68\"/><rect x=\"114\" y=\"44\" width=\"14\" height=\"68\"/>\n<rect x=\"146\" y=\"44\" width=\"14\" height=\"68\"/><rect x=\"178\" y=\"60\" width=\"14\" height=\"52\"/></g>\n<rect x=\"76\" y=\"34\" width=\"90\" height=\"10\" fill=\"#d6a15c\" stroke=\"#a16207\" stroke-width=\"2\"/>\n<path d=\"M30 150 h14 M180 146 h20\" stroke=\"#ca8a04\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg>", "ث": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#e0f2fe\"/>\n<path d=\"M0 140 L70 52 L110 92 L150 40 L240 140Z\" fill=\"#94a3b8\"/>\n<path d=\"M58 67 L70 52 L84 70 L76 66 L68 74Z M138 56 L150 40 L166 60 L156 56 L148 64Z\" fill=\"#fff\"/>\n<path d=\"M0 140 H240 V170 H0Z\" fill=\"#f8fafc\"/>\n<circle cx=\"188\" cy=\"132\" r=\"18\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/>\n<circle cx=\"188\" cy=\"104\" r=\"13\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"2\"/>\n<circle cx=\"184\" cy=\"101\" r=\"1.8\" fill=\"#1e293b\"/><circle cx=\"192\" cy=\"101\" r=\"1.8\" fill=\"#1e293b\"/>\n<path d=\"M188 106 l9 2 -9 2z\" fill=\"#f97316\"/><path d=\"M178 92 h20 v-10 h-20z\" fill=\"#ef4444\"/>\n<g fill=\"#fff\"><circle cx=\"30\" cy=\"30\" r=\"3\"/><circle cx=\"60\" cy=\"20\" r=\"2.5\"/><circle cx=\"110\" cy=\"26\" r=\"3\"/><circle cx=\"210\" cy=\"24\" r=\"3\"/><circle cx=\"20\" cy=\"80\" r=\"2.5\"/><circle cx=\"225\" cy=\"70\" r=\"2.5\"/></g></svg>", "ج": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#1e1b4b\"/>\n<circle cx=\"196\" cy=\"34\" r=\"14\" fill=\"#fef9c3\"/><circle cx=\"202\" cy=\"30\" r=\"12\" fill=\"#1e1b4b\"/>\n<g fill=\"#fde047\"><circle cx=\"40\" cy=\"30\" r=\"2\"/><circle cx=\"90\" cy=\"20\" r=\"1.6\"/><circle cx=\"140\" cy=\"40\" r=\"2\"/><circle cx=\"230\" cy=\"60\" r=\"1.6\"/></g>\n<path d=\"M0 110 Q60 50 130 80 T240 96 V170 H0Z\" fill=\"#4c1d95\"/>\n<path d=\"M0 130 H240 V170 H0Z\" fill=\"#312e81\"/>\n<g fill=\"#fde047\"><rect x=\"14\" y=\"138\" width=\"4\" height=\"4\"/><rect x=\"34\" y=\"144\" width=\"4\" height=\"4\"/><rect x=\"58\" y=\"136\" width=\"4\" height=\"4\"/><rect x=\"82\" y=\"148\" width=\"4\" height=\"4\"/>\n<rect x=\"106\" y=\"140\" width=\"4\" height=\"4\"/><rect x=\"130\" y=\"150\" width=\"4\" height=\"4\"/><rect x=\"154\" y=\"138\" width=\"4\" height=\"4\"/><rect x=\"178\" y=\"146\" width=\"4\" height=\"4\"/>\n<rect x=\"200\" y=\"140\" width=\"4\" height=\"4\"/><rect x=\"222\" y=\"150\" width=\"4\" height=\"4\"/><rect x=\"70\" y=\"116\" width=\"3\" height=\"3\"/><rect x=\"120\" y=\"96\" width=\"3\" height=\"3\"/></g></svg>", "ح": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#ffedd5\"/>\n<circle cx=\"40\" cy=\"36\" r=\"15\" fill=\"#fbbf24\"/>\n<path d=\"M0 130 H240 V170 H0Z\" fill=\"#d6a15c\"/>\n<g fill=\"#f5d0a9\" stroke=\"#92400e\" stroke-width=\"2\">\n<rect x=\"20\" y=\"96\" width=\"40\" height=\"34\"/><rect x=\"66\" y=\"84\" width=\"46\" height=\"46\"/><rect x=\"150\" y=\"92\" width=\"40\" height=\"38\"/><rect x=\"194\" y=\"104\" width=\"30\" height=\"26\"/></g>\n<path d=\"M66 84 Q89 52 112 84Z\" fill=\"#16a34a\" stroke=\"#92400e\" stroke-width=\"2\"/>\n<rect x=\"124\" y=\"46\" width=\"14\" height=\"84\" fill=\"#f5d0a9\" stroke=\"#92400e\" stroke-width=\"2\"/>\n<path d=\"M120 46 h22 l-11 -16z\" fill=\"#16a34a\" stroke=\"#92400e\" stroke-width=\"2\"/>\n<g fill=\"#92400e\"><rect x=\"30\" y=\"106\" width=\"8\" height=\"10\" rx=\"4\"/><rect x=\"82\" y=\"100\" width=\"10\" height=\"14\" rx=\"5\"/><rect x=\"164\" y=\"104\" width=\"10\" height=\"12\" rx=\"5\"/></g></svg>", "خ": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#fef3c7\"/>\n<ellipse cx=\"120\" cy=\"140\" rx=\"96\" ry=\"18\" fill=\"#a16207\"/>\n<ellipse cx=\"96\" cy=\"112\" rx=\"58\" ry=\"28\" fill=\"#fcd9a6\" stroke=\"#b45309\" stroke-width=\"2.5\"/>\n<ellipse cx=\"146\" cy=\"100\" rx=\"58\" ry=\"28\" fill=\"#fde2b8\" stroke=\"#b45309\" stroke-width=\"2.5\"/>\n<g fill=\"#c2410c\" opacity=\".55\"><circle cx=\"128\" cy=\"92\" r=\"4\"/><circle cx=\"154\" cy=\"104\" r=\"3\"/><circle cx=\"170\" cy=\"92\" r=\"4\"/><circle cx=\"80\" cy=\"110\" r=\"3\"/><circle cx=\"96\" cy=\"120\" r=\"4\"/></g>\n<path d=\"M60 40 q10 -14 0 -24 M84 44 q10 -14 0 -24 M108 40 q10 -14 0 -24\" stroke=\"#94a3b8\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/></svg>", "د": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#fef2f2\"/>\n<path d=\"M0 140 H240 V170 H0Z\" fill=\"#fecaca\"/><circle cx=\"50\" cy=\"60\" r=\"11\" fill=\"#fcd9b6\" stroke=\"#7c2d12\" stroke-width=\"1.5\"/>\n<path d=\"M38 78 h24 l6 40 h-36z\" fill=\"#ef4444\"/>\n<path d=\"M44 118 l-6 26 M56 118 l6 26\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/><circle cx=\"100\" cy=\"60\" r=\"11\" fill=\"#fcd9b6\" stroke=\"#7c2d12\" stroke-width=\"1.5\"/>\n<path d=\"M88 78 h24 l6 40 h-36z\" fill=\"#0ea5e9\"/>\n<path d=\"M94 118 l-6 26 M106 118 l6 26\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/><circle cx=\"150\" cy=\"60\" r=\"11\" fill=\"#fcd9b6\" stroke=\"#7c2d12\" stroke-width=\"1.5\"/>\n<path d=\"M138 78 h24 l6 40 h-36z\" fill=\"#22c55e\"/>\n<path d=\"M144 118 l-6 26 M156 118 l6 26\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/><circle cx=\"200\" cy=\"60\" r=\"11\" fill=\"#fcd9b6\" stroke=\"#7c2d12\" stroke-width=\"1.5\"/>\n<path d=\"M188 78 h24 l6 40 h-36z\" fill=\"#a855f7\"/>\n<path d=\"M194 118 l-6 26 M206 118 l6 26\" stroke=\"#1e293b\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n<path d=\"M38 88 Q75 96 112 88 Q125 84 138 88 Q175 96 212 88\" stroke=\"#fcd9b6\" stroke-width=\"5\" fill=\"none\" stroke-linecap=\"round\"/>\n<g fill=\"#f59e0b\"><circle cx=\"20\" cy=\"30\" r=\"4\"/><circle cx=\"120\" cy=\"20\" r=\"4\"/><circle cx=\"224\" cy=\"30\" r=\"4\"/></g></svg>", "ذ": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#ecfccb\"/>\n<g transform=\"rotate(-25 120 85)\">\n<path d=\"M70 70 Q60 85 70 100 L170 100 Q180 85 170 70Z\" fill=\"#facc15\" stroke=\"#a16207\" stroke-width=\"2.5\"/>\n<g stroke=\"#ca8a04\" stroke-width=\"1.5\"><path d=\"M80 70 v30 M92 70 v30 M104 70 v30 M116 70 v30 M128 70 v30 M140 70 v30 M152 70 v30 M164 72 v26\"/><path d=\"M70 85 h102\"/></g>\n<path d=\"M168 72 Q200 50 214 70 Q196 74 180 86 Q200 96 214 102 Q196 118 168 98Z\" fill=\"#4ade80\" stroke=\"#15803d\" stroke-width=\"2\"/>\n</g></svg>", "ر": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#fee2e2\"/>\n<circle cx=\"116\" cy=\"94\" r=\"50\" fill=\"#dc2626\" stroke=\"#7f1d1d\" stroke-width=\"3\"/>\n<path d=\"M104 46 l4 -14 6 10 6 -10 4 14z\" fill=\"#b91c1c\" stroke=\"#7f1d1d\" stroke-width=\"2\"/>\n<path d=\"M150 96 a40 40 0 0 1 -40 40\" stroke=\"#fca5a5\" stroke-width=\"5\" fill=\"none\" stroke-linecap=\"round\"/>\n<g fill=\"#fecdd3\" stroke=\"#be123c\" stroke-width=\"1.2\"><circle cx=\"186\" cy=\"120\" r=\"6\"/><circle cx=\"200\" cy=\"132\" r=\"6\"/><circle cx=\"184\" cy=\"138\" r=\"6\"/><circle cx=\"204\" cy=\"114\" r=\"5\"/></g></svg>", "ز": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#f0fdf4\"/>\n<path d=\"M24 140 Q120 60 220 30\" stroke=\"#78350f\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\"/>\n<g fill=\"#86efac\" stroke=\"#15803d\" stroke-width=\"2\">\n<ellipse cx=\"70\" cy=\"100\" rx=\"22\" ry=\"8\" transform=\"rotate(-40 70 100)\"/><ellipse cx=\"96\" cy=\"70\" rx=\"22\" ry=\"8\" transform=\"rotate(30 96 70)\"/>\n<ellipse cx=\"140\" cy=\"66\" rx=\"22\" ry=\"8\" transform=\"rotate(-40 140 66)\"/><ellipse cx=\"166\" cy=\"40\" rx=\"22\" ry=\"8\" transform=\"rotate(30 166 40)\"/>\n<ellipse cx=\"196\" cy=\"56\" rx=\"20\" ry=\"7\" transform=\"rotate(-20 196 56)\"/></g>\n<g fill=\"#3f6212\" stroke=\"#1a2e05\" stroke-width=\"1.5\"><ellipse cx=\"108\" cy=\"100\" rx=\"11\" ry=\"15\"/><ellipse cx=\"128\" cy=\"96\" rx=\"11\" ry=\"15\"/><ellipse cx=\"180\" cy=\"74\" rx=\"10\" ry=\"14\"/></g>\n<g fill=\"#4d7c0f\"><ellipse cx=\"60\" cy=\"140\" rx=\"9\" ry=\"12\"/></g></svg>", "س": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#ede9fe\"/>\n<path d=\"M20 160 V60 Q120 0 220 60 V160\" fill=\"#c4b5fd\" stroke=\"#6d28d9\" stroke-width=\"3\"/>\n<path d=\"M40 160 V74 Q120 26 200 74 V160Z\" fill=\"#f5f3ff\"/>\n<g fill=\"#fde68a\" stroke=\"#92400e\" stroke-width=\"1.5\"><rect x=\"44\" y=\"96\" width=\"34\" height=\"30\"/><rect x=\"162\" y=\"96\" width=\"34\" height=\"30\"/></g>\n<g fill=\"#fb7185\"><rect x=\"48\" y=\"100\" width=\"8\" height=\"10\"/><rect x=\"60\" y=\"102\" width=\"8\" height=\"8\"/></g>\n<g fill=\"#38bdf8\"><circle cx=\"170\" cy=\"106\" r=\"5\"/><circle cx=\"184\" cy=\"108\" r=\"5\"/></g>\n<g fill=\"#fde047\"><circle cx=\"80\" cy=\"56\" r=\"3\"/><circle cx=\"120\" cy=\"40\" r=\"3\"/><circle cx=\"160\" cy=\"56\" r=\"3\"/></g>\n<path d=\"M60 160 l14 -18 14 18 M150 160 l14 -18 14 18\" stroke=\"#6d28d9\" stroke-width=\"3\" fill=\"none\"/></svg>", "ش": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#fef9c3\"/>\n<rect x=\"10\" y=\"40\" width=\"220\" height=\"120\" fill=\"#fde68a\" stroke=\"#a16207\" stroke-width=\"2\"/>\n<g fill=\"#fbbf24\" stroke=\"#a16207\" stroke-width=\"1.5\"><path d=\"M30 160 V80 Q50 56 70 80 V160\"/><path d=\"M170 160 V80 Q190 56 210 80 V160\"/></g>\n<ellipse cx=\"120\" cy=\"140\" rx=\"46\" ry=\"12\" fill=\"#38bdf8\" stroke=\"#0369a1\" stroke-width=\"2\"/>\n<rect x=\"114\" y=\"112\" width=\"12\" height=\"26\" fill=\"#e2e8f0\" stroke=\"#64748b\" stroke-width=\"1.5\"/>\n<path d=\"M120 112 q-14 -18 -24 4 M120 112 q14 -18 24 4\" stroke=\"#38bdf8\" stroke-width=\"3\" fill=\"none\"/>\n<path d=\"M86 160 V110\" stroke=\"#78350f\" stroke-width=\"5\"/><circle cx=\"86\" cy=\"96\" r=\"20\" fill=\"#22c55e\"/>\n<g fill=\"#fde047\"><circle cx=\"78\" cy=\"92\" r=\"4\"/><circle cx=\"92\" cy=\"100\" r=\"4\"/><circle cx=\"88\" cy=\"86\" r=\"4\"/></g></svg>", "ص": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#f0fdfa\"/>\n<g stroke=\"#065f46\" stroke-width=\"2.5\"><rect x=\"40\" y=\"86\" width=\"72\" height=\"54\" rx=\"8\" fill=\"#a3b18a\"/><rect x=\"118\" y=\"74\" width=\"72\" height=\"54\" rx=\"8\" fill=\"#ccd5ae\"/></g>\n<g fill=\"none\" stroke=\"#065f46\" stroke-width=\"1.6\"><rect x=\"54\" y=\"100\" width=\"44\" height=\"26\" rx=\"4\"/><rect x=\"132\" y=\"88\" width=\"44\" height=\"26\" rx=\"4\"/></g>\n<g fill=\"#e0f2fe\" stroke=\"#7dd3fc\" stroke-width=\"2\"><circle cx=\"70\" cy=\"56\" r=\"14\"/><circle cx=\"104\" cy=\"40\" r=\"9\"/><circle cx=\"160\" cy=\"40\" r=\"12\"/><circle cx=\"196\" cy=\"58\" r=\"8\"/><circle cx=\"130\" cy=\"22\" r=\"6\"/></g></svg>", "ض": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#dcfce7\"/>\n<circle cx=\"200\" cy=\"32\" r=\"15\" fill=\"#fde047\"/>\n<path d=\"M0 110 Q60 70 120 100 T240 90 V170 H0Z\" fill=\"#86efac\"/>\n<path d=\"M0 140 Q80 120 160 140 T240 136 V170 H0Z\" fill=\"#4ade80\"/>\n<g stroke=\"#7c2d12\" stroke-width=\"2\"><rect x=\"40\" y=\"80\" width=\"40\" height=\"32\" fill=\"#fef3c7\"/><rect x=\"100\" y=\"88\" width=\"34\" height=\"28\" fill=\"#fde68a\"/></g>\n<path d=\"M36 80 L60 62 L84 80Z M96 88 L117 72 L138 88Z\" fill=\"#dc2626\"/>\n<rect x=\"54\" y=\"94\" width=\"12\" height=\"18\" fill=\"#92400e\"/>\n<path d=\"M190 120 V96\" stroke=\"#78350f\" stroke-width=\"5\"/><circle cx=\"190\" cy=\"86\" r=\"16\" fill=\"#16a34a\"/>\n<g><ellipse cx=\"160\" cy=\"146\" rx=\"10\" ry=\"8\" fill=\"#fff\" stroke=\"#64748b\"/><circle cx=\"168\" cy=\"138\" r=\"5\" fill=\"#fff\" stroke=\"#64748b\"/><path d=\"M168 132 l2 -4 2 4z\" fill=\"#ef4444\"/><path d=\"M172 139 l5 1 -5 2z\" fill=\"#f59e0b\"/></g></svg>", "ط": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#e0f2fe\"/>\n<circle cx=\"40\" cy=\"34\" r=\"16\" fill=\"#fde047\"/>\n<path d=\"M0 100 H240 V170 H0Z\" fill=\"#38bdf8\"/>\n<path d=\"M0 128 Q60 112 140 124 T240 120 V170 H0Z\" fill=\"#fcd34d\"/>\n<path d=\"M150 128 V70\" stroke=\"#64748b\" stroke-width=\"3\"/>\n<path d=\"M120 76 Q150 46 180 76Z\" fill=\"#f43f5e\"/><path d=\"M135 76 Q150 46 165 76Z\" fill=\"#fff\"/>\n<path d=\"M30 92 h50 l-8 10 h-34z\" fill=\"#0ea5e9\"/><path d=\"M56 92 V64 L74 88Z\" fill=\"#fff\" stroke=\"#64748b\" stroke-width=\"1.5\"/>\n<path d=\"M190 50 q6 -6 12 0 q6 -6 12 0\" stroke=\"#334155\" stroke-width=\"2\" fill=\"none\"/></svg>", "ظ": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#fef3c7\"/>\n<path d=\"M0 140 Q120 124 240 140 V170 H0Z\" fill=\"#fcd34d\"/>\n<g fill=\"#d97706\" stroke=\"#78350f\" stroke-width=\"2\">\n<ellipse cx=\"116\" cy=\"96\" rx=\"42\" ry=\"20\"/>\n<path d=\"M146 90 L170 52 L184 56 L162 96Z\"/>\n<ellipse cx=\"182\" cy=\"50\" rx=\"14\" ry=\"10\"/></g>\n<path d=\"M180 40 Q176 20 186 12 M188 42 Q192 22 202 18\" stroke=\"#78350f\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/>\n<circle cx=\"186\" cy=\"48\" r=\"2\" fill=\"#1e293b\"/>\n<g stroke=\"#78350f\" stroke-width=\"5\" stroke-linecap=\"round\"><path d=\"M88 110 l-4 34 M104 112 l2 32 M134 112 l-2 32 M148 108 l6 34\"/></g>\n<path d=\"M74 94 l-12 -6\" stroke=\"#78350f\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n<ellipse cx=\"116\" cy=\"102\" rx=\"26\" ry=\"8\" fill=\"#fef3c7\" opacity=\".7\"/></svg>", "ع": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#f3e8ff\"/>\n<path d=\"M120 20 V40\" stroke=\"#78350f\" stroke-width=\"5\" stroke-linecap=\"round\"/>\n<path d=\"M120 30 q30 -16 46 -2 q-24 2 -46 2\" fill=\"#22c55e\" stroke=\"#15803d\" stroke-width=\"2\"/>\n<g fill=\"#9333ea\" stroke=\"#581c87\" stroke-width=\"1.5\">\n<circle cx=\"96\" cy=\"54\" r=\"12\"/><circle cx=\"120\" cy=\"52\" r=\"12\"/><circle cx=\"144\" cy=\"54\" r=\"12\"/>\n<circle cx=\"84\" cy=\"76\" r=\"12\"/><circle cx=\"108\" cy=\"76\" r=\"12\"/><circle cx=\"132\" cy=\"76\" r=\"12\"/><circle cx=\"156\" cy=\"76\" r=\"12\"/>\n<circle cx=\"96\" cy=\"98\" r=\"12\"/><circle cx=\"120\" cy=\"98\" r=\"12\"/><circle cx=\"144\" cy=\"98\" r=\"12\"/>\n<circle cx=\"108\" cy=\"120\" r=\"12\"/><circle cx=\"132\" cy=\"120\" r=\"12\"/><circle cx=\"120\" cy=\"142\" r=\"12\"/></g>\n<g fill=\"#e9d5ff\"><circle cx=\"92\" cy=\"50\" r=\"3\"/><circle cx=\"104\" cy=\"72\" r=\"3\"/><circle cx=\"116\" cy=\"94\" r=\"3\"/></g></svg>", "غ": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#ecfccb\"/>\n<circle cx=\"210\" cy=\"28\" r=\"14\" fill=\"#fde047\"/>\n<path d=\"M0 130 Q120 110 240 130 V170 H0Z\" fill=\"#65a30d\"/><path d=\"M44 120 V90\" stroke=\"#78350f\" stroke-width=\"6\"/><circle cx=\"44\" cy=\"80\" r=\"26\" fill=\"#16a34a\"/>\n<g fill=\"#fb923c\"><circle cx=\"34\" cy=\"74\" r=\"4\"/><circle cx=\"52\" cy=\"82\" r=\"4\"/><circle cx=\"40\" cy=\"90\" r=\"4\"/><circle cx=\"56\" cy=\"66\" r=\"4\"/></g><path d=\"M104 110 V80\" stroke=\"#78350f\" stroke-width=\"6\"/><circle cx=\"104\" cy=\"70\" r=\"26\" fill=\"#16a34a\"/>\n<g fill=\"#fb923c\"><circle cx=\"94\" cy=\"64\" r=\"4\"/><circle cx=\"112\" cy=\"72\" r=\"4\"/><circle cx=\"100\" cy=\"80\" r=\"4\"/><circle cx=\"116\" cy=\"56\" r=\"4\"/></g><path d=\"M164 120 V90\" stroke=\"#78350f\" stroke-width=\"6\"/><circle cx=\"164\" cy=\"80\" r=\"26\" fill=\"#16a34a\"/>\n<g fill=\"#a16207\"><circle cx=\"154\" cy=\"74\" r=\"4\"/><circle cx=\"172\" cy=\"82\" r=\"4\"/><circle cx=\"160\" cy=\"90\" r=\"4\"/><circle cx=\"176\" cy=\"66\" r=\"4\"/></g><path d=\"M214 134 V104\" stroke=\"#78350f\" stroke-width=\"6\"/><circle cx=\"214\" cy=\"94\" r=\"26\" fill=\"#16a34a\"/>\n<g fill=\"#fb923c\"><circle cx=\"204\" cy=\"88\" r=\"4\"/><circle cx=\"222\" cy=\"96\" r=\"4\"/><circle cx=\"210\" cy=\"104\" r=\"4\"/><circle cx=\"226\" cy=\"80\" r=\"4\"/></g>\n<path d=\"M0 156 Q60 146 120 156 T240 152\" stroke=\"#38bdf8\" stroke-width=\"5\" fill=\"none\"/></svg>", "ف": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#f7fee7\"/><ellipse cx=\"120\" cy=\"134\" rx=\"90\" ry=\"20\" fill=\"#d9f99d\"/><g transform=\"rotate(-20 80 110)\"><ellipse cx=\"80\" cy=\"110\" rx=\"20\" ry=\"14\" fill=\"#f5e6c8\" stroke=\"#a16207\" stroke-width=\"2\"/>\n<ellipse cx=\"82\" cy=\"110\" rx=\"12\" ry=\"8\" fill=\"#84cc16\" stroke=\"#3f6212\" stroke-width=\"1.5\"/>\n<path d=\"M60 110 h40\" stroke=\"#a16207\" stroke-width=\"1.5\"/></g><g transform=\"rotate(15 126 100)\"><ellipse cx=\"126\" cy=\"100\" rx=\"20\" ry=\"14\" fill=\"#f5e6c8\" stroke=\"#a16207\" stroke-width=\"2\"/>\n<ellipse cx=\"128\" cy=\"100\" rx=\"12\" ry=\"8\" fill=\"#84cc16\" stroke=\"#3f6212\" stroke-width=\"1.5\"/>\n<path d=\"M106 100 h40\" stroke=\"#a16207\" stroke-width=\"1.5\"/></g><g transform=\"rotate(-10 170 116)\"><ellipse cx=\"170\" cy=\"116\" rx=\"20\" ry=\"14\" fill=\"#f5e6c8\" stroke=\"#a16207\" stroke-width=\"2\"/>\n<ellipse cx=\"172\" cy=\"116\" rx=\"12\" ry=\"8\" fill=\"#84cc16\" stroke=\"#3f6212\" stroke-width=\"1.5\"/>\n<path d=\"M150 116 h40\" stroke=\"#a16207\" stroke-width=\"1.5\"/></g><g transform=\"rotate(8 104 132)\"><ellipse cx=\"104\" cy=\"132\" rx=\"20\" ry=\"14\" fill=\"#f5e6c8\" stroke=\"#a16207\" stroke-width=\"2\"/>\n<ellipse cx=\"106\" cy=\"132\" rx=\"12\" ry=\"8\" fill=\"#84cc16\" stroke=\"#3f6212\" stroke-width=\"1.5\"/>\n<path d=\"M84 132 h40\" stroke=\"#a16207\" stroke-width=\"1.5\"/></g><g transform=\"rotate(-30 150 136)\"><ellipse cx=\"150\" cy=\"136\" rx=\"20\" ry=\"14\" fill=\"#f5e6c8\" stroke=\"#a16207\" stroke-width=\"2\"/>\n<ellipse cx=\"152\" cy=\"136\" rx=\"12\" ry=\"8\" fill=\"#84cc16\" stroke=\"#3f6212\" stroke-width=\"1.5\"/>\n<path d=\"M130 136 h40\" stroke=\"#a16207\" stroke-width=\"1.5\"/></g><g transform=\"rotate(30 120 62)\"><ellipse cx=\"120\" cy=\"62\" rx=\"20\" ry=\"14\" fill=\"#f5e6c8\" stroke=\"#a16207\" stroke-width=\"2\"/>\n<ellipse cx=\"122\" cy=\"62\" rx=\"12\" ry=\"8\" fill=\"#84cc16\" stroke=\"#3f6212\" stroke-width=\"1.5\"/>\n<path d=\"M100 62 h40\" stroke=\"#a16207\" stroke-width=\"1.5\"/></g></svg>", "ق": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#e0f2fe\"/>\n<circle cx=\"204\" cy=\"30\" r=\"14\" fill=\"#fde047\"/>\n<path d=\"M10 160 L60 92 H180 L230 160Z\" fill=\"#a8a29e\" stroke=\"#57534e\" stroke-width=\"2\"/>\n<rect x=\"66\" y=\"52\" width=\"108\" height=\"42\" fill=\"#d6d3d1\" stroke=\"#57534e\" stroke-width=\"2.5\"/>\n<g fill=\"#d6d3d1\" stroke=\"#57534e\" stroke-width=\"2.5\"><rect x=\"56\" y=\"36\" width=\"24\" height=\"58\"/><rect x=\"160\" y=\"36\" width=\"24\" height=\"58\"/></g>\n<path d=\"M56 36 h6 v-8 h6 v8 h6 v-8 h6 v8 M160 36 h6 v-8 h6 v8 h6 v-8 h6 v8\" stroke=\"#57534e\" stroke-width=\"2\" fill=\"none\"/>\n<path d=\"M106 94 V74 Q120 60 134 74 V94Z\" fill=\"#78350f\"/>\n<path d=\"M104 160 L114 94 H126 L136 160Z\" fill=\"#e7e5e4\" stroke=\"#57534e\" stroke-width=\"1.5\"/></svg>", "ك": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#ffedd5\"/>\n<ellipse cx=\"120\" cy=\"124\" rx=\"100\" ry=\"28\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"3\"/>\n<ellipse cx=\"120\" cy=\"120\" rx=\"82\" ry=\"20\" fill=\"#f1f5f9\"/>\n<g fill=\"#b45309\" stroke=\"#78350f\" stroke-width=\"2\">\n<path d=\"M64 112 Q84 86 104 112 Q84 126 64 112Z\"/><path d=\"M104 104 Q124 78 144 104 Q124 118 104 104Z\"/><path d=\"M144 114 Q164 88 184 114 Q164 128 144 114Z\"/></g>\n<g stroke=\"#fbbf24\" stroke-width=\"1.5\" opacity=\".6\"><path d=\"M74 108 l20 0 M114 100 l20 0 M154 110 l20 0\"/></g>\n<g fill=\"#16a34a\"><ellipse cx=\"190\" cy=\"128\" rx=\"8\" ry=\"4\"/><ellipse cx=\"54\" cy=\"128\" rx=\"8\" ry=\"4\"/></g>\n<circle cx=\"200\" cy=\"120\" r=\"7\" fill=\"#fde047\"/></svg>", "ل": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#fefce8\"/>\n<path d=\"M120 22 V40\" stroke=\"#78350f\" stroke-width=\"5\" stroke-linecap=\"round\"/>\n<path d=\"M120 30 q-32 -18 -46 0 q22 4 46 0\" fill=\"#22c55e\" stroke=\"#15803d\" stroke-width=\"2\"/>\n<ellipse cx=\"120\" cy=\"96\" rx=\"58\" ry=\"50\" fill=\"#facc15\" stroke=\"#a16207\" stroke-width=\"3\"/>\n<path d=\"M62 96 q-10 0 -12 -4 M178 96 q10 0 12 -4\" stroke=\"#a16207\" stroke-width=\"3\" fill=\"none\"/>\n<ellipse cx=\"100\" cy=\"78\" rx=\"14\" ry=\"8\" fill=\"#fef9c3\"/>\n<g fill=\"#ca8a04\"><circle cx=\"140\" cy=\"110\" r=\"2\"/><circle cx=\"120\" cy=\"124\" r=\"2\"/><circle cx=\"150\" cy=\"90\" r=\"2\"/></g></svg>", "م": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#fef3c7\"/><ellipse cx=\"120\" cy=\"130\" rx=\"104\" ry=\"26\" fill=\"#fff\" stroke=\"#e2e8f0\" stroke-width=\"3\"/><ellipse cx=\"80\" cy=\"116\" rx=\"30\" ry=\"22\" fill=\"#fde68a\" stroke=\"#b45309\" stroke-width=\"2.5\"/>\n<g stroke=\"#b45309\" stroke-width=\"1.6\" fill=\"none\"><ellipse cx=\"80\" cy=\"116\" rx=\"18\" ry=\"12\"/><path d=\"M56 116 h48 M80 98 v36 M64 104 l32 24 M96 104 l-32 24\"/></g><ellipse cx=\"150\" cy=\"112\" rx=\"30\" ry=\"22\" fill=\"#fde68a\" stroke=\"#b45309\" stroke-width=\"2.5\"/>\n<g stroke=\"#b45309\" stroke-width=\"1.6\" fill=\"none\"><ellipse cx=\"150\" cy=\"112\" rx=\"18\" ry=\"12\"/><path d=\"M126 112 h48 M150 94 v36 M134 100 l32 24 M166 100 l-32 24\"/></g><ellipse cx=\"116\" cy=\"78\" rx=\"30\" ry=\"22\" fill=\"#fde68a\" stroke=\"#b45309\" stroke-width=\"2.5\"/>\n<g stroke=\"#b45309\" stroke-width=\"1.6\" fill=\"none\"><ellipse cx=\"116\" cy=\"78\" rx=\"18\" ry=\"12\"/><path d=\"M92 78 h48 M116 60 v36 M100 66 l32 24 M132 66 l-32 24\"/></g><g fill=\"#fff\"><circle cx=\"40\" cy=\"40\" r=\"3\"/><circle cx=\"200\" cy=\"40\" r=\"3\"/></g></svg>", "ن": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#e0f2fe\"/>\n<path d=\"M0 130 H240 V170 H0Z\" fill=\"#38bdf8\"/>\n<circle cx=\"120\" cy=\"88\" r=\"62\" fill=\"none\" stroke=\"#92400e\" stroke-width=\"7\"/>\n<circle cx=\"120\" cy=\"88\" r=\"10\" fill=\"#92400e\"/>\n<g stroke=\"#a16207\" stroke-width=\"4\"><path d=\"M120 26 V150 M58 88 H182 M76 44 L164 132 M164 44 L76 132\"/></g>\n<g fill=\"#92400e\"><rect x=\"114\" y=\"18\" width=\"12\" height=\"12\"/><rect x=\"50\" y=\"82\" width=\"12\" height=\"12\"/><rect x=\"178\" y=\"82\" width=\"12\" height=\"12\"/><rect x=\"70\" y=\"38\" width=\"12\" height=\"12\"/><rect x=\"158\" y=\"38\" width=\"12\" height=\"12\"/></g>\n<path d=\"M190 60 q6 14 0 26 M198 70 q6 14 0 26\" stroke=\"#7dd3fc\" stroke-width=\"3\" fill=\"none\"/>\n<rect x=\"196\" y=\"40\" width=\"36\" height=\"96\" fill=\"#d6d3d1\" stroke=\"#57534e\" stroke-width=\"2\"/></svg>", "ه": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#fff7ed\"/>\n<rect x=\"30\" y=\"56\" width=\"180\" height=\"96\" rx=\"10\" fill=\"#cbd5e1\" stroke=\"#64748b\" stroke-width=\"3\"/>\n<rect x=\"40\" y=\"64\" width=\"160\" height=\"80\" rx=\"6\" fill=\"#f59e0b\"/>\n<g stroke=\"#b45309\" stroke-width=\"2\"><path d=\"M40 90 H200 M40 116 H200 M80 64 V144 M120 64 V144 M160 64 V144\"/></g>\n<g fill=\"#fef3c7\" stroke=\"#d97706\" stroke-width=\"1\"><ellipse cx=\"60\" cy=\"77\" rx=\"6\" ry=\"4\"/><ellipse cx=\"100\" cy=\"77\" rx=\"6\" ry=\"4\"/><ellipse cx=\"140\" cy=\"77\" rx=\"6\" ry=\"4\"/><ellipse cx=\"180\" cy=\"77\" rx=\"6\" ry=\"4\"/>\n<ellipse cx=\"60\" cy=\"103\" rx=\"6\" ry=\"4\"/><ellipse cx=\"100\" cy=\"103\" rx=\"6\" ry=\"4\"/><ellipse cx=\"140\" cy=\"103\" rx=\"6\" ry=\"4\"/><ellipse cx=\"180\" cy=\"103\" rx=\"6\" ry=\"4\"/>\n<ellipse cx=\"60\" cy=\"129\" rx=\"6\" ry=\"4\"/><ellipse cx=\"100\" cy=\"129\" rx=\"6\" ry=\"4\"/><ellipse cx=\"140\" cy=\"129\" rx=\"6\" ry=\"4\"/><ellipse cx=\"180\" cy=\"129\" rx=\"6\" ry=\"4\"/></g>\n<path d=\"M90 40 q8 -12 0 -22 M120 44 q8 -12 0 -22 M150 40 q8 -12 0 -22\" stroke=\"#cbd5e1\" stroke-width=\"3\" fill=\"none\" stroke-linecap=\"round\"/></svg>", "و": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#fdf2f8\"/>\n<path d=\"M120 160 V90\" stroke=\"#15803d\" stroke-width=\"5\"/>\n<path d=\"M120 130 q-30 -10 -40 10 q20 6 40 -10 M120 118 q30 -14 42 4 q-22 8 -42 -4\" fill=\"#22c55e\" stroke=\"#15803d\" stroke-width=\"2\"/>\n<circle cx=\"120\" cy=\"64\" r=\"34\" fill=\"#ec4899\" stroke=\"#9d174d\" stroke-width=\"2.5\"/>\n<path d=\"M98 56 q22 -22 44 0 M102 72 q18 18 36 0 M110 62 q10 -8 20 0 q-4 12 -10 12 q-6 0 -10 -12\" stroke=\"#9d174d\" stroke-width=\"2\" fill=\"none\"/>\n<g fill=\"#fbcfe8\"><circle cx=\"40\" cy=\"40\" r=\"5\"/><circle cx=\"200\" cy=\"50\" r=\"4\"/><circle cx=\"196\" cy=\"130\" r=\"5\"/></g></svg>", "ي": "<svg viewBox=\"0 0 240 170\"><rect x=\"0\" y=\"0\" width=\"240\" height=\"170\" rx=\"18\" fill=\"#dcfce7\"/>\n<path d=\"M20 150 Q100 120 140 70 T230 30\" stroke=\"#15803d\" stroke-width=\"4\" fill=\"none\"/>\n<g fill=\"#4ade80\" stroke=\"#15803d\" stroke-width=\"1.5\"><ellipse cx=\"70\" cy=\"128\" rx=\"12\" ry=\"6\"/><ellipse cx=\"160\" cy=\"58\" rx=\"12\" ry=\"6\"/><ellipse cx=\"206\" cy=\"40\" rx=\"10\" ry=\"5\"/></g><ellipse cx=\"100\" cy=\"95.6\" rx=\"8.0\" ry=\"14.4\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(0 100 110)\"/><ellipse cx=\"100\" cy=\"95.6\" rx=\"8.0\" ry=\"14.4\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(72 100 110)\"/><ellipse cx=\"100\" cy=\"95.6\" rx=\"8.0\" ry=\"14.4\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(144 100 110)\"/><ellipse cx=\"100\" cy=\"95.6\" rx=\"8.0\" ry=\"14.4\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(216 100 110)\"/><ellipse cx=\"100\" cy=\"95.6\" rx=\"8.0\" ry=\"14.4\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(288 100 110)\"/><circle cx=\"100\" cy=\"110\" r=\"5.6000000000000005\" fill=\"#fde047\"/><ellipse cx=\"140\" cy=\"61.4\" rx=\"7.0\" ry=\"12.6\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(0 140 74)\"/><ellipse cx=\"140\" cy=\"61.4\" rx=\"7.0\" ry=\"12.6\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(72 140 74)\"/><ellipse cx=\"140\" cy=\"61.4\" rx=\"7.0\" ry=\"12.6\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(144 140 74)\"/><ellipse cx=\"140\" cy=\"61.4\" rx=\"7.0\" ry=\"12.6\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(216 140 74)\"/><ellipse cx=\"140\" cy=\"61.4\" rx=\"7.0\" ry=\"12.6\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(288 140 74)\"/><circle cx=\"140\" cy=\"74\" r=\"4.8999999999999995\" fill=\"#fde047\"/><ellipse cx=\"186\" cy=\"39.2\" rx=\"6.0\" ry=\"10.799999999999999\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(0 186 50)\"/><ellipse cx=\"186\" cy=\"39.2\" rx=\"6.0\" ry=\"10.799999999999999\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(72 186 50)\"/><ellipse cx=\"186\" cy=\"39.2\" rx=\"6.0\" ry=\"10.799999999999999\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(144 186 50)\"/><ellipse cx=\"186\" cy=\"39.2\" rx=\"6.0\" ry=\"10.799999999999999\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(216 186 50)\"/><ellipse cx=\"186\" cy=\"39.2\" rx=\"6.0\" ry=\"10.799999999999999\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(288 186 50)\"/><circle cx=\"186\" cy=\"50\" r=\"4.2\" fill=\"#fde047\"/><ellipse cx=\"60\" cy=\"139.2\" rx=\"6.0\" ry=\"10.799999999999999\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(0 60 150)\"/><ellipse cx=\"60\" cy=\"139.2\" rx=\"6.0\" ry=\"10.799999999999999\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(72 60 150)\"/><ellipse cx=\"60\" cy=\"139.2\" rx=\"6.0\" ry=\"10.799999999999999\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(144 60 150)\"/><ellipse cx=\"60\" cy=\"139.2\" rx=\"6.0\" ry=\"10.799999999999999\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(216 60 150)\"/><ellipse cx=\"60\" cy=\"139.2\" rx=\"6.0\" ry=\"10.799999999999999\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(288 60 150)\"/><circle cx=\"60\" cy=\"150\" r=\"4.2\" fill=\"#fde047\"/><ellipse cx=\"50\" cy=\"51.0\" rx=\"5.0\" ry=\"9.0\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(0 50 60)\"/><ellipse cx=\"50\" cy=\"51.0\" rx=\"5.0\" ry=\"9.0\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(72 50 60)\"/><ellipse cx=\"50\" cy=\"51.0\" rx=\"5.0\" ry=\"9.0\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(144 50 60)\"/><ellipse cx=\"50\" cy=\"51.0\" rx=\"5.0\" ry=\"9.0\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(216 50 60)\"/><ellipse cx=\"50\" cy=\"51.0\" rx=\"5.0\" ry=\"9.0\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(288 50 60)\"/><circle cx=\"50\" cy=\"60\" r=\"3.5\" fill=\"#fde047\"/><ellipse cx=\"200\" cy=\"108.3\" rx=\"6.5\" ry=\"11.700000000000001\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(0 200 120)\"/><ellipse cx=\"200\" cy=\"108.3\" rx=\"6.5\" ry=\"11.700000000000001\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(72 200 120)\"/><ellipse cx=\"200\" cy=\"108.3\" rx=\"6.5\" ry=\"11.700000000000001\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(144 200 120)\"/><ellipse cx=\"200\" cy=\"108.3\" rx=\"6.5\" ry=\"11.700000000000001\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(216 200 120)\"/><ellipse cx=\"200\" cy=\"108.3\" rx=\"6.5\" ry=\"11.700000000000001\" fill=\"#fff\" stroke=\"#cbd5e1\" stroke-width=\"1.2\" transform=\"rotate(288 200 120)\"/><circle cx=\"200\" cy=\"120\" r=\"4.55\" fill=\"#fde047\"/></svg>"};
+const COLORS = [["#0ea5e9","#0369a1"],["#ec4899","#be185d"],["#f59e0b","#b45309"],["#10b981","#047857"],["#8b5cf6","#6d28d9"],["#ef4444","#b91c1c"],["#14b8a6","#0f766e"]];
+const UNLOCKED = 3;
+const STEPS = ["listen","trace","bubbles","pictures"];
+
+// ---------- storage (best effort) ----------
+const store = {
+  get(){ try { return JSON.parse(localStorage.getItem("hurufi") || "{}"); } catch(e){ return {}; } },
+  set(v){ try { localStorage.setItem("hurufi", JSON.stringify(v)); } catch(e){} }
+};
+let progress = store.get(); progress.done = progress.done || {}; progress.stars = progress.stars || 0;
+let cur = 0;
+
+// ---------- sound ----------
+let actx = null;
+function beep(freqs, dur=.12, type="sine"){
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    let t = actx.currentTime;
+    freqs.forEach(f => { const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur); t += dur * .8; });
+  } catch(e){}
+}
+const yay = () => beep([523,659,784,1046], .14, "triangle");
+const nope = () => beep([220,180], .15, "square");
+
+let arVoice = null;
+function pickVoice(){
+  if (!("speechSynthesis" in window)) return;
+  const vs = speechSynthesis.getVoices();
+  arVoice = vs.find(v => /^ar/i.test(v.lang) && /female|zeina|laila|salma|hoda|mariam/i.test(v.name)) || vs.find(v => /^ar/i.test(v.lang)) || null;
+}
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function say(text){
+  if (!("speechSynthesis" in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = arVoice ? arVoice.lang : "ar-SA"; if (arVoice) u.voice = arVoice; u.rate = .8; u.pitch = 1.15; speechSynthesis.speak(u); } catch(e){}
+}
+
+// ---------- ui helpers ----------
+const $ = s => document.querySelector(s);
+function show(id){ document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); updateStars(); setDots(id); }
+function updateStars(){ document.querySelectorAll(".starCount").forEach(e => e.textContent = progress.stars.toLocaleString("ar-EG")); }
+function setDots(id){
+  const k = STEPS.indexOf(id);
+  document.querySelectorAll(".dots").forEach(d => { d.innerHTML = STEPS.map((_, i) => `<i class="${i <= k ? "on" : ""}"></i>`).join(""); });
+}
+function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 1100); }
+function confetti(){
+  const cs = ["#f43f5e","#facc15","#22c55e","#0ea5e9","#a855f7"];
+  for (let i = 0; i < 40; i++){ const c = document.createElement("i"); c.className = "confetti"; c.style.left = Math.random()*100 + "vw"; c.style.background = cs[i % 5];
+    c.style.animationDelay = Math.random()*.4 + "s"; document.body.appendChild(c); setTimeout(() => c.remove(), 2200); }
+}
+const glyph = k => k === "ه" ? "هـ" : k;
+const letterName = d => d.name.replace(/^ال/, "");
+function setTheme(i){ const [c, d] = COLORS[i % 7]; document.body.style.setProperty("--c", c); document.body.style.setProperty("--d", d); }
+function speakerImg(i){ return i % 2 === 0 ? "/static/kids/sham.webp" : "/static/kids/yamen.webp"; }
+
+// ---------- home ----------
+function renderHome(){
+  $("#grid").innerHTML = LETTERS.map((d, i) => {
+    const [c, dk] = COLORS[i % 7]; const locked = i >= UNLOCKED;
+    return `<button class="tile ${locked ? "locked" : ""}" style="--c:${c};--d:${dk}" data-i="${i}">${glyph(d.key)}${progress.done[d.key] ? '<span class="badge">⭐</span>' : locked ? '<span class="badge">🔒</span>' : ""}</button>`;
+  }).join("");
+  show("home");
+}
+$("#grid").addEventListener("click", e => {
+  const b = e.target.closest(".tile"); if (!b) return;
+  const i = +b.dataset.i;
+  if (i >= UNLOCKED) { nope(); toast("قريبًا 🔒"); return; }
+  startLetter(i);
+});
+document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => { try { speechSynthesis.cancel(); } catch(e){} stopBubbles(); renderHome(); });
+
+// ---------- lesson ----------
+function startLetter(i){
+  cur = i; const d = LETTERS[i]; setTheme(i);
+  document.querySelectorAll(".spk").forEach(img => img.src = speakerImg(i));
+  $("#listen .say").textContent = d.bubble;
+  $("#bigTile").textContent = glyph(d.key);
+  $("#wordCard .art").innerHTML = ART[d.key];
+  $("#wordCard .w").innerHTML = `<span>${d.first}</span>${d.rest}`;
+  $("#wordCard .fact").textContent = "✨ " + d.fact;
+  show("listen");
+  setTimeout(() => say("حرف " + letterName(d)), 300);
+}
+$("#bigTile").onclick = () => { const d = LETTERS[cur]; say("حرف " + letterName(d)); beep([660], .08); };
+$("#wordCard").onclick = () => { const d = LETTERS[cur]; say(d.speak); };
+document.querySelectorAll("[data-step]").forEach(b => b.onclick = () => go(b.dataset.step));
+function go(step){
+  if (step === "trace") startTrace();
+  else if (step === "bubbles") startBubbles();
+  else if (step === "pictures") startPictures();
+}
+
+// ---------- trace ----------
+const guide = $("#guide"), ink = $("#ink"), gctx = guide.getContext("2d"), ictx = ink.getContext("2d");
+let drawing = false, last = null, dpr = 1, size = {w: 0, h: 0};
+function sizeCanvases(){
+  const r = $("#traceBox").getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2);
+  size = {w: r.width, h: r.height};
+  [guide, ink].forEach(c => { c.width = r.width * dpr; c.height = r.height * dpr; });
+}
+function drawGuide(){
+  const d = LETTERS[cur], fs = Math.min(size.w, size.h) * .78;
+  gctx.setTransform(dpr,0,0,dpr,0,0); gctx.clearRect(0,0,size.w,size.h);
+  gctx.font = `800 ${fs}px B`; gctx.textAlign = "center"; gctx.textBaseline = "middle";
+  gctx.fillStyle = "#e2e8f0"; gctx.fillText(glyph(d.key), size.w/2, size.h*.5);
+  gctx.setLineDash([10, 10]); gctx.lineWidth = 3; gctx.strokeStyle = "#94a3b8"; gctx.strokeText(glyph(d.key), size.w/2, size.h*.5); gctx.setLineDash([]);
+  ictx.setTransform(dpr,0,0,dpr,0,0); ictx.clearRect(0,0,size.w,size.h);
+  ictx.lineCap = "round"; ictx.lineJoin = "round"; ictx.lineWidth = Math.max(16, fs * .09); ictx.strokeStyle = getComputedStyle(document.body).getPropertyValue("--c");
+}
+async function startTrace(){
+  show("trace");
+  try { await document.fonts.load("800 100px B"); } catch(e){}
+  sizeCanvases(); drawGuide();
+}
+function pt(e){ const r = ink.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e; return {x: t.clientX - r.left, y: t.clientY - r.top}; }
+function down(e){ e.preventDefault(); drawing = true; last = pt(e); ictx.beginPath(); ictx.arc(last.x, last.y, ictx.lineWidth/2, 0, 7); ictx.fillStyle = ictx.strokeStyle; ictx.fill(); }
+function move(e){ if (!drawing) return; e.preventDefault(); const p = pt(e); ictx.beginPath(); ictx.moveTo(last.x, last.y); ictx.lineTo(p.x, p.y); ictx.stroke(); last = p; }
+function up(){ drawing = false; }
+ink.addEventListener("pointerdown", down); ink.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+$("#clearBtn").onclick = () => drawGuide();
+$("#checkBtn").onclick = () => {
+  const W = guide.width, H = guide.height, g = gctx.getImageData(0,0,W,H).data, k = ictx.getImageData(0,0,W,H).data;
+  let target = 0, hit = 0, inkPx = 0, outside = 0;
+  for (let i = 0; i < g.length; i += 4 * 6) {
+    const isGuide = g[i+3] > 0 && g[i] < 235; const isInk = k[i+3] > 0;
+    if (isGuide) { target++; if (isInk) hit++; }
+    if (isInk) { inkPx++; if (!isGuide) outside++; }
+  }
+  const cover = target ? hit / target : 0, out = inkPx ? outside / inkPx : 1;
+  if (cover > .5 && out < .7) { yay(); confetti(); toast("أحسنت! ⭐"); setTimeout(() => go("bubbles"), 1200); }
+  else if (inkPx < 50) { nope(); toast("ارسم الحرف بإصبعك ✍️"); }
+  else { nope(); toast("حاول مرة ثانية 💪"); setTimeout(drawGuide, 700); }
+};
+window.addEventListener("resize", () => { if ($("#trace").classList.contains("on")) { sizeCanvases(); drawGuide(); } });
+
+// ---------- bubbles ----------
+let bubTimer = null, found = 0;
+const NEED = 4;
+function stopBubbles(){ clearInterval(bubTimer); bubTimer = null; $("#pond").innerHTML = ""; }
+function startBubbles(){
+  show("bubbles"); stopBubbles(); found = 0;
+  const d = LETTERS[cur];
+  $("#bubbles .say2").textContent = `فقّع كل فقاعة فيها حرف ${letterName(d)} 🫧`;
+  $("#bubCount").textContent = `٠ / ${NEED.toLocaleString("ar-EG")}`;
+  say("فقّع الفقاعات اللي فيها حرف " + letterName(d));
+  const others = LETTERS.filter(x => x.key !== d.key).map(x => x.key);
+  const colors = ["#7dd3fc","#f9a8d4","#fde68a","#86efac","#c4b5fd"];
+  const spawn = () => {
+    const pond = $("#pond"); const W = pond.clientWidth, H = pond.clientHeight;
+    const isT = Math.random() < .42; const k = isT ? d.key : others[Math.floor(Math.random() * others.length)];
+    const b = document.createElement("button"); b.className = "bub"; b.textContent = glyph(k);
+    b.style.setProperty("--bc", colors[Math.floor(Math.random() * 5)]);
+    const x = Math.random() * (W - 80); b.style.left = x + "px"; b.style.top = H + "px";
+    const dur = 5200 + Math.random() * 2500;
+    b.animate([{transform: "translateY(0)"}, {transform: `translateY(${-(H + 90)}px)`}], {duration: dur, easing: "linear"}).onfinish = () => b.remove();
+    b.onpointerdown = ev => {
+      ev.preventDefault();
+      if (k === d.key) { b.getAnimations().forEach(a => a.pause()); b.classList.add("pop"); beep([880, 1320], .08); found++;
+        $("#bubCount").textContent = `${found.toLocaleString("ar-EG")} / ${NEED.toLocaleString("ar-EG")}`; setTimeout(() => b.remove(), 350);
+        if (found >= NEED) { stopBubbles(); yay(); confetti(); toast("رائع! 🎉"); setTimeout(() => go("pictures"), 1200); } }
+      else { b.classList.remove("no"); void b.offsetWidth; b.classList.add("no"); nope(); }
+    };
+    pond.appendChild(b);
+  };
+  spawn(); bubTimer = setInterval(spawn, 850);
+}
+
+// ---------- pictures ----------
+function startPictures(){
+  show("pictures");
+  const d = LETTERS[cur];
+  $("#pictures .say3").textContent = `أيّ صورة تبدأ بحرف ${letterName(d)}؟ 🤔`;
+  say("أي صورة تبدأ بحرف " + letterName(d));
+  const others = LETTERS.filter(x => x.key !== d.key).sort(() => Math.random() - .5).slice(0, 3);
+  const opts = [d, ...others].sort(() => Math.random() - .5);
+  $("#pics").innerHTML = opts.map(o => `<button class="pic" data-k="${o.key}">${ART[o.key]}</button>`).join("");
+  $("#pics").querySelectorAll(".pic").forEach(p => p.onclick = () => {
+    const o = LETTERS.find(x => x.key === p.dataset.k);
+    if (o.key === d.key) { p.classList.add("ok"); yay(); confetti(); say(o.speak); setTimeout(finishLetter, 1400); }
+    else { p.classList.add("no"); nope(); say(o.speak); }
+  });
+}
+
+// ---------- done ----------
+function finishLetter(){
+  const d = LETTERS[cur];
+  if (!progress.done[d.key]) { progress.done[d.key] = true; progress.stars += 3; store.set(progress); }
+  $("#doneTitle").textContent = `أتقنت حرف ${letterName(d)}!`;
+  $("#nextLetter").style.display = cur + 1 < UNLOCKED ? "" : "none";
+  show("done"); confetti(); yay();
+  say("أحسنت! أتقنت حرف " + letterName(d));
+}
+$("#nextLetter").onclick = () => startLetter(cur + 1);
+
+renderHome();
+</script>
+</body>
+</html>
+{% endraw %}
