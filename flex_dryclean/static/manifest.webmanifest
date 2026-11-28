@@ -1,0 +1,17 @@
+{
+  "name": "FLEX",
+  "short_name": "FLEX",
+  "id": "/flex/",
+  "start_url": "/flex/",
+  "scope": "/flex/",
+  "display": "standalone",
+  "background_color": "#f4fbfd",
+  "theme_color": "#269fc2",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {"src": "/flex/static/flex-app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/flex/static/flex-app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/flex/static/flex-app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

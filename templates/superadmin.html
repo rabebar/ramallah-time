@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>الإدارة العليا | RT Studio System</title>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --navy: #0A192F;
+            --navy-light: #112240;
+            --gold: #B8974A;
+            --white: #FFFFFF;
+            --gray-bg: #F8FAFC;
+            --text-main: #1E293B;
+            --text-muted: #64748B;
+            --border: rgba(0, 0, 0, 0.06);
+            --sidebar-w: 280px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --visits: #6366f1;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'IBM Plex Sans Arabic', 'Inter', sans-serif; }
+        body { background-color: var(--gray-bg); color: var(--text-main); display: flex; min-height: 100vh; }
+
+        .sidebar { 
+            width: var(--sidebar-w); background: var(--navy); padding: 40px 24px; 
+            height: 100vh; position: fixed; right: 0; top: 0; z-index: 1000;
+            display: flex; flex-direction: column;
+            border-left: 1px solid rgba(255,255,255,0.05);
+        }
+        .logo-area { display: flex; align-items: center; gap: 12px; margin-bottom: 48px; }
+        .logo-box { 
+            width: 40px; height: 40px; background: var(--gold); color: var(--navy); 
+            border-radius: 12px; display: flex; align-items: center; justify-content: center; 
+            font-weight: 800; font-size: 20px; box-shadow: 0 4px 12px rgba(184, 151, 74, 0.3);
+        }
+        .logo-text { color: var(--white); font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+        .nav-menu { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+        .nav-item { 
+            padding: 14px 18px; border-radius: 14px; color: rgba(255,255,255,0.6); 
+            display: flex; align-items: center; gap: 14px; text-decoration: none; 
+            font-weight: 600; transition: var(--transition); font-size: 14px; 
+        }
+        .nav-item i { width: 20px; height: 20px; }
+        .nav-item.active { background: var(--gold); color: var(--navy); box-shadow: 0 4px 15px rgba(184, 151, 74, 0.2); }
+        .nav-item:hover:not(.active) { background: rgba(255,255,255,0.05); color: var(--white); }
+        .nav-count { margin-right:auto;min-width:22px;height:22px;padding:0 6px;border-radius:20px;display:inline-grid;place-items:center;background:#ef4444;color:#fff;font-size:10px; }
+        .logout-btn { margin-top: auto; color: #f87171 !important; }
+        .logout-btn:hover { background: rgba(239, 68, 68, 0.1) !important; }
+
+        .main-viewport { flex-grow: 1; margin-right: var(--sidebar-w); padding: 48px; width: calc(100% - var(--sidebar-w)); overflow-x: hidden; }
+        .header-area { margin-bottom: 48px; display: flex; justify-content: space-between; align-items: flex-end; }
+        .header-area h1 { font-size: 32px; font-weight: 800; color: var(--navy); letter-spacing: -1px; }
+        .header-area p { color: var(--text-muted); font-size: 15px; margin-top: 4px; }
+
+        /* ═══════════════════════════════
+           Flash Messages (Alerts)
+        ═══════════════════════════════ */
+        .alert {
+            padding: 16px 24px; border-radius: 16px; margin-bottom: 24px;
+            display: flex; align-items: center; gap: 12px; font-weight: 600;
+            animation: slideDown 0.5s ease;
+        }
+        @keyframes slideDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .alert-success { background: rgba(16, 185, 129, 0.1); color: #047857; border: 1px solid rgba(16, 185, 129, 0.2); }
+        .alert-error { background: rgba(239, 68, 68, 0.1); color: #b91c1c; border: 1px solid rgba(239, 68, 68, 0.2); }
+        .alert i { width: 20px; height: 20px; }
+
+        .processing-control {
+            background: var(--white); border: 1px solid var(--border);
+            border-radius: 20px; padding: 24px; margin-bottom: 32px;
+            display: flex; align-items: center; justify-content: space-between; gap: 24px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.02);
+        }
+        .processing-info { display: flex; align-items: center; gap: 16px; min-width: 0; }
+        .processing-icon {
+            width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(99, 102, 241, 0.1); color: var(--visits);
+        }
+        .processing-icon i { width: 22px; height: 22px; }
+        .processing-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .processing-title h2 { font-size: 17px; color: var(--navy); }
+        .processing-info p { color: var(--text-muted); font-size: 13px; margin-top: 5px; line-height: 1.7; }
+        .status-pill { padding: 5px 10px; border-radius: 50px; font-size: 11px; font-weight: 700; }
+        .status-on { background: rgba(16, 185, 129, 0.1); color: #047857; }
+        .status-off { background: rgba(239, 68, 68, 0.1); color: #b91c1c; }
+        .api-key-note { font-weight: 700; color: var(--warning); }
+        .processing-toggle {
+            border: 0; border-radius: 12px; padding: 12px 18px; cursor: pointer;
+            font-weight: 700; font-size: 13px; white-space: nowrap;
+            display: inline-flex; align-items: center; gap: 8px;
+        }
+        .processing-toggle i { width: 17px; height: 17px; }
+        .processing-toggle.stop { color: #b91c1c; background: rgba(239, 68, 68, 0.1); }
+        .processing-toggle.start { color: #047857; background: rgba(16, 185, 129, 0.12); }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 32px; }
+        .stat-card { 
+            background: var(--white); border: 1px solid var(--border); padding: 32px; 
+            border-radius: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.02); transition: var(--transition);
+        }
+        .stat-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(0,0,0,0.05); }
+        .stat-label { font-size: 13px; color: var(--text-muted); font-weight: 700; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-value { font-size: 36px; font-weight: 800; color: var(--navy); }
+
+        /* ═══════════════════════════════
+           قسم إحصائيات الزيارات
+        ═══════════════════════════════ */
+        .visits-section {
+            background: var(--white); border: 1px solid var(--border);
+            border-radius: 28px; padding: 32px; margin-bottom: 32px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.02);
+        }
+        .visits-header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+        .visits-header-icon {
+            width: 42px; height: 42px; background: rgba(99, 102, 241, 0.1);
+            border-radius: 12px; display: flex; align-items: center; justify-content: center;
+        }
+        .visits-header-icon i { width: 20px; height: 20px; color: var(--visits); }
+        .visits-header h2 { font-size: 18px; font-weight: 700; color: var(--navy); }
+        .visits-header p { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+        .visits-counters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; }
+        .visit-counter { background: var(--gray-bg); border-radius: 18px; padding: 20px 24px; border: 1px solid var(--border); }
+        .visit-counter .vc-label {
+            font-size: 12px; color: var(--text-muted); font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .visit-counter .vc-label i { width: 13px; height: 13px; }
+        .visit-counter .vc-value { font-size: 32px; font-weight: 800; color: var(--navy); }
+        .visit-counter.today .vc-value { color: var(--success); }
+        .visit-counter.week .vc-value { color: var(--visits); }
+        .no-visits-msg { text-align: center; padding: 32px; color: var(--text-muted); font-size: 14px; }
+        .join-source-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 4px; }
+        .join-source-card {
+            background: var(--gray-bg); border: 1px solid var(--border);
+            border-radius: 16px; padding: 14px 18px;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .join-source-name { font-size: 13px; font-weight: 700; color: var(--text-main); }
+        .join-source-value { font-size: 14px; font-weight: 800; color: var(--visits); }
+
+        /* Order analytics */
+        .orders-section {
+            background: var(--white); border: 1px solid var(--border);
+            border-radius: 28px; padding: 32px; margin-bottom: 32px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.02);
+        }
+        .orders-header {
+            display: flex; align-items: flex-start; justify-content: space-between;
+            gap: 20px; margin-bottom: 24px; flex-wrap: wrap;
+        }
+        .orders-heading { display: flex; align-items: center; gap: 12px; }
+        .orders-heading-icon {
+            width: 42px; height: 42px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(16, 185, 129, 0.1); color: var(--success);
+        }
+        .orders-heading-icon i { width: 20px; height: 20px; }
+        .orders-heading h2 { font-size: 18px; color: var(--navy); }
+        .orders-heading p { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+        .orders-filter {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        }
+        .orders-filter select {
+            height: 40px; border: 1px solid #dbe3ea; border-radius: 10px;
+            background: #fff; color: var(--text-main); padding: 0 12px;
+            font: inherit; font-size: 12px; font-weight: 600;
+        }
+        .orders-filter button {
+            height: 40px; border: 0; border-radius: 10px; padding: 0 16px;
+            background: var(--navy); color: #fff; font: inherit;
+            font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+        .order-counters {
+            display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 12px; margin-bottom: 20px;
+        }
+        .order-counter {
+            border: 1px solid var(--border); border-radius: 16px;
+            padding: 16px 18px; background: var(--gray-bg);
+        }
+        .order-counter-label { font-size: 11px; color: var(--text-muted); font-weight: 700; margin-bottom: 6px; }
+        .order-counter-value { font-size: 28px; color: var(--navy); font-weight: 800; }
+        .order-counter.new .order-counter-value { color: var(--warning); }
+        .order-counter.confirmed .order-counter-value { color: var(--success); }
+        .order-counter.canceled .order-counter-value { color: var(--danger); }
+        .order-values {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+            padding: 12px 16px; margin-bottom: 20px;
+            background: rgba(16, 185, 129, 0.06); border-radius: 14px;
+        }
+        .order-values-label { font-size: 12px; color: #047857; font-weight: 700; }
+        .order-value-pill {
+            padding: 5px 10px; border-radius: 50px; background: #fff;
+            color: #047857; font-size: 12px; font-weight: 800;
+            border: 1px solid rgba(16, 185, 129, 0.18);
+        }
+        .orders-table-wrap { overflow-x: auto; }
+        .orders-table { min-width: 720px; }
+        .orders-table td,.orders-table th { padding: 11px 10px; }
+        .order-status-number { font-weight: 800; }
+        .order-status-number.confirmed { color: var(--success); }
+        .order-status-number.canceled { color: var(--danger); }
+
+        .payments-section {
+            background: var(--white); border: 1px solid var(--border);
+            border-radius: 28px; padding: 32px; margin-bottom: 32px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.02);
+        }
+        .payments-grid {
+            display: grid;
+            grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr);
+            gap: 20px;
+        }
+        .payment-settings-form {
+            display: grid;
+            gap: 10px;
+        }
+        .payment-settings-form label {
+            font-size: 11px; color: var(--text-muted); font-weight: 800;
+        }
+        .payment-settings-form input,.payment-settings-form textarea {
+            width: 100%; border: 1px solid #dbe3ea; border-radius: 12px;
+            padding: 11px 12px; font: inherit; font-size: 12px; background: #fff;
+        }
+        .payment-review-card {
+            border: 1px solid #e5e7eb; border-radius: 18px;
+            padding: 16px; background: var(--gray-bg); margin-bottom: 12px;
+        }
+        .payment-review-head {
+            display: flex; align-items: flex-start; justify-content: space-between;
+            gap: 12px; margin-bottom: 10px;
+        }
+        .payment-invoice { font-size: 14px; font-weight: 900; color: var(--navy); }
+        .payment-meta { color: var(--text-muted); font-size: 12px; line-height: 1.7; }
+        .payment-status {
+            border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800;
+        }
+        .payment-status.pending { background: #fef3c7; color: #92400e; }
+        .payment-status.approved { background: #d1fae5; color: #047857; }
+        .payment-status.rejected { background: #fee2e2; color: #b91c1c; }
+        .payment-actions {
+            display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px;
+        }
+        .payment-actions input {
+            min-width: 180px; flex: 1; border: 1px solid #dbe3ea;
+            border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 12px;
+        }
+
+        /* Table */
+        .table-container { 
+            background: var(--white); border: 1px solid var(--border); 
+            border-radius: 28px; padding: 32px; box-shadow: 0 4px 20px rgba(0,0,0,0.02); 
+            min-width: 0; overflow-x: auto;
+        }
+        .table-title { font-size: 20px; font-weight: 700; margin-bottom: 24px; color: var(--navy); }
+        .table-container + .table-container { margin-top: 32px; }
+        table { width: 100%; border-collapse: collapse; text-align: right; }
+        .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .row-actions form { display: inline-flex; align-items: center; gap: 5px; }
+        .row-actions input { width: 58px; padding: 7px; border: 1px solid #dbe2ea; border-radius: 8px; }
+        th { padding: 16px; color: var(--text-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid var(--gray-bg); }
+        th { padding: 12px 8px; color: var(--text-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid var(--gray-bg); }
+        td { padding: 12px 8px; border-bottom: 1px solid var(--gray-bg); font-size: 12.5px; color: var(--text-main); white-space: nowrap; }
+
+        .badge { padding: 6px 12px; border-radius: 50px; font-size: 11px; font-weight: 700; }
+        .badge-active { background: rgba(16, 185, 129, 0.1); color: var(--success); }
+        .badge-pending { background: rgba(245, 158, 11, 0.1); color: var(--warning); }
+        .usage-pill { display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:50px;font-size:10px;font-weight:700; }
+        .usage-live { background:#dcfce7;color:#047857; }.usage-recent { background:#e0f2fe;color:#0369a1; }
+        .usage-idle { background:#fef3c7;color:#a16207; }.usage-never { background:#f1f5f9;color:#64748b; }
+        .usage-dot { width:7px;height:7px;border-radius:50%;background:currentColor; }
+        .logs-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 16px;flex-wrap:wrap; }
+        .logs-toolbar p { color:var(--text-muted);font-size:12px; }
+        /* Kids World panel */
+        .kids-alert { background:#fef3c7;color:#92400e;border-radius:12px;padding:10px 14px;font-weight:600;margin-bottom:14px; }
+        .kids-h { font-size:16px;font-weight:800;color:var(--navy);margin:22px 0 10px; }
+        .kids-head-row { display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap; }
+        .kids-head-row .kids-h { margin-bottom:10px; }
+        .kids-scroll { overflow-x:auto; }
+        .kids-thumb { width:44px;height:58px;object-fit:cover;border-radius:3px 7px 7px 3px;box-shadow:2px 3px 8px rgba(0,0,0,.18);display:block; }
+        .kids-thumb.app { width:34px;height:62px;border-radius:9px; }
+        .kids-thumb.ph { display:grid;place-items:center;background:#eef2ff;font-size:22px; }
+        .kids-form { margin-top:18px;padding:18px;border:2px dashed #c7d2fe;border-radius:16px;background:#f8faff; }
+        .kids-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px; }
+        .kids-form label,.kids-settings label { display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px;color:var(--navy); }
+        .kids-form input:not([type=checkbox]),.kids-form select,.kids-form textarea,.kids-settings input { padding:9px 10px;border:1px solid #dbe2ea;border-radius:10px;font:inherit;background:#fff; }
+        .kids-form small,.kids-settings small { color:var(--text-muted);font-weight:500;font-size:11px; }
+        .kids-full { margin-bottom:12px; }
+        .kids-checks { display:flex !important;flex-direction:row !important;flex-wrap:wrap;align-items:center;gap:12px;font-weight:600;font-size:13px;margin-bottom:8px; }
+        .kids-checks label { flex-direction:row !important;align-items:center; }
+        .kids-settings { margin-top:22px;padding-top:16px;border-top:1px solid #e5e7eb;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px; }
+        .kids-settings small { flex-basis:100%; }
+
+        .logs-copy { border:0;border-radius:11px;background:var(--navy);color:#fff;padding:10px 15px;font-weight:700;cursor:pointer; }
+        .system-logs { max-height:430px;overflow:auto;border:1px solid var(--border);border-radius:16px;background:#0f172a;color:#dbeafe;direction:ltr;text-align:left; }
+        .log-line { display:grid;grid-template-columns:155px 150px minmax(170px,1fr) minmax(150px,1fr);gap:12px;padding:10px 13px;border-bottom:1px solid #ffffff12;font:11px/1.6 "Consolas","Courier New",monospace; }
+        .log-line:last-child { border-bottom:0; }.log-time {color:#93c5fd}.log-outcome {color:#fbbf24}.log-success .log-outcome {color:#86efac}.log-detail {overflow-wrap:anywhere}
+
+        .btn-group { display: flex; gap: 10px; align-items: center; }
+        .btn-sm { 
+            padding: 10px 16px; border-radius: 12px; font-size: 12px; font-weight: 700; 
+            text-decoration: none; border: none; cursor: pointer; transition: all 0.2s; 
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .btn-approve { background: var(--success); color: #fff; }
+        .btn-approve:hover { background: #059669; transform: translateY(-2px); }
+        .btn-reject { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
+        .btn-reject:hover { background: rgba(239, 68, 68, 0.2); transform: translateY(-2px); }
+        .admin-panel { display: none; }
+        .admin-panel.is-visible { display: block; animation: panelIn .22s ease; }
+        .processing-control.admin-panel.is-visible { display: flex; }
+        .stats-grid.admin-panel.is-visible { display: grid; }
+        @keyframes panelIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+        .panel-intro {
+            background: linear-gradient(135deg, var(--navy), var(--navy-light));
+            color: #fff; border-radius: 24px; padding: 24px 28px; margin-bottom: 24px;
+            display: flex; align-items: center; justify-content: space-between; gap: 18px;
+            box-shadow: 0 12px 28px rgba(10,25,47,.12);
+        }
+        .panel-intro h2 { font-size: 22px; margin-bottom: 5px; }
+        .panel-intro p { color: rgba(255,255,255,.7); font-size: 13px; }
+        .panel-intro i { width: 34px; height: 34px; color: var(--gold); flex-shrink: 0; }
+        .admin-panel + .admin-panel { margin-top: 0; }
+        .security-center {
+            background: var(--white); border: 1px solid var(--border);
+            border-radius: 28px; padding: 32px; box-shadow: 0 4px 20px rgba(0,0,0,.02);
+        }
+        .security-layout {
+            display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, .85fr);
+            gap: 28px; align-items: start;
+        }
+        .security-copy h2 { color: var(--navy); font-size: 22px; margin-bottom: 10px; }
+        .security-copy p { color: var(--text-muted); font-size: 13px; line-height: 1.9; }
+        .security-points { display: grid; gap: 12px; margin-top: 22px; }
+        .security-point {
+            display: flex; align-items: flex-start; gap: 11px; padding: 13px 15px;
+            border-radius: 14px; background: #f8fafc; color: var(--navy); font-size: 12px; font-weight: 700;
+        }
+        .security-point i { width: 18px; height: 18px; color: var(--success); flex: 0 0 auto; }
+        .admin-password-form {
+            display: grid; gap: 13px; padding: 22px; border: 1px solid #dfe7ee;
+            border-radius: 20px; background: linear-gradient(145deg, #fbfdff, #f6f9fc);
+        }
+        .admin-password-form label { font-size: 12px; font-weight: 800; color: var(--navy); }
+        .admin-password-form input {
+            width: 100%; border: 1px solid #d8e1e9; border-radius: 12px;
+            padding: 12px 13px; font: inherit; background: #fff;
+        }
+        .admin-password-form input:focus { outline: 2px solid rgba(184,151,74,.18); border-color: var(--gold); }
+        .admin-password-form small { color: var(--text-muted); font-size: 11px; line-height: 1.7; }
+        .admin-password-form button {
+            border: 0; border-radius: 12px; padding: 13px 16px; cursor: pointer;
+            background: var(--navy); color: #fff; font: inherit; font-weight: 800;
+            display: inline-flex; justify-content: center; align-items: center; gap: 8px;
+        }
+        .admin-password-form button i { width: 17px; height: 17px; }
+
+        .refill-input { 
+            width: 60px; padding: 10px; border: 1px solid var(--border); 
+            border-radius: 12px; text-align: center; font-weight: 700; 
+            background: var(--gray-bg); transition: all 0.2s;
+        }
+        .refill-input:focus { border-color: var(--gold); outline: none; background: #fff; }
+
+        @media (max-width: 1024px) {
+            .sidebar { width: 80px; padding: 30px 10px; }
+            .logo-text,.nav-item span { display: none; }
+            .nav-item { justify-content: center; padding: 14px; }
+            .main-viewport { margin-right: 80px; padding: 32px; width: calc(100% - 80px); }
+            .stats-grid,.visits-counters,.join-source-list,.order-counters { grid-template-columns: 1fr; }
+            .processing-control { align-items: stretch; flex-direction: column; }
+            .processing-toggle { width: 100%; justify-content: center; }
+            .orders-filter,.orders-filter select,.orders-filter button { width: 100%; }
+            .payments-grid { grid-template-columns: 1fr; }
+            .security-layout { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 640px) {
+            .sidebar { width: 64px; padding: 22px 8px; }
+            .main-viewport { margin-right: 64px; width: calc(100% - 64px); padding: 20px 14px; }
+            .header-area { align-items: stretch; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+            .header-area h1 { font-size: 25px; }
+            .panel-intro { padding: 20px; }
+            .table-container,.payments-section,.visits-section,.orders-section,.security-center { padding: 20px 16px; border-radius: 20px; }
+        }
+    
+    </style>
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="logo-area">
+            <div class="logo-box">RT</div>
+            <span class="logo-text">RT System</span>
+        </div>
+        <nav class="nav-menu">
+            <a href="#kids-world" class="nav-item" data-panel-link="kids">
+                <i data-lucide="baby"></i>
+                <span>عالم الأطفال</span>
+                {% if kids_stats.pending %}<b class="nav-count">{{ kids_stats.pending }}</b>{% endif %}
+            </a>
+            <a href="#flex-management" class="nav-item" data-panel-link="flex">
+                <i data-lucide="shirt"></i>
+                <span>FLEX للمغاسل</span>
+                {% set pending_flex = flex_accounts|selectattr('subscription_status','equalto','pending')|list|length %}
+                {% if pending_flex %}<b class="nav-count">{{ pending_flex }}</b>{% endif %}
+            </a>
+            <a href="#site-visits" class="nav-item" data-panel-link="visits">
+                <i data-lucide="mouse-pointer-click"></i>
+                <span>زيارات الموقع</span>
+            </a>
+            <a href="#security" class="nav-item" data-panel-link="security">
+                <i data-lucide="shield-check"></i>
+                <span>الأمان</span>
+            </a>
+            
+            <a href="/logout" class="nav-item logout-btn">
+                <i data-lucide="log-out"></i>
+                <span>تسجيل الخروج</span>
+            </a>
+        </nav>
+    </aside>
+
+    <main class="main-viewport">
+        <div class="header-area">
+            <div>
+                <h1>لوحة تحكم النظام</h1>
+                <p>إدارة منتجات RT Studio</p>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════
+             Flash Messages (التنبيهات)
+        ═══════════════════════════════ -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }}">
+                <i data-lucide="{% if category == 'success' %}check-circle{% else %}alert-circle{% endif %}"></i>
+                {{ message }}
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <div class="admin-panel security-admin" data-admin-panel="security">
+            <div class="panel-intro">
+                <div><h2>أمان لوحة RT Studio</h2><p>إدارة كلمة مرور لوحة تحكم RT Studio.</p></div>
+                <i data-lucide="shield-check"></i>
+            </div>
+        </div>
+
+        <section class="security-center admin-panel security-admin" data-admin-panel="security">
+            <div class="security-layout">
+                <div class="security-copy">
+                    <h2>تغيير كلمة مرور الإدارة</h2>
+                    <p>تُستخدم هذه الكلمة للدخول إلى لوحة RT Studio. بعد التغيير ستنتهي كل جلسات الإدارة المفتوحة، وستحتاج إلى تسجيل الدخول بالكلمة الجديدة.</p>
+                    <div class="security-points">
+                        <div class="security-point"><i data-lucide="lock-keyhole"></i><span>تُحفظ الكلمة الجديدة كبصمة مشفّرة وليست كنص قابل للقراءة.</span></div>
+                        <div class="security-point"><i data-lucide="log-out"></i><span>يتم إلغاء اعتماد كل جلسات الإدارة القديمة فورًا.</span></div>
+                        <div class="security-point"><i data-lucide="key-round"></i><span>استخدم 12 خانة على الأقل تتضمن حروفًا وأرقامًا، ولا تستخدمها في خدمة أخرى.</span></div>
+                    </div>
+                </div>
+                <form class="admin-password-form" method="POST" action="/superadmin/security/change-password">
+                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                    <label for="adminCurrentPassword">كلمة المرور الحالية</label>
+                    <input id="adminCurrentPassword" name="current_password" type="password" autocomplete="current-password" required>
+                    <label for="adminNewPassword">كلمة المرور الجديدة</label>
+                    <input id="adminNewPassword" name="new_password" type="password" autocomplete="new-password" minlength="12" required>
+                    <label for="adminConfirmPassword">تأكيد كلمة المرور الجديدة</label>
+                    <input id="adminConfirmPassword" name="confirm_password" type="password" autocomplete="new-password" minlength="12" required>
+                    <small>
+                        {% if admin_password_changed_at %}
+                            آخر تغيير محفوظ: {{ admin_password_changed_at|palestine_time }} بتوقيت فلسطين.
+                        {% else %}
+                            لم يتم تغيير كلمة مرور الإدارة من داخل اللوحة بعد.
+                        {% endif %}
+                    </small>
+                    <button type="submit"><i data-lucide="save"></i>حفظ كلمة المرور الجديدة</button>
+                </form>
+            </div>
+        </section>
+
+        <div class="visits-section admin-panel" data-admin-panel="visits" id="site-visits">
+            <div class="visits-header">
+                <div class="visits-header-icon">
+                    <i data-lucide="mouse-pointer-click"></i>
+                </div>
+                <div>
+                    <h2>زيارات الصفحة الرئيسية</h2>
+                    <p>عدد زوار الصفحة الرئيسية لـ RT Studio</p>
+                </div>
+            </div>
+
+            <div class="visits-counters">
+                <div class="visit-counter">
+                    <div class="vc-label"><i data-lucide="globe"></i> إجمالي الزيارات</div>
+                    <div class="vc-value">{{ join_visit_stats.total }}</div>
+                </div>
+                <div class="visit-counter today">
+                    <div class="vc-label"><i data-lucide="sun"></i> اليوم</div>
+                    <div class="vc-value">{{ join_visit_stats.today }}</div>
+                </div>
+                <div class="visit-counter week">
+                    <div class="vc-label"><i data-lucide="trending-up"></i> آخر 7 أيام</div>
+                    <div class="vc-value">{{ join_visit_stats.week }}</div>
+                </div>
+            </div>
+
+            {% if join_visit_stats.sources %}
+                <div style="font-weight:800;color:var(--navy);margin:18px 0 10px;">مصادر الزيارات</div>
+                <div class="join-source-list">
+                    {% for source in join_visit_stats.sources %}
+                    <div class="join-source-card">
+                        <span class="join-source-name">
+                            {% if source.source == 'home' %}الصفحة الرئيسية /{% else %}رابط /join{% endif %}
+                        </span>
+                        <span class="join-source-value">{{ source.visits }} زيارة</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+
+        <section class="table-container admin-panel" data-admin-panel="flex" id="flex-management">
+            <div class="table-title">إدارة اشتراكات FLEX للمغاسل</div>
+            <div class="logs-toolbar">
+                <p>رسوم التأسيس 200₪ مرة واحدة · 3 أشهر 150₪ · 6 أشهر 300₪ · سنة 500₪. فعّل الحساب بعد التحقق من الدفع.</p>
+                <a class="logs-copy" href="/products/flex" target="_blank">فتح صفحة المنتج</a>
+            </div>
+            <table>
+                <thead><tr><th>المغسلة</th><th>صاحب الحساب</th><th>الحالة</th><th>انتهاء الاشتراك</th><th>آخر دخول</th><th>الإجراءات</th></tr></thead>
+                <tbody>
+                {% for account in flex_accounts %}
+                    <tr>
+                        <td><strong>{{ account.name }}</strong><small style="display:block;color:var(--text-muted);">{{ account.phone or '—' }}</small><small style="display:block;color:var(--text-muted);">{{ 'تم دفع التأسيس' if account.setup_paid else 'رسوم التأسيس 200₪ مطلوبة' }}</small></td>
+                        <td><strong>{{ account.owner_name or '—' }}</strong><small style="display:block;color:var(--text-muted);">{{ account.login_phone or '' }}</small></td>
+                        <td>
+                            {% if account.subscription_status == 'active' %}<span class="badge badge-active">نشط</span>
+                            {% elif account.subscription_status == 'pending' %}<span class="badge badge-pending">بانتظار الدفع والتفعيل</span>
+                            {% elif account.subscription_status == 'expired' %}<span class="badge badge-pending">منتهي</span>
+                            {% else %}<span class="badge badge-pending">موقوف</span>{% endif %}
+                        </td>
+                        <td>{% if account.subscription_end %}{{ account.subscription_end[8:10] }}/{{ account.subscription_end[5:7] }}/{{ account.subscription_end[:4] }}{% else %}غير محدد{% endif %}</td>
+                        <td>{% if account.last_seen %}{{ account.last_seen[8:10] }}/{{ account.last_seen[5:7] }}/{{ account.last_seen[:4] }} · {{ account.last_seen[11:16] }}{% else %}لم يدخل بعد{% endif %}</td>
+                        <td>
+                            <div class="row-actions">
+                                <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription">
+                                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                                    <input type="hidden" name="action" value="activate">
+                                    <select name="months">
+                                        <option value="3">3 أشهر · 150₪</option>
+                                        <option value="6">6 أشهر · 300₪</option>
+                                        <option value="12">سنة · 500₪</option>
+                                    </select>
+                                    <button class="btn-sm btn-approve">{% if account.subscription_status == 'pending' %}تفعيل بعد الدفع{% else %}تجديد{% endif %}</button>
+                                </form>
+                                {% if account.subscription_status == 'active' %}
+                                <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('إيقاف تشغيل FLEX لهذا الحساب؟ ستبقى بياناته محفوظة.')">
+                                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                                    <input type="hidden" name="action" value="suspend">
+                                    <button class="btn-sm btn-reject">إيقاف</button>
+                                </form>
+                                {% endif %}
+                                <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('حذف حساب المغسلة نهائيًا؟ سيتم حذف الزبائن والطلبات والفواتير والدفعات والمصروفات، ولا يمكن التراجع عن ذلك.')">
+                                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                                    <input type="hidden" name="action" value="delete">
+                                    <button class="btn-sm btn-reject">حذف نهائي</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="6" style="text-align:center;padding:36px;color:var(--text-muted);">لا توجد حسابات FLEX بعد.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <section class="table-container admin-panel kids-admin" data-admin-panel="kids" id="kids-world">
+            <div class="table-title">عالم الأطفال 🎈 — كتب وتطبيقات تعليمية</div>
+            <div class="logs-toolbar">
+                <p>طلبات جديدة: <strong>{{ kids_stats.pending or 0 }}</strong> · مدفوعة: <strong>{{ kids_stats.paid or 0 }}</strong> · الإيراد: <strong>₪ {{ kids_stats.revenue or 0 }}</strong></p>
+                <a class="logs-copy" href="/kids-world" target="_blank">فتح صفحة عالم الأطفال</a>
+            </div>
+            {% if not kids_r2_ready %}
+            <div class="kids-alert">⚠️ تخزين الملفات (Cloudflare R2) غير مفعّل. أضف مفاتيح R2 في إعدادات Render حتى تستطيع رفع الأغلفة والكتب.</div>
+            {% endif %}
+
+            <h3 class="kids-h">🧾 الطلبات</h3>
+            <div class="kids-scroll">
+            <table>
+                <thead><tr><th>#</th><th>الزبون</th><th>الكتاب</th><th>المبلغ</th><th>الحالة</th><th>التاريخ</th><th>الإجراءات</th></tr></thead>
+                <tbody>
+                {% for o in kids_orders %}
+                    <tr>
+                        <td><strong>#{{ o.id }}</strong></td>
+                        <td><strong>{{ o.customer_name }}</strong><small style="display:block;color:var(--text-muted);direction:ltr;text-align:right;">+{{ o.customer_phone }}</small>
+                            {% if o.payment_method %}<small style="display:block;color:var(--text-muted);">{{ {'wallet':'محفظة','bank':'تحويل بنكي','whatsapp':'اتفاق عبر واتساب'}.get(o.payment_method, o.payment_method) }}</small>{% endif %}</td>
+                        <td>{{ o.item_title }}</td>
+                        <td><strong>₪ {{ o.amount }}</strong></td>
+                        <td>
+                            {% if o.status == 'paid' %}<span class="badge badge-active">مدفوع</span>
+                                <small style="display:block;color:var(--text-muted);">روابط: {{ o.links_sent }} · تحميلات: {{ o.downloads }}</small>
+                            {% elif o.status == 'pending' %}<span class="badge badge-pending">بانتظار الدفع</span>
+                            {% else %}<span class="badge badge-pending" style="opacity:.6">ملغي</span>{% endif %}
+                        </td>
+                        <td style="font-size:12px;">{{ o.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                        <td>
+                            <div class="row-actions">
+                                {% if o.status != 'canceled' %}
+                                <button type="button" class="btn-sm btn-approve" onclick="kidsSendLink({{ o.id }}, this, {{ 'true' if o.status == 'pending' else 'false' }})">
+                                    {{ '✅ تأكيد الدفع وإرسال الرابط' if o.status == 'pending' else '📤 إرسال الرابط مجدداً' }}
+                                </button>
+                                {% endif %}
+                                <a class="btn-sm" style="background:#dcfce7;color:#166534;text-decoration:none;" href="https://wa.me/{{ o.customer_phone }}" target="_blank" rel="noopener">واتساب</a>
+                                {% if o.status == 'pending' %}
+                                <form method="POST" action="/superadmin/kids/orders/{{ o.id }}/cancel" onsubmit="return confirm('إلغاء هذا الطلب؟')">
+                                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                                    <button class="btn-sm btn-reject">إلغاء</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="7" style="text-align:center;padding:30px;color:var(--text-muted);">لا توجد طلبات بعد.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+
+            <div class="kids-head-row">
+                <h3 class="kids-h">📚 الكتب والتطبيقات</h3>
+                <button type="button" class="btn-sm btn-approve" onclick="kidsEdit(null)">➕ إضافة كتاب أو تطبيق</button>
+            </div>
+            <div class="kids-scroll">
+            <table>
+                <thead><tr><th>الغلاف</th><th>الاسم</th><th>العمر</th><th>السعر</th><th>الملف / الحالة</th><th>الظهور</th><th>مبيعات</th><th>الإجراءات</th></tr></thead>
+                <tbody>
+                {% for item in kids_items %}
+                    <tr {% if not item.active %}style="opacity:.55"{% endif %}>
+                        <td>{% if item.cover_key %}<img class="kids-thumb {{ 'app' if item.kind == 'app' }}" src="/kids-world/cover/{{ item.id }}" alt="">{% else %}<div class="kids-thumb ph">{{ '📱' if item.kind == 'app' else '📘' }}</div>{% endif %}</td>
+                        <td><strong>{{ item.title }}</strong><small style="display:block;color:var(--text-muted);">{{ 'تطبيق' if item.kind == 'app' else 'كتاب PDF' }}</small></td>
+                        <td>{{ item.age_range or '—' }}</td>
+                        <td>₪ {{ item.price }}</td>
+                        <td style="font-size:12px;">
+                            {% if item.kind == 'book' %}
+                                {% if item.pdf_key %}✅ {{ item.pdf_name }}<small style="display:block;color:var(--text-muted);">{{ '%.1f'|format((item.pdf_size or 0) / 1048576) }} MB</small>
+                                {% else %}<span style="color:#b45309;">⚠️ لم يُرفع PDF</span>{% endif %}
+                            {% else %}
+                                {{ 'متاح' if item.app_status == 'available' else 'قريباً' }}
+                            {% endif %}
+                        </td>
+                        <td>{% if item.active %}<span class="badge badge-active">ظاهر</span>{% else %}<span class="badge badge-pending">مخفي</span>{% endif %}</td>
+                        <td>{{ item.paid_count }}</td>
+                        <td>
+                            <div class="row-actions">
+                                <button type="button" class="btn-sm" style="background:#e0e7ff;color:#3730a3;" onclick='kidsEdit({{ {
+                                    "id": item.id, "kind": item.kind, "title": item.title, "description": item.description or "",
+                                    "age_range": item.age_range or "", "price": item.price|string, "original_price": (item.original_price|string) if item.original_price else "",
+                                    "sort_order": item.sort_order, "active": item.active, "app_status": item.app_status,
+                                    "app_platforms": item.app_platforms or "", "app_link": item.app_link or "",
+                                    "pdf_name": item.pdf_name or "", "has_cover": item.cover_key is not none
+                                }|tojson }})'>تعديل</button>
+                                <form method="POST" action="/superadmin/kids/items/{{ item.id }}/toggle">
+                                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                                    <button class="btn-sm {{ 'btn-reject' if item.active else 'btn-approve' }}">{{ 'إخفاء' if item.active else 'إظهار' }}</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="8" style="text-align:center;padding:30px;color:var(--text-muted);">لم تضف كتباً أو تطبيقات بعد. اضغط «إضافة كتاب أو تطبيق».</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+
+            <form id="kidsForm" class="kids-form" method="POST" action="/superadmin/kids/items/save" enctype="multipart/form-data" hidden>
+                <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                <input type="hidden" name="item_id" id="kfId">
+                <h3 class="kids-h" id="kfHeading">➕ إضافة جديد</h3>
+                <div class="kids-grid">
+                    <label>النوع
+                        <select name="kind" id="kfKind" onchange="kidsKind()">
+                            <option value="book">📘 كتاب PDF</option>
+                            <option value="app">📱 تطبيق</option>
+                        </select>
+                    </label>
+                    <label>الاسم<input name="title" id="kfTitle" maxlength="150" required placeholder="مثال: تعلم البرمجة للأطفال"></label>
+                    <label>العمر المناسب<input name="age_range" id="kfAge" maxlength="40" placeholder="مثال: 7 - 10 سنوات"></label>
+                    <label>السعر (₪)<input name="price" id="kfPrice" type="number" step="0.01" min="0" value="0"></label>
+                    <label>السعر قبل الخصم (اختياري)<input name="original_price" id="kfOld" type="number" step="0.01" min="0"></label>
+                    <label>الترتيب<input name="sort_order" id="kfSort" type="number" value="0"><small>الأصغر يظهر أولاً</small></label>
+                </div>
+                <label class="kids-full">الوصف<textarea name="description" id="kfDesc" rows="3" maxlength="1000" placeholder="جملتان عن محتوى الكتاب وما سيتعلمه الطفل"></textarea></label>
+                <div class="kids-grid">
+                    <label>الغلاف (صورة)<input type="file" name="cover" accept="image/*"><small id="kfCoverNote">JPG أو PNG — يُضغط تلقائياً</small></label>
+                    <label class="kf-book">ملف الكتاب (PDF)<input type="file" name="pdf" accept="application/pdf,.pdf"><small id="kfPdfNote">حتى 100 ميجابايت</small></label>
+                    <label class="kf-app">حالة التطبيق
+                        <select name="app_status" id="kfAppStatus">
+                            <option value="coming_soon">🚀 قريباً</option>
+                            <option value="available">✅ متاح</option>
+                        </select>
+                    </label>
+                    <label class="kf-app">رابط التطبيق<input name="app_link" id="kfAppLink" dir="ltr" placeholder="https://play.google.com/..."></label>
+                </div>
+                <div class="kf-app kids-checks">المنصات:
+                    {% for key, label in kids_platforms.items() %}
+                    <label><input type="checkbox" name="app_platforms" value="{{ key }}"> {{ label }}</label>
+                    {% endfor %}
+                </div>
+                <label class="kids-checks"><input type="checkbox" name="active" id="kfActive" checked> ظاهر في صفحة عالم الأطفال</label>
+                <div class="row-actions" style="margin-top:12px;">
+                    <button class="btn-sm btn-approve" style="padding:10px 22px;">💾 حفظ</button>
+                    <button type="button" class="btn-sm" onclick="document.getElementById('kidsForm').hidden=true">إلغاء</button>
+                </div>
+            </form>
+
+            <form class="kids-settings" method="POST" action="/superadmin/kids/settings">
+                <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                <label>📞 رقم واتساب لاستقبال طلبات عالم الأطفال
+                    <input name="kids_whatsapp_number" dir="ltr" value="{{ kids_whatsapp }}" placeholder="970599123456">
+                </label>
+                <button class="btn-sm btn-approve">حفظ الرقم</button>
+                <small>تفاصيل الدفع تُعدّل من «بيانات استقبال الدفع» في الأسفل.</small>
+            </form>
+
+            <h3 class="kids-h">💳 بيانات استقبال الدفع</h3>
+            <p style="color:var(--text-muted);font-size:12px;margin-bottom:10px;">تظهر للزبون بعد طلب الكتاب.</p>
+                <form method="POST" action="/superadmin/payment-settings" class="payment-settings-form">
+                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                    <div style="font-weight:800;color:var(--navy);margin-bottom:4px;">بيانات استقبال الدفعات</div>
+                    <div>
+                        <label>اسم الحساب المستفيد</label>
+                        <input type="text" name="payment_account_name" value="{{ payment_settings.payment_account_name or '' }}" placeholder="RT Studio">
+                    </div>
+                    <div>
+                        <label>اسم المحفظة</label>
+                        <input type="text" name="payment_wallet_name" value="{{ payment_settings.payment_wallet_name or '' }}" placeholder="اسم المحفظة أو صاحبها">
+                    </div>
+                    <div>
+                        <label>رقم المحفظة / براق</label>
+                        <input type="text" name="payment_wallet_number" value="{{ payment_settings.payment_wallet_number or '' }}" placeholder="05xxxxxxxx">
+                    </div>
+                    <div>
+                        <label>اسم البنك</label>
+                        <input type="text" name="payment_bank_name" value="{{ payment_settings.payment_bank_name or '' }}" placeholder="اسم البنك">
+                    </div>
+                    <div>
+                        <label>الإيبان</label>
+                        <input type="text" name="payment_iban" value="{{ payment_settings.payment_iban or '' }}" placeholder="PS...">
+                    </div>
+                    <div>
+                        <label>ملاحظة تظهر للتاجر</label>
+                        <textarea name="payment_note" rows="3">{{ payment_settings.payment_note or '' }}</textarea>
+                    </div>
+                    <button type="submit" class="btn-sm btn-approve" style="justify-content:center;margin-top:6px;">
+                        <i data-lucide="save"></i>
+                        حفظ بيانات الدفع
+                    </button>
+                </form>
+        </section>
+
+    </main>
+
+    <script>
+    const SUPERADMIN_CSRF_TOKEN={{ admin_csrf_token|tojson }};
+    document.querySelectorAll('form[method="POST"],form[method="post"]').forEach(form=>{
+      if(form.querySelector('input[name="_csrf_token"]'))return;
+      const token=document.createElement("input");
+      token.type="hidden";
+      token.name="_csrf_token";
+      token.value=SUPERADMIN_CSRF_TOKEN;
+      form.appendChild(token);
+    });
+
+    function kidsKind(){
+      const isApp=document.getElementById("kfKind").value==="app";
+      document.querySelectorAll("#kidsForm .kf-app").forEach(el=>el.style.display=isApp?"":"none");
+      document.querySelectorAll("#kidsForm .kf-book").forEach(el=>el.style.display=isApp?"none":"");
+    }
+    function kidsEdit(item){
+      const form=document.getElementById("kidsForm");
+      form.reset();
+      const set=(id,v)=>{document.getElementById(id).value=v??"";};
+      set("kfId",item?item.id:"");
+      set("kfKind",item?item.kind:"book");
+      set("kfTitle",item?item.title:"");
+      set("kfAge",item?item.age_range:"");
+      set("kfPrice",item?item.price:"0");
+      set("kfOld",item?item.original_price:"");
+      set("kfSort",item?item.sort_order:"0");
+      set("kfDesc",item?item.description:"");
+      set("kfAppStatus",item?item.app_status:"coming_soon");
+      set("kfAppLink",item?item.app_link:"");
+      document.getElementById("kfActive").checked=item?!!item.active:true;
+      const platforms=(item&&item.app_platforms||"").split(",");
+      form.querySelectorAll('input[name="app_platforms"]').forEach(cb=>cb.checked=platforms.includes(cb.value));
+      document.getElementById("kfHeading").textContent=item?"✏️ تعديل: "+item.title:"➕ إضافة جديد";
+      document.getElementById("kfPdfNote").textContent=item&&item.pdf_name?"الملف الحالي: "+item.pdf_name+" — ارفع ملفاً جديداً للاستبدال":"حتى 100 ميجابايت";
+      document.getElementById("kfCoverNote").textContent=item&&item.has_cover?"يوجد غلاف — ارفع صورة جديدة للاستبدال":"JPG أو PNG — يُضغط تلقائياً";
+      kidsKind();
+      form.hidden=false;
+      form.scrollIntoView({behavior:"smooth",block:"start"});
+    }
+    async function kidsSendLink(orderId,btn,isPending){
+      if(isPending&&!confirm("هل وصلك الدفع لهذا الطلب؟ سيتم تحويله إلى «مدفوع» وإرسال رابط التحميل."))return;
+      const win=window.open("","_blank");
+      const original=btn.textContent;
+      btn.disabled=true;btn.textContent="...جاري التجهيز";
+      try{
+        const res=await fetch(`/superadmin/kids/orders/${orderId}/send-link`,{method:"POST",headers:{"X-CSRF-Token":SUPERADMIN_CSRF_TOKEN}});
+        const data=await res.json();
+        if(!res.ok||data.error){if(win)win.close();alert(data.error||"تعذر إنشاء الرابط");return;}
+        if(win){win.location.href=data.wa_link;}else{location.href=data.wa_link;}
+        setTimeout(()=>location.reload(),800);
+      }catch(e){if(win)win.close();alert("خطأ في الشبكة");}
+      finally{btn.disabled=false;btn.textContent=original;}
+    }
+    const PANEL_TITLES={
+      kids:["عالم الأطفال","الكتب والتطبيقات التعليمية للأطفال وطلباتها"],
+      flex:["FLEX للمغاسل","حسابات المغاسل واشتراكاتها"],
+      visits:["زيارات الموقع","زوار الصفحة الرئيسية لـ RT Studio"],
+      security:["أمان لوحة RT Studio","كلمة المرور والجلسات الإدارية"],
+    };
+    function showAdminPanel(){
+      const hash=location.hash;
+      const selected=hash.startsWith("#flex")?"flex":hash.startsWith("#site-visits")?"visits":hash.startsWith("#security")?"security":"kids";
+      document.querySelectorAll("[data-admin-panel]").forEach(section=>{
+        section.classList.toggle("is-visible",section.dataset.adminPanel===selected);
+      });
+      document.querySelectorAll("[data-panel-link]").forEach(link=>{
+        link.classList.toggle("active",link.dataset.panelLink===selected);
+      });
+      const [title,subtitle]=PANEL_TITLES[selected];
+      const h1=document.querySelector(".header-area h1");
+      const p=document.querySelector(".header-area p");
+      if(h1)h1.textContent=title;
+      if(p)p.textContent=subtitle;
+      window.scrollTo({top:0,behavior:"auto"});
+    }
+    window.addEventListener("hashchange",showAdminPanel);
+    showAdminPanel();
+    lucide.createIcons();
+    </script>
+</body>
+</html>

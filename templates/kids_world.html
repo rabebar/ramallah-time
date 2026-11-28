@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عالم الأطفال — سلسلة كتب وتطبيقات تعليمية للأطفال | RT Studio</title>
+<meta name="description" content="عالم الأطفال من RT Studio: كتب PDF وتطبيقات تعليمية للأطفال العرب في كل مكان — تعلم، اكتشف، أبدع. تصلك الكتب فوراً عبر واتساب.">
+<meta property="og:title" content="عالم الأطفال — كتب وتطبيقات تعليمية للأطفال">
+<meta property="og:description" content="كتب PDF وتطبيقات تعليمية للأطفال العرب في كل مكان.">
+<meta property="og:image" content="{{ request.host_url.rstrip('/') }}/static/kids_world_banner.webp">
+<meta name="theme-color" content="#7dd3fc">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Baloo Bhaijaan 2', system-ui, Tahoma, sans-serif; color: #1e1b4b; min-height: 100vh;
+    background:
+        radial-gradient(circle at 20% 20%, rgba(255,255,255,.7) 0 2px, transparent 3px) 0 0/26px 26px,
+        linear-gradient(180deg, #e0f2fe 0%, #fef9c3 100%);
+}
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 14px 16px 70px; }
+
+/* Top bar */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+.brand b { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: #1e1b4b; color: #fde047; font-size: 13px; }
+.pill-link { display: inline-flex; align-items: center; gap: 6px; background: #fff; border-radius: 999px; padding: 8px 16px; font-weight: 700; font-size: 14px; box-shadow: 0 3px 0 #c7d2fe; }
+
+/* Hero */
+.hero { max-width: 860px; margin: 0 auto; border-radius: 28px; overflow: hidden; border: 4px solid #fff;
+        box-shadow: 0 10px 0 -4px #fbbf24, 0 18px 40px rgba(99,102,241,.25); }
+.hero img { display: block; width: 100%; height: auto; }
+.intro { text-align: center; max-width: 640px; margin: 22px auto 0; font-size: 17px; font-weight: 600; color: #475569; line-height: 1.8; }
+.perks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 18px 0 4px; }
+.perk { background: #fff; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 13px; box-shadow: 0 3px 0 #e0e7ff; }
+
+.section-title { text-align: center; font-size: 28px; font-weight: 800; margin: 34px 0 18px; }
+.section-title span { background: linear-gradient(transparent 60%, #fde047 60%); padding: 0 6px; }
+.empty { text-align: center; background: #fff; border-radius: 22px; padding: 26px; font-weight: 700; color: #64748b; box-shadow: 0 4px 0 #e0e7ff; }
+
+/* Grid */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (min-width: 760px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; } }
+@media (min-width: 1100px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Book card */
+.card {
+    display: flex; flex-direction: column; border-radius: 26px; overflow: hidden; border: 3px solid #fff;
+    background:
+        radial-gradient(circle at 12% 18%, rgba(255,255,255,.55) 0 2px, transparent 3px) 0 0/22px 22px,
+        linear-gradient(160deg, var(--c1) 0%, var(--c2) 55%, var(--c3) 100%);
+    box-shadow: 0 10px 0 -4px #fbbf24, 0 14px 30px rgba(99,102,241,.22);
+    transition: transform .25s ease, box-shadow .25s ease;
+}
+.card:nth-child(4n+1) { --c1:#7dd3fc; --c2:#a5b4fc; --c3:#f0abfc; }
+.card:nth-child(4n+2) { --c1:#86efac; --c2:#5eead4; --c3:#7dd3fc; }
+.card:nth-child(4n+3) { --c1:#fda4af; --c2:#fdba74; --c3:#fde047; }
+.card:nth-child(4n+4) { --c1:#c4b5fd; --c2:#f9a8d4; --c3:#fdba74; }
+.card:hover { transform: translateY(-6px) rotate(-.6deg); box-shadow: 0 12px 0 -4px #fbbf24, 0 22px 40px rgba(99,102,241,.32); }
+
+.stage { position: relative; aspect-ratio: 1/1; display: flex; align-items: center; justify-content: center; }
+.stage::before { content: ''; position: absolute; width: 72%; aspect-ratio: 1/1; border-radius: 50%; background: #fde047; box-shadow: 0 0 0 10px rgba(253,224,71,.35); }
+.book-3d {
+    position: relative; width: 54%; aspect-ratio: 3/4; background: #fff; border-radius: 4px 10px 10px 4px;
+    transform: perspective(700px) rotateY(-16deg) rotate(-3deg); transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+    box-shadow: inset 6px 0 6px -3px rgba(0,0,0,.35), 6px 6px 0 #fff, 7px 7px 0 #e2e8f0, 9px 9px 0 #fff, 10px 10px 0 #cbd5e1, 14px 18px 22px rgba(30,27,75,.35);
+}
+.book-3d img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 4px 10px 10px 4px; }
+.book-3d .ph { width: 100%; height: 100%; display: grid; place-items: center; font-size: 46px; border-radius: 4px 10px 10px 4px; background: linear-gradient(160deg,#6366f1,#ec4899); }
+.book-3d::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 10%; background: linear-gradient(90deg, rgba(0,0,0,.25), rgba(255,255,255,.15) 60%, transparent); border-radius: 4px 0 0 4px; }
+.card:hover .book-3d { transform: perspective(700px) rotateY(-4deg) rotate(2deg) scale(1.05); }
+
+/* App card: phone frame */
+.phone {
+    position: relative; width: 46%; aspect-ratio: 9/17; background: #1e1b4b; border-radius: 22px; padding: 7px;
+    box-shadow: 0 0 0 3px #fff, 12px 16px 24px rgba(30,27,75,.35); transform: rotate(4deg); transition: transform .35s cubic-bezier(.34,1.56,.64,1);
+}
+.phone::before { content: ''; position: absolute; top: 9px; left: 50%; width: 30%; height: 5px; margin-left: -15%; border-radius: 9px; background: #312e81; z-index: 2; }
+.phone img, .phone .ph { width: 100%; height: 100%; object-fit: cover; border-radius: 16px; display: grid; place-items: center; font-size: 40px; background: linear-gradient(160deg,#22d3ee,#a78bfa); }
+.card:hover .phone { transform: rotate(-2deg) scale(1.05); }
+
+.ribbon { position: absolute; top: 12px; right: 12px; z-index: 3; background: #fb7185; color: #fff; font-weight: 800; font-size: 12px; padding: 4px 12px; border-radius: 999px; border: 2px solid #fff; box-shadow: 0 3px 0 #e11d48; transform: rotate(4deg); }
+.ribbon.app { background: #6366f1; box-shadow: 0 3px 0 #4338ca; }
+.ribbon.soon { background: #f59e0b; box-shadow: 0 3px 0 #b45309; }
+.age { position: absolute; bottom: 12px; left: 12px; z-index: 3; background: #fff; color: #1e1b4b; font-weight: 800; font-size: 12px; padding: 3px 10px; border-radius: 999px; box-shadow: 0 3px 0 #c7d2fe; transform: rotate(-3deg); }
+.deco { position: absolute; z-index: 2; font-size: 20px; animation: float 3s ease-in-out infinite; }
+.deco.d1 { top: 14px; left: 14px; }
+.deco.d2 { bottom: 16px; right: 14%; font-size: 18px; animation-delay: .8s; }
+.deco.d3 { top: 42%; left: 9%; font-size: 16px; animation-delay: 1.6s; }
+@keyframes float { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-6px) rotate(10deg); } }
+@media (prefers-reduced-motion: reduce) { .deco { animation: none; } }
+
+.info { background: #fff; margin: 0 8px 8px; border-radius: 20px; padding: 12px 12px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.name { font-weight: 800; font-size: 17px; line-height: 1.35; }
+.desc { color: #64748b; font-size: 13px; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.perk-line { color: #0f766e; font-size: 12px; font-weight: 700; }
+.platforms { display: flex; flex-wrap: wrap; gap: 4px; }
+.platforms span { background: #eef2ff; color: #4338ca; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 6px; flex-wrap: wrap; }
+.price { background: #fde047; font-weight: 800; font-size: 15px; padding: 2px 12px; border-radius: 999px; box-shadow: 0 3px 0 #eab308; }
+.free { background: #bbf7d0; box-shadow: 0 3px 0 #22c55e; }
+.old { color: #94a3b8; text-decoration: line-through; font-size: 12px; margin-inline-start: 4px; }
+.cta { border: 0; cursor: pointer; background: #fb7185; color: #fff; font-weight: 800; font-size: 13px; padding: 6px 14px; border-radius: 999px; box-shadow: 0 3px 0 #e11d48; display: inline-block; text-align: center; }
+.cta.app { background: #6366f1; box-shadow: 0 3px 0 #4338ca; }
+.cta.soon { background: #f59e0b; box-shadow: 0 3px 0 #b45309; }
+.cta:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (max-width: 759px) {
+    .name { font-size: 14.5px; }
+    .desc { display: none; }
+    .ribbon { font-size: 10px; padding: 3px 9px; top: 9px; right: 9px; }
+    .age { font-size: 10px; bottom: 9px; left: 9px; }
+    .deco { font-size: 15px; }
+    .info { margin: 0 6px 6px; padding: 10px; border-radius: 16px; }
+    .perk-line { font-size: 10.5px; }
+    .price { font-size: 13px; padding: 2px 10px; }
+    .bottom { flex-direction: column; align-items: stretch; gap: 10px; }
+    .bottom > span:first-child { display: flex; align-items: center; gap: 4px; }
+    .cta { font-size: 12px; padding: 6px 10px; }
+    .section-title { font-size: 22px; }
+}
+
+/* How it works */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 760px; margin: 0 auto; }
+.step { background: #fff; border-radius: 22px; padding: 16px 12px; text-align: center; box-shadow: 0 4px 0 #e0e7ff; }
+.step .n { display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #fde047; font-size: 22px; margin-bottom: 6px; box-shadow: 0 3px 0 #eab308; }
+.step strong { display: block; font-size: 16px; }
+.step p { color: #64748b; font-size: 13px; font-weight: 600; line-height: 1.6; }
+@media (max-width: 600px) { .steps { grid-template-columns: 1fr; } .step { display: flex; align-items: center; gap: 12px; text-align: right; } .step .n { flex-shrink: 0; margin: 0; } }
+
+.help { margin: 34px auto 0; max-width: 520px; text-align: center; background: #fff; border-radius: 22px; padding: 18px; box-shadow: 0 4px 0 #e0e7ff; font-weight: 700; line-height: 1.8; }
+.help a { display: inline-block; margin-top: 8px; background: #22c55e; color: #fff; padding: 8px 20px; border-radius: 999px; box-shadow: 0 3px 0 #15803d; }
+.foot { text-align: center; margin-top: 26px; color: #64748b; font-size: 13px; font-weight: 600; }
+.foot a { color: #4338ca; }
+
+/* Order modal */
+.modal { position: fixed; inset: 0; background: rgba(30,27,75,.45); display: none; align-items: flex-end; justify-content: center; z-index: 50; padding: 12px; }
+.modal.open { display: flex; }
+@media (min-width: 640px) { .modal { align-items: center; } }
+.sheet { background: #fff; width: 100%; max-width: 440px; border-radius: 26px; padding: 22px 20px 20px; box-shadow: 0 8px 0 #fbbf24; max-height: 92vh; overflow-y: auto; position: relative; }
+.sheet h3 { font-size: 21px; margin-bottom: 2px; }
+.sheet .sub { color: #64748b; font-weight: 600; margin-bottom: 14px; }
+.close { position: absolute; top: 12px; left: 12px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: #f1f5f9; font-size: 18px; cursor: pointer; }
+.field { margin-bottom: 12px; }
+.field label { display: block; font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.field input { width: 100%; border: 2px solid #e0e7ff; border-radius: 14px; padding: 10px 12px; font: 600 16px 'Baloo Bhaijaan 2', system-ui, sans-serif; outline: none; }
+.field input:focus { border-color: #818cf8; }
+.field small { color: #64748b; font-weight: 600; }
+.methods { display: grid; gap: 6px; }
+.methods label { display: flex; align-items: center; gap: 8px; border: 2px solid #e0e7ff; border-radius: 14px; padding: 8px 12px; font-weight: 700; cursor: pointer; }
+.methods input { accent-color: #6366f1; }
+.submit { width: 100%; border: 0; cursor: pointer; background: #fb7185; color: #fff; font-weight: 800; font-size: 17px; padding: 12px; border-radius: 999px; box-shadow: 0 4px 0 #e11d48; margin-top: 6px; }
+.error { color: #b91c1c; font-weight: 700; font-size: 14px; min-height: 20px; margin-top: 6px; text-align: center; }
+.done { text-align: center; }
+.done .big { font-size: 46px; }
+.paybox { background: #f8fafc; border: 2px dashed #c7d2fe; border-radius: 16px; padding: 12px; margin: 12px 0; text-align: right; font-weight: 600; line-height: 1.9; }
+.paybox b { direction: ltr; unicode-bidi: embed; }
+.copy { border: 0; background: #e0e7ff; color: #4338ca; border-radius: 999px; padding: 0 10px; font-weight: 700; cursor: pointer; margin-inline-start: 6px; }
+.wa-btn { display: block; background: #22c55e; color: #fff; font-weight: 800; font-size: 17px; padding: 12px; border-radius: 999px; box-shadow: 0 4px 0 #15803d; }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <a class="brand" href="/"><b>RT</b> RT Studio</a>
+        <a class="pill-link" href="https://wa.me/{{ whatsapp }}" target="_blank" rel="noopener">💬 تواصل معنا</a>
+    </div>
+
+    <div class="hero">
+        <img src="/static/kids_world_banner.webp" alt="عالم الأطفال — سلسلة كتب وتطبيقات تعليمية للأطفال" width="1200" height="800">
+    </div>
+
+    <p class="intro">كتب وتطبيقات تعليمية ممتعة لأطفالنا العرب في كل مكان — نتعلم العربية والبرمجة والعلوم والرياضيات بطريقة يحبها الأطفال.</p>
+
+    <div class="perks">
+        <span class="perk">📘 كتب PDF ملوّنة</span>
+        <span class="perk">⚡ تصلك عبر واتساب</span>
+        <span class="perk">🖨️ قابلة للطباعة</span>
+        <span class="perk">🌍 لأطفالنا في كل مكان</span>
+    </div>
+
+    <h2 class="section-title" id="books"><span>📚 الكتب</span></h2>
+    {% if books %}
+    <div class="grid">
+        {% for book in books %}
+        <div class="card">
+            <div class="stage">
+                <span class="ribbon">📘 كتاب PDF</span>
+                <span class="deco d1">⭐</span><span class="deco d2">✏️</span><span class="deco d3">✨</span>
+                {% if book.age_range %}<span class="age">👧 {{ book.age_range }}</span>{% endif %}
+                <div class="book-3d">
+                    {% if book.cover_key %}<img src="/kids-world/cover/{{ book.id }}" alt="{{ book.title }}" loading="lazy" decoding="async">
+                    {% else %}<div class="ph">📘</div>{% endif %}
+                </div>
+            </div>
+            <div class="info">
+                <div class="name">{{ book.title }}</div>
+                {% if book.description %}<div class="desc">{{ book.description }}</div>{% endif %}
+                <div class="perk-line">⚡ يصلك رابط التحميل عبر واتساب</div>
+                <div class="bottom">
+                    <span>
+                        <span class="price">₪ {{ book.price }}</span>
+                        {% if book.original_price and book.original_price > book.price %}<span class="old">₪ {{ book.original_price }}</span>{% endif %}
+                    </span>
+                    {% if book.has_pdf %}
+                    <button class="cta" type="button" data-id="{{ book.id }}" data-title="{{ book.title }}" data-price="{{ book.price }}" onclick="openOrder(this)">اطلب الآن</button>
+                    {% else %}
+                    <a class="cta soon" href="https://wa.me/{{ whatsapp }}?text={{ ('مرحباً، أريد أن أعرف متى يتوفر كتاب «' ~ book.title ~ '» من عالم الأطفال')|urlencode }}" target="_blank" rel="noopener">قريباً · أبلغني</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">📚 الكتب في الطريق! تابعنا قريباً.</div>
+    {% endif %}
+
+    {% if apps %}
+    <h2 class="section-title" id="apps"><span>📱 التطبيقات</span></h2>
+    <div class="grid">
+        {% for app_item in apps %}
+        {% set soon = app_item.app_status != 'available' or not app_item.app_link %}
+        <div class="card">
+            <div class="stage">
+                <span class="ribbon {{ 'soon' if soon else 'app' }}">{{ '🚀 قريباً' if soon else '📱 تطبيق' }}</span>
+                <span class="deco d1">⭐</span><span class="deco d2">🎈</span><span class="deco d3">✨</span>
+                {% if app_item.age_range %}<span class="age">👧 {{ app_item.age_range }}</span>{% endif %}
+                <div class="phone">
+                    {% if app_item.cover_key %}<img src="/kids-world/cover/{{ app_item.id }}" alt="{{ app_item.title }}" loading="lazy" decoding="async">
+                    {% else %}<div class="ph">📱</div>{% endif %}
+                </div>
+            </div>
+            <div class="info">
+                <div class="name">{{ app_item.title }}</div>
+                {% if app_item.description %}<div class="desc">{{ app_item.description }}</div>{% endif %}
+                {% if app_item.platform_labels %}<div class="platforms">{% for p in app_item.platform_labels %}<span>{{ p }}</span>{% endfor %}</div>{% endif %}
+                <div class="bottom">
+                    <span>
+                        {% if app_item.price and app_item.price > 0 %}<span class="price">₪ {{ app_item.price }}</span>
+                        {% else %}<span class="price free">مجاني</span>{% endif %}
+                    </span>
+                    {% if soon %}
+                    <a class="cta soon" href="https://wa.me/{{ whatsapp }}?text={{ ('مرحباً، أريد أن أعرف عند إطلاق تطبيق «' ~ app_item.title ~ '» من عالم الأطفال')|urlencode }}" target="_blank" rel="noopener">أبلغني عند الإطلاق</a>
+                    {% else %}
+                    <a class="cta app" href="{{ app_item.app_link }}" target="_blank" rel="noopener">حمّل التطبيق</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <h2 class="section-title"><span>كيف أحصل على الكتاب؟</span></h2>
+    <div class="steps">
+        <div class="step"><span class="n">1</span><div><strong>اختر الكتاب</strong><p>اضغط «اطلب الآن» واكتب اسمك ورقم واتساب.</p></div></div>
+        <div class="step"><span class="n">2</span><div><strong>ادفع وأرسل الإيصال</strong><p>حوّل المبلغ وأرسل الإيصال لنا على واتساب.</p></div></div>
+        <div class="step"><span class="n">3</span><div><strong>حمّل واطبع</strong><p>يصلك رابط تحميل خاص على واتساب.</p></div></div>
+    </div>
+
+    <div class="help">
+        عندك سؤال أو بدك تعرف أي كتاب يناسب طفلك؟
+        <br><a href="https://wa.me/{{ whatsapp }}?text={{ 'مرحباً، عندي سؤال عن عالم الأطفال'|urlencode }}" target="_blank" rel="noopener">💬 راسلنا على واتساب</a>
+    </div>
+    <p class="foot">عالم الأطفال منتج من <a href="/">RT Studio</a> · صُنع بـ ❤️ في فلسطين</p>
+</div>
+
+<div class="modal" id="orderModal" onclick="if(event.target===this)closeOrder()">
+    <div class="sheet">
+        <button class="close" type="button" onclick="closeOrder()" aria-label="إغلاق">✕</button>
+        <div id="orderForm">
+            <h3 id="oTitle">اطلب الكتاب</h3>
+            <div class="sub" id="oPrice"></div>
+            <div class="field">
+                <label for="oName">اسمك</label>
+                <input id="oName" autocomplete="name" maxlength="80" placeholder="مثال: أم آدم">
+            </div>
+            <div class="field">
+                <label for="oPhone">رقم واتساب</label>
+                <input id="oPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="20" placeholder="+970 59 123 4567">
+                <small>مع مفتاح الدولة إذا كنت خارج فلسطين (مثل +49 أو +1).</small>
+            </div>
+            <div class="field">
+                <label>طريقة الدفع</label>
+                <div class="methods">
+                    {% for value, label in payment_methods %}
+                    <label><input type="radio" name="oMethod" value="{{ value }}" {% if loop.first %}checked{% endif %}> {{ label }}</label>
+                    {% endfor %}
+                </div>
+            </div>
+            <button class="submit" id="oSubmit" type="button" onclick="submitOrder()">تأكيد الطلب</button>
+            <div class="error" id="oError"></div>
+        </div>
+        <div id="orderDone" class="done" style="display:none">
+            <div class="big">🎉</div>
+            <h3>تم تسجيل طلبك <span id="dId"></span></h3>
+            <div class="sub">المبلغ: ₪ <span id="dAmount"></span></div>
+            <div class="paybox">
+                <div>حوّل المبلغ باسم: <strong>{{ payment.payment_account_name }}</strong></div>
+                {% if payment.payment_wallet_number %}
+                <div>📱 {{ payment.payment_wallet_name or 'محفظة' }}: <b>{{ payment.payment_wallet_number }}</b><button class="copy" type="button" onclick="copyText('{{ payment.payment_wallet_number }}', this)">نسخ</button></div>
+                {% endif %}
+                {% if payment.payment_iban %}
+                <div>🏦 {{ payment.payment_bank_name or 'IBAN' }}: <b>{{ payment.payment_iban }}</b><button class="copy" type="button" onclick="copyText('{{ payment.payment_iban }}', this)">نسخ</button></div>
+                {% endif %}
+                {% if not payment.payment_wallet_number and not payment.payment_iban %}
+                <div>سنرسل لك تفاصيل الدفع على واتساب.</div>
+                {% endif %}
+            </div>
+            <a class="wa-btn" id="dWa" href="#" target="_blank" rel="noopener">💬 أرسل الإيصال على واتساب</a>
+            <p class="sub" style="margin-top:12px">بعد تأكيد الدفع يصلك رابط تحميل الكتاب على واتساب.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentItem = null;
+function openOrder(btn) {
+    currentItem = btn.dataset.id;
+    document.getElementById('oTitle').textContent = '📘 ' + btn.dataset.title;
+    document.getElementById('oPrice').textContent = 'السعر: ₪ ' + btn.dataset.price;
+    document.getElementById('oError').textContent = '';
+    document.getElementById('orderForm').style.display = '';
+    document.getElementById('orderDone').style.display = 'none';
+    document.getElementById('orderModal').classList.add('open');
+    setTimeout(() => document.getElementById('oName').focus(), 50);
+}
+function closeOrder() { document.getElementById('orderModal').classList.remove('open'); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOrder(); });
+async function submitOrder() {
+    const btn = document.getElementById('oSubmit');
+    const err = document.getElementById('oError');
+    const method = document.querySelector('input[name="oMethod"]:checked');
+    err.textContent = '';
+    btn.disabled = true; btn.textContent = '...جاري الإرسال';
+    try {
+        const res = await fetch('/kids-world/order', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                item_id: currentItem,
+                name: document.getElementById('oName').value,
+                phone: document.getElementById('oPhone').value,
+                payment_method: method ? method.value : ''
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) { err.textContent = data.error || 'حدث خطأ، حاول مرة أخرى.'; return; }
+        document.getElementById('dId').textContent = '#' + data.order_id;
+        document.getElementById('dAmount').textContent = data.amount;
+        document.getElementById('dWa').href = data.wa_link;
+        document.getElementById('orderForm').style.display = 'none';
+        document.getElementById('orderDone').style.display = '';
+    } catch (e) {
+        err.textContent = 'خطأ في الاتصال، تأكد من الإنترنت وحاول مرة أخرى.';
+    } finally {
+        btn.disabled = false; btn.textContent = 'تأكيد الطلب';
+    }
+}
+function copyText(text, btn) {
+    navigator.clipboard && navigator.clipboard.writeText(text).then(() => {
+        const t = btn.textContent; btn.textContent = '✓ تم'; setTimeout(() => btn.textContent = t, 1500);
+    });
+}
+</script>
+</body>
+</html>

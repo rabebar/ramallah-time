@@ -1,0 +1,471 @@
+"""
+RT Studio — platform core.
+
+Products served by this app:
+- Kids World (عالم الأطفال): educational books (PDF) and apps for children — kids_world.py
+- FLEX for laundries — mounted under /flex (flex_dryclean)
+- Al-Mizan — mizan_app.py
+- Custom websites service page
+Plus the public homepage and the super admin panel.
+"""
+
+import os
+import logging
+import re
+import threading
+import secrets
+import urllib.parse
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+from xml.sax.saxutils import escape
+
+from flask import Flask, abort, render_template, request, redirect, session, url_for, flash, jsonify
+from werkzeug.security import generate_password_hash, check_password_hash
+
+from database import get_db_connection
+
+logging.basicConfig(level=logging.INFO)
+
+app = Flask(__name__)
+from mizan_app import register_mizan
+register_mizan(app)
+
+import kids_world
+app.register_blueprint(kids_world.kids_bp)
+
+PALESTINE_TIMEZONE = ZoneInfo("Asia/Hebron")
+
+
+@app.template_filter("palestine_time")
+def palestine_time(value, fmt="%Y-%m-%d %H:%M"):
+    """Display database UTC timestamps in Palestine local time."""
+    if not value:
+        return "—"
+    utc_value = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+    return utc_value.astimezone(PALESTINE_TIMEZONE).strftime(fmt)
+
+
+# Config
+IS_PRODUCTION = bool(os.environ.get('RENDER'))
+
+
+def required_runtime_secret(name):
+    value = (os.environ.get(name) or '').strip()
+    if value:
+        return value
+    if IS_PRODUCTION:
+        raise RuntimeError(f"{name} must be configured in the production environment")
+    logging.warning("%s is not configured; using an ephemeral local-development value", name)
+    return secrets.token_urlsafe(48)
+
+
+app.secret_key = required_runtime_secret('SECRET_KEY')
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SECURE=IS_PRODUCTION,
+    SESSION_COOKIE_SAMESITE='Lax',
+    PERMANENT_SESSION_LIFETIME=timedelta(days=7),
+    MAX_CONTENT_LENGTH=120 * 1024 * 1024,
+)
+
+# FLEX runs as an isolated application under the same Render service.
+from werkzeug.middleware.dispatcher import DispatcherMiddleware
+from flex_dryclean.app import app as flex_app, db as flex_db, delete_business_account
+app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/flex": flex_app})
+
+MASTER_PASSWORD = required_runtime_secret('MASTER_PASSWORD')
+
+ADMIN_CSRF_SESSION = 'superadmin_csrf'
+ADMIN_SESSION_VERSION = 'superadmin_session_version'
+ADMIN_PASSWORD_HASH_SETTING = 'superadmin_password_hash'
+ADMIN_PASSWORD_VERSION_SETTING = 'superadmin_password_version'
+ADMIN_PASSWORD_CHANGED_AT_SETTING = 'superadmin_password_changed_at'
+ADMIN_LOGIN_WINDOW = timedelta(minutes=15)
+ADMIN_LOGIN_MAX_ATTEMPTS = 5
+_admin_login_attempts = defaultdict(list)
+_admin_login_attempts_lock = threading.Lock()
+
+
+def request_ip_address():
+    return (
+        request.headers.get('CF-Connecting-IP')
+        or request.headers.get('X-Forwarded-For', '').split(',')[0].strip()
+        or request.remote_addr
+        or 'unknown'
+    )[:100]
+
+
+def admin_csrf_token():
+    token = session.get(ADMIN_CSRF_SESSION)
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session[ADMIN_CSRF_SESSION] = token
+    return token
+
+
+def admin_login_is_blocked(ip_address):
+    cutoff = datetime.utcnow() - ADMIN_LOGIN_WINDOW
+    with _admin_login_attempts_lock:
+        recent = [stamp for stamp in _admin_login_attempts[ip_address] if stamp >= cutoff]
+        _admin_login_attempts[ip_address] = recent
+        return len(recent) >= ADMIN_LOGIN_MAX_ATTEMPTS
+
+
+def record_admin_login_failure(ip_address):
+    with _admin_login_attempts_lock:
+        _admin_login_attempts[ip_address].append(datetime.utcnow())
+
+
+def clear_admin_login_failures(ip_address):
+    with _admin_login_attempts_lock:
+        _admin_login_attempts.pop(ip_address, None)
+
+
+def superadmin_password_version():
+    from database import get_app_setting
+    try:
+        return max(1, int(get_app_setting(ADMIN_PASSWORD_VERSION_SETTING, '1') or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
+def verify_superadmin_password(password):
+    from database import get_app_setting
+    stored_hash = get_app_setting(ADMIN_PASSWORD_HASH_SETTING, '') or ''
+    if stored_hash:
+        try:
+            return check_password_hash(stored_hash, password)
+        except (TypeError, ValueError):
+            logging.error("Stored superadmin password hash is invalid")
+            return False
+    return secrets.compare_digest(password, MASTER_PASSWORD)
+
+
+@app.context_processor
+def inject_security_vars():
+    if request.path.startswith('/superadmin') or session.get('is_superadmin'):
+        return {'admin_csrf_token': admin_csrf_token()}
+    return {'admin_csrf_token': ''}
+
+
+@app.before_request
+def protect_admin_requests():
+    if request.path.startswith('/static/uploads/.flex_private/'):
+        abort(404)
+
+    if session.get('is_superadmin') and request.path.startswith('/superadmin'):
+        expected_version = superadmin_password_version()
+        if session.get(ADMIN_SESSION_VERSION) != expected_version:
+            session.clear()
+            return redirect(url_for('super_admin_login', session_expired='1'))
+
+    if request.method == 'POST' and request.path.startswith('/superadmin'):
+        supplied = request.form.get('_csrf_token') or request.headers.get('X-CSRF-Token', '')
+        expected = session.get(ADMIN_CSRF_SESSION, '')
+        if not supplied or not expected or not secrets.compare_digest(str(supplied), str(expected)):
+            abort(403)
+
+
+@app.after_request
+def apply_security_headers(response):
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    if IS_PRODUCTION:
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=15552000')
+    return response
+
+
+PAYMENT_SETTING_KEYS = [
+    'payment_account_name',
+    'payment_wallet_name',
+    'payment_wallet_number',
+    'payment_bank_name',
+    'payment_iban',
+    'payment_note',
+]
+
+
+def get_payment_settings():
+    from database import get_app_setting
+    defaults = {
+        'payment_account_name': 'RT Studio',
+        'payment_wallet_name': '',
+        'payment_wallet_number': '',
+        'payment_bank_name': '',
+        'payment_iban': '',
+        'payment_note': 'بعد التحويل، أرسل صورة الإيصال على واتساب وسيتم تأكيد طلبك بعد المراجعة.',
+    }
+    return {key: get_app_setting(key, defaults[key]) for key in PAYMENT_SETTING_KEYS}
+
+
+# =========================
+# Public pages
+# =========================
+@app.route('/logout')
+def logout():
+    session.clear()
+    return redirect(url_for('landing'))
+
+
+@app.route('/')
+def landing():
+    from database import record_join_visit
+    record_join_visit('home')
+    return render_template('join.html', show_details=False)
+
+
+@app.route('/join')
+def join():
+    from database import record_join_visit
+    record_join_visit('join')
+    return redirect(url_for('landing') + '#products', code=302)
+
+
+def render_public_product(product, lang):
+    paths = {
+        'flex': {'ar': '/products/flex', 'en': '/en/products/flex'},
+        'custom': {'ar': '/services/custom-websites', 'en': '/en/services/custom-websites'},
+    }
+    return render_template(
+        'product_landing.html',
+        product=product,
+        lang=lang,
+        canonical_url=paths[product][lang],
+        switch_url=paths[product]['ar' if lang == 'en' else 'en'],
+        alternate_url=paths[product]['en' if lang == 'ar' else 'ar'],
+    )
+
+
+@app.route('/products/flex', defaults={'lang': 'ar'})
+@app.route('/en/products/flex', defaults={'lang': 'en'})
+def flex_product(lang):
+    return render_public_product('flex', lang)
+
+
+@app.route('/services/custom-websites', defaults={'lang': 'ar'})
+@app.route('/en/services/custom-websites', defaults={'lang': 'en'})
+def custom_websites_product(lang):
+    return render_public_product('custom', lang)
+
+
+# =========================
+# Super admin
+# =========================
+@app.route('/superadmin')
+def super_admin():
+    if not session.get('is_superadmin'):
+        return redirect(url_for('super_admin_login'))
+
+    from database import get_join_visit_stats, get_app_setting
+    join_visit_stats = get_join_visit_stats()
+    admin_password_changed_at = None
+    admin_password_changed_raw = get_app_setting(ADMIN_PASSWORD_CHANGED_AT_SETTING, '')
+    if admin_password_changed_raw:
+        try:
+            admin_password_changed_at = datetime.fromisoformat(admin_password_changed_raw)
+        except ValueError:
+            logging.warning("Invalid stored superadmin password change timestamp")
+
+    with flex_db() as flex_connection:
+        flex_accounts = [dict(row) for row in flex_connection.execute(
+            """SELECT b.*,u.full_name owner_name,u.phone login_phone
+               FROM businesses b
+               LEFT JOIN users u ON u.business_id=b.id AND u.role='owner'
+               ORDER BY b.created_at DESC"""
+        ).fetchall()]
+
+    return render_template('superadmin.html',
+                           join_visit_stats=join_visit_stats,
+                           flex_accounts=flex_accounts,
+                           payment_settings=get_payment_settings(),
+                           admin_password_changed_at=admin_password_changed_at,
+                           **kids_world.superadmin_context(),
+                           now=datetime.utcnow())
+
+
+@app.post('/superadmin/flex/accounts/<int:business_id>/subscription')
+def super_admin_update_flex_subscription(business_id):
+    if not session.get('is_superadmin'):
+        return redirect(url_for('super_admin_login'))
+    action = request.form.get('action', 'activate')
+    try:
+        months = max(1, min(int(request.form.get('months', '3')), 24))
+    except (TypeError, ValueError):
+        months = 3
+    with flex_db() as flex_connection:
+        account = flex_connection.execute(
+            "SELECT id,name,subscription_end FROM businesses WHERE id=?", (business_id,)
+        ).fetchone()
+        if not account:
+            flash('حساب FLEX غير موجود.', 'error')
+            return redirect(url_for('super_admin') + '#flex-management')
+        if action == 'delete':
+            account_name = account['name']
+            delete_business_account(flex_connection, business_id)
+            flash(f"تم حذف حساب FLEX لمغسلة {account_name} نهائيًا مع جميع بياناته.", 'success')
+        elif action == 'suspend':
+            flex_connection.execute(
+                "UPDATE businesses SET subscription_status='suspended' WHERE id=?", (business_id,)
+            )
+            flash(f"تم إيقاف تشغيل FLEX لمغسلة {account['name']}.", 'success')
+        else:
+            base = datetime.now()
+            if account['subscription_end']:
+                try:
+                    current_end = datetime.fromisoformat(account['subscription_end'])
+                    if current_end > base:
+                        base = current_end
+                except ValueError:
+                    pass
+            subscription_end = base + timedelta(days=months * 30)
+            flex_connection.execute(
+                "UPDATE businesses SET subscription_status='active',subscription_end=?,setup_paid=1 WHERE id=?",
+                (subscription_end.isoformat(timespec='minutes'), business_id),
+            )
+            flash(f"تم تفعيل FLEX لمغسلة {account['name']} لمدة {months} أشهر.", 'success')
+    return redirect(url_for('super_admin') + '#flex-management')
+
+
+@app.route('/superadmin/payment-settings', methods=['POST'])
+def super_admin_payment_settings():
+    if not session.get('is_superadmin'):
+        return redirect(url_for('super_admin_login'))
+
+    from database import set_app_setting
+    for key in PAYMENT_SETTING_KEYS:
+        set_app_setting(key, (request.form.get(key) or '').strip())
+    flash("تم حفظ إعدادات مركز الدفع.", "success")
+    return redirect(url_for('super_admin'))
+
+
+@app.post('/superadmin/security/change-password')
+def superadmin_change_password():
+    if not session.get('is_superadmin'):
+        return redirect(url_for('super_admin_login'))
+
+    current_password = request.form.get('current_password') or ''
+    new_password = request.form.get('new_password') or ''
+    confirm_password = request.form.get('confirm_password') or ''
+
+    if not verify_superadmin_password(current_password):
+        flash('كلمة المرور الحالية غير صحيحة.', 'error')
+        return redirect(url_for('super_admin') + '#security')
+    if new_password != confirm_password:
+        flash('تأكيد كلمة المرور الجديدة غير مطابق.', 'error')
+        return redirect(url_for('super_admin') + '#security')
+    if (
+        len(new_password) < 12
+        or not any(character.isalpha() for character in new_password)
+        or not any(character.isdigit() for character in new_password)
+    ):
+        flash('استخدم 12 خانة على الأقل، تتضمن حروفًا وأرقامًا.', 'error')
+        return redirect(url_for('super_admin') + '#security')
+    if verify_superadmin_password(new_password):
+        flash('كلمة المرور الجديدة يجب أن تختلف عن الحالية.', 'error')
+        return redirect(url_for('super_admin') + '#security')
+
+    new_version = superadmin_password_version() + 1
+    security_settings = {
+        ADMIN_PASSWORD_HASH_SETTING: generate_password_hash(new_password, method='scrypt'),
+        ADMIN_PASSWORD_VERSION_SETTING: str(new_version),
+        ADMIN_PASSWORD_CHANGED_AT_SETTING: datetime.now(timezone.utc).isoformat(),
+    }
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    try:
+        for setting_key, setting_value in security_settings.items():
+            cursor.execute("""
+                INSERT INTO app_settings(setting_key, setting_value, updated_at)
+                VALUES(%s, %s, CURRENT_TIMESTAMP)
+                ON CONFLICT(setting_key) DO UPDATE SET
+                    setting_value=EXCLUDED.setting_value,
+                    updated_at=CURRENT_TIMESTAMP
+            """, (setting_key, setting_value))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cursor.close()
+        conn.close()
+
+    # Flask sessions are signed client-side. Bumping the stored version makes
+    # every other existing admin session invalid immediately.
+    session.clear()
+    return redirect(url_for('super_admin_login', password_changed='1'))
+
+
+@app.route('/superadmin/login', methods=['GET', 'POST'])
+def super_admin_login():
+    if request.method == 'POST':
+        ip_address = request_ip_address()
+        if admin_login_is_blocked(ip_address):
+            response = render_template(
+                'login.html',
+                superadmin=True,
+                error='تم حظر محاولات الدخول مؤقتًا. حاول بعد 15 دقيقة.',
+            )
+            return response, 429, {'Retry-After': '900'}
+        supplied_password = request.form.get('password') or ''
+        if verify_superadmin_password(supplied_password):
+            clear_admin_login_failures(ip_address)
+            session.clear()
+            session['is_superadmin'] = True
+            session[ADMIN_SESSION_VERSION] = superadmin_password_version()
+            session[ADMIN_CSRF_SESSION] = secrets.token_urlsafe(32)
+            return redirect(url_for('super_admin'))
+        record_admin_login_failure(ip_address)
+        return render_template(
+            'login.html',
+            superadmin=True,
+            error='بيانات الدخول غير صحيحة.',
+        ), 401
+    success = None
+    if request.args.get('password_changed') == '1':
+        success = 'تم تغيير كلمة مرور الإدارة. سجّل الدخول بالكلمة الجديدة.'
+    elif request.args.get('session_expired') == '1':
+        success = 'انتهت جلسة الإدارة لأسباب أمنية. سجّل الدخول مجددًا.'
+    return render_template('login.html', superadmin=True, success=success)
+
+
+# =========================
+# SEO: robots.txt + sitemap
+# =========================
+@app.route('/robots.txt')
+def robots_txt():
+    content = """User-agent: *
+Allow: /
+Disallow: /superadmin
+Disallow: /d/
+
+Sitemap: https://www.rtstudio.store/sitemap.xml
+"""
+    return content, 200, {'Content-Type': 'text/plain; charset=utf-8'}
+
+
+@app.route('/sitemap.xml')
+def sitemap_xml():
+    urls = [
+        'https://www.rtstudio.store/',
+        'https://www.rtstudio.store/kids-world',
+        'https://www.rtstudio.store/products/flex',
+        'https://www.rtstudio.store/services/custom-websites',
+        'https://www.rtstudio.store/en/products/flex',
+        'https://www.rtstudio.store/en/services/custom-websites',
+    ]
+    xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    for url in urls:
+        xml += f'  <url><loc>{escape(url)}</loc></url>\n'
+    xml += '</urlset>'
+    return xml, 200, {'Content-Type': 'application/xml; charset=utf-8'}
+
+
+# =========================
+# Entrypoint
+# =========================
+if __name__ == '__main__':
+    port = int(os.environ.get("PORT", 3000))
+    app.run(host='0.0.0.0', port=port, threaded=True)

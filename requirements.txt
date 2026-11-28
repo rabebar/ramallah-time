@@ -1,0 +1,8 @@
+Flask
+psycopg2-binary
+Pillow
+Werkzeug
+gunicorn
+requests
+openpyxl==3.1.5
+boto3

@@ -1,0 +1,719 @@
+"""Kids World (عالم الأطفال) — a platform product of RT Studio.
+
+Educational books (PDF) and apps for children, managed by the super admin.
+Files (covers + PDFs) live in a private Cloudflare R2 bucket, never on the
+Render disk. A customer orders from /kids-world, pays by the platform's
+payment methods, and after the admin marks the order as paid, the customer
+gets a download link by WhatsApp. Each link works for a limited time and a
+limited number of downloads.
+
+Required environment variables (Render -> Environment):
+    R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ENDPOINT, R2_BUCKET
+"""
+
+import io
+import logging
+import os
+import re
+import secrets
+import urllib.parse
+import uuid
+from decimal import Decimal, InvalidOperation
+
+from flask import (Blueprint, Response, abort, flash, jsonify, redirect,
+                   render_template, render_template_string, request, session)
+
+from database import get_app_setting, get_db_connection
+
+LINK_VALID_HOURS = 48
+LINK_MAX_DOWNLOADS = 5
+MAX_PDF_BYTES = 100 * 1024 * 1024   # 100 MB
+MAX_COVER_BYTES = 15 * 1024 * 1024  # 15 MB before compression
+PRESIGNED_SECONDS = 300             # the real R2 URL lives only 5 minutes
+DEFAULT_WHATSAPP = '970592776784'   # same number as the RT Studio homepage
+APP_PLATFORMS = {
+    'android': 'Android',
+    'ios': 'iPhone',
+    'web': 'متصفح',
+}
+
+kids_bp = Blueprint('kids_world', __name__)
+_r2_client = None
+
+
+# ---------------------------------------------------------------------------
+# Cloudflare R2
+# ---------------------------------------------------------------------------
+def r2_enabled():
+    return all(os.environ.get(k) for k in (
+        'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_ENDPOINT', 'R2_BUCKET'))
+
+
+def _bucket():
+    return os.environ.get('R2_BUCKET')
+
+
+def _client():
+    global _r2_client
+    if _r2_client is None:
+        import boto3
+        from botocore.config import Config
+        _r2_client = boto3.client(
+            's3',
+            endpoint_url=os.environ['R2_ENDPOINT'].strip().rstrip('/'),
+            aws_access_key_id=os.environ['R2_ACCESS_KEY_ID'].strip(),
+            aws_secret_access_key=os.environ['R2_SECRET_ACCESS_KEY'].strip(),
+            region_name='auto',
+            config=Config(signature_version='s3v4', retries={'max_attempts': 3}),
+        )
+    return _r2_client
+
+
+def _require_r2():
+    if not r2_enabled():
+        raise ValueError("تخزين الملفات (Cloudflare R2) غير مفعّل على الخادم.")
+
+
+def _stream_size(stream):
+    stream.seek(0, os.SEEK_END)
+    size = stream.tell()
+    stream.seek(0)
+    return size
+
+
+def upload_pdf(file_storage, item_id):
+    """Validate and upload a PDF. Returns (key, original_name, size)."""
+    _require_r2()
+    original_name = os.path.basename(file_storage.filename or 'book.pdf')
+    if not original_name.lower().endswith('.pdf'):
+        raise ValueError("ملف الكتاب يجب أن يكون بصيغة PDF.")
+    stream = file_storage.stream
+    size = _stream_size(stream)
+    if size == 0:
+        raise ValueError("ملف PDF فارغ.")
+    if size > MAX_PDF_BYTES:
+        raise ValueError("حجم ملف PDF أكبر من 100 ميجابايت.")
+    if stream.read(5) != b'%PDF-':
+        raise ValueError("الملف المرفوع ليس ملف PDF صالحاً.")
+    stream.seek(0)
+    key = f"kids/books/{item_id}/{uuid.uuid4().hex}.pdf"
+    _client().upload_fileobj(stream, _bucket(), key,
+                             ExtraArgs={'ContentType': 'application/pdf'})
+    return key, original_name, size
+
+
+def upload_cover(file_storage, item_id):
+    """Compress a cover image to WebP and upload it. Returns the key."""
+    _require_r2()
+    from PIL import Image, ImageOps
+    stream = file_storage.stream
+    if _stream_size(stream) > MAX_COVER_BYTES:
+        raise ValueError("صورة الغلاف كبيرة جداً (الحد 15 ميجابايت).")
+    try:
+        with Image.open(stream) as source:
+            image = ImageOps.exif_transpose(source).convert('RGB')
+            image.thumbnail((900, 1200), Image.LANCZOS)
+            output = io.BytesIO()
+            image.save(output, 'WEBP', quality=85, method=4)
+    except Exception:
+        raise ValueError("صورة الغلاف غير صالحة. استخدم JPG أو PNG أو WebP.")
+    output.seek(0)
+    key = f"kids/covers/{item_id}/{uuid.uuid4().hex}.webp"
+    _client().upload_fileobj(output, _bucket(), key,
+                             ExtraArgs={'ContentType': 'image/webp'})
+    return key
+
+
+def delete_object(key):
+    if not key or not r2_enabled():
+        return
+    try:
+        _client().delete_object(Bucket=_bucket(), Key=key)
+    except Exception as e:  # best effort; an orphan file costs nothing
+        logging.warning(f"R2 delete failed for {key}: {e}")
+
+
+def _presigned_download_url(key, filename):
+    quoted = urllib.parse.quote(filename or 'book.pdf')
+    return _client().generate_presigned_url(
+        'get_object',
+        Params={
+            'Bucket': _bucket(),
+            'Key': key,
+            'ResponseContentType': 'application/pdf',
+            'ResponseContentDisposition':
+                f"attachment; filename=\"book.pdf\"; filename*=UTF-8''{quoted}",
+        },
+        ExpiresIn=PRESIGNED_SECONDS,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def _public_base_url():
+    base = request.host_url.rstrip('/')
+    host = request.host.split(':')[0]
+    if base.startswith('http://') and host not in ('localhost', '127.0.0.1'):
+        base = 'https://' + base[len('http://'):]
+    return base
+
+
+def whatsapp_number():
+    raw = get_app_setting('kids_whatsapp_number', '') or DEFAULT_WHATSAPP
+    return re.sub(r'\D', '', raw) or DEFAULT_WHATSAPP
+
+
+def _payment_info():
+    keys = ['payment_account_name', 'payment_wallet_name', 'payment_wallet_number',
+            'payment_bank_name', 'payment_iban']
+    info = {k: (get_app_setting(k, '') or '').strip() for k in keys}
+    if not info['payment_account_name']:
+        info['payment_account_name'] = 'RT Studio'
+    return info
+
+
+def _payment_methods(info):
+    methods = []
+    if info['payment_wallet_number']:
+        methods.append(('wallet', f"محفظة إلكترونية ({info['payment_wallet_name'] or 'محفظة'})"))
+    if info['payment_iban']:
+        methods.append(('bank', f"تحويل بنكي ({info['payment_bank_name'] or 'IBAN'})"))
+    methods.append(('whatsapp', "أتفق على طريقة الدفع عبر واتساب"))
+    return methods
+
+
+def _money(value, default=None):
+    value = (value or '').strip()
+    if not value:
+        return default
+    try:
+        amount = Decimal(value)
+    except InvalidOperation:
+        raise ValueError("السعر غير صحيح.")
+    if amount < 0 or amount > 100000:
+        raise ValueError("السعر غير صحيح.")
+    return amount.quantize(Decimal('0.01'))
+
+
+def _is_superadmin():
+    return bool(session.get('is_superadmin'))
+
+
+def _back_to_panel():
+    return redirect('/superadmin#kids-world')
+
+
+def _platforms_label(raw):
+    return [APP_PLATFORMS[p] for p in (raw or '').split(',') if p in APP_PLATFORMS]
+
+
+# ---------------------------------------------------------------------------
+# Data for the super admin page
+# ---------------------------------------------------------------------------
+def superadmin_context():
+    """Extra template data for superadmin.html (never raises)."""
+    data = {'kids_items': [], 'kids_orders': [], 'kids_stats': {},
+            'kids_whatsapp': DEFAULT_WHATSAPP, 'kids_r2_ready': r2_enabled(),
+            'kids_platforms': APP_PLATFORMS}
+    conn = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT i.*,
+                   COUNT(o.id) FILTER (WHERE o.status = 'paid') AS paid_count
+            FROM kids_items i
+            LEFT JOIN kids_orders o ON o.item_id = i.id
+            GROUP BY i.id
+            ORDER BY i.kind, i.sort_order, i.id DESC
+        """)
+        data['kids_items'] = cur.fetchall()
+        cur.execute("""
+            SELECT o.*,
+                   (SELECT COUNT(*) FROM kids_downloads d WHERE d.order_id = o.id) AS links_sent,
+                   (SELECT COALESCE(SUM(d.download_count), 0) FROM kids_downloads d
+                     WHERE d.order_id = o.id) AS downloads
+            FROM kids_orders o
+            ORDER BY o.created_at DESC
+            LIMIT 200
+        """)
+        data['kids_orders'] = cur.fetchall()
+        cur.execute("""
+            SELECT COUNT(*) FILTER (WHERE status = 'pending') AS pending,
+                   COUNT(*) FILTER (WHERE status = 'paid') AS paid,
+                   COALESCE(SUM(amount) FILTER (WHERE status = 'paid'), 0) AS revenue
+            FROM kids_orders
+        """)
+        data['kids_stats'] = cur.fetchone() or {}
+        data['kids_whatsapp'] = whatsapp_number()
+    except Exception as e:
+        logging.error(f"kids superadmin context error: {e}")
+    finally:
+        if conn:
+            conn.close()
+    return data
+
+
+# ---------------------------------------------------------------------------
+# Super admin actions (CSRF is enforced for every POST under /superadmin)
+# ---------------------------------------------------------------------------
+@kids_bp.post('/superadmin/kids/items/save')
+def save_item():
+    if not _is_superadmin():
+        return redirect('/superadmin/login')
+
+    form = request.form
+    item_id = form.get('item_id', type=int)
+    kind = form.get('kind') if form.get('kind') in ('book', 'app') else 'book'
+    title = (form.get('title') or '').strip()[:150]
+    if not title:
+        flash("اكتب اسم الكتاب أو التطبيق.", "error")
+        return _back_to_panel()
+
+    new_keys, old_keys = [], []
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        price = _money(form.get('price'), Decimal('0'))
+        original_price = _money(form.get('original_price'))
+        if original_price is not None and original_price <= price:
+            original_price = None
+        platforms = ','.join(p for p in form.getlist('app_platforms') if p in APP_PLATFORMS)
+        app_link = (form.get('app_link') or '').strip()[:500]
+        if app_link and not app_link.startswith(('https://', 'http://')):
+            raise ValueError("رابط التطبيق يجب أن يبدأ بـ https://")
+        fields = {
+            'kind': kind,
+            'title': title,
+            'description': (form.get('description') or '').strip()[:1000] or None,
+            'age_range': (form.get('age_range') or '').strip()[:40] or None,
+            'price': price,
+            'original_price': original_price,
+            'app_status': 'available' if form.get('app_status') == 'available' else 'coming_soon',
+            'app_platforms': platforms or None,
+            'app_link': app_link or None,
+            'active': form.get('active') == 'on',
+            'sort_order': form.get('sort_order', type=int) or 0,
+        }
+
+        if item_id:
+            cur.execute("SELECT * FROM kids_items WHERE id = %s FOR UPDATE", (item_id,))
+            existing = cur.fetchone()
+            if not existing:
+                raise ValueError("العنصر غير موجود.")
+            sets = ', '.join(f"{k} = %s" for k in fields)
+            cur.execute(f"UPDATE kids_items SET {sets}, updated_at = NOW() WHERE id = %s",
+                        (*fields.values(), item_id))
+        else:
+            cols = ', '.join(fields)
+            marks = ', '.join(['%s'] * len(fields))
+            cur.execute(f"INSERT INTO kids_items ({cols}) VALUES ({marks}) RETURNING *",
+                        tuple(fields.values()))
+            existing = cur.fetchone()
+            item_id = existing['id']
+
+        cover = request.files.get('cover')
+        if cover and cover.filename:
+            key = upload_cover(cover, item_id)
+            new_keys.append(key)
+            cur.execute("UPDATE kids_items SET cover_key = %s WHERE id = %s", (key, item_id))
+            old_keys.append(existing.get('cover_key'))
+
+        pdf = request.files.get('pdf')
+        if kind == 'book' and pdf and pdf.filename:
+            key, name, size = upload_pdf(pdf, item_id)
+            new_keys.append(key)
+            cur.execute("UPDATE kids_items SET pdf_key=%s, pdf_name=%s, pdf_size=%s WHERE id=%s",
+                        (key, name, size, item_id))
+            old_keys.append(existing.get('pdf_key'))
+
+        conn.commit()
+        for key in old_keys:
+            delete_object(key)
+        flash("تم حفظ «%s»." % title, "success")
+    except ValueError as e:
+        conn.rollback()
+        for key in new_keys:
+            delete_object(key)
+        flash(str(e), "error")
+    except Exception as e:
+        conn.rollback()
+        for key in new_keys:
+            delete_object(key)
+        logging.error(f"kids save item error: {e}")
+        flash("تعذر الحفظ، حاول مرة أخرى.", "error")
+    finally:
+        conn.close()
+    return _back_to_panel()
+
+
+@kids_bp.post('/superadmin/kids/items/<int:item_id>/toggle')
+def toggle_item(item_id):
+    if not _is_superadmin():
+        return redirect('/superadmin/login')
+    conn = get_db_connection()
+    try:
+        conn.cursor().execute(
+            "UPDATE kids_items SET active = NOT active, updated_at = NOW() WHERE id = %s", (item_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    return _back_to_panel()
+
+
+@kids_bp.post('/superadmin/kids/settings')
+def save_settings():
+    if not _is_superadmin():
+        return redirect('/superadmin/login')
+    from database import set_app_setting
+    number = re.sub(r'\D', '', request.form.get('kids_whatsapp_number', ''))
+    if number.startswith('00'):
+        number = number[2:]
+    if not 8 <= len(number) <= 15:
+        flash("رقم واتساب غير صحيح. اكتبه مع مفتاح الدولة، مثل 970599123456.", "error")
+    else:
+        set_app_setting('kids_whatsapp_number', number)
+        flash("تم حفظ رقم واتساب عالم الأطفال.", "success")
+    return _back_to_panel()
+
+
+@kids_bp.post('/superadmin/kids/orders/<int:order_id>/cancel')
+def cancel_order(order_id):
+    if not _is_superadmin():
+        return redirect('/superadmin/login')
+    conn = get_db_connection()
+    try:
+        conn.cursor().execute(
+            "UPDATE kids_orders SET status = 'canceled' WHERE id = %s AND status = 'pending'",
+            (order_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    return _back_to_panel()
+
+
+@kids_bp.post('/superadmin/kids/orders/<int:order_id>/send-link')
+def send_link(order_id):
+    """Mark the order as paid (if needed), issue a download link and return
+    a WhatsApp link with a ready message for the customer."""
+    if not _is_superadmin():
+        return jsonify({"error": "غير مصرّح"}), 401
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT o.*, i.kind, i.pdf_key
+            FROM kids_orders o JOIN kids_items i ON i.id = o.item_id
+            WHERE o.id = %s FOR UPDATE OF o
+        """, (order_id,))
+        order = cur.fetchone()
+        if not order:
+            return jsonify({"error": "الطلب غير موجود"}), 404
+        if order['status'] == 'canceled':
+            return jsonify({"error": "هذا الطلب ملغي."}), 400
+        if order['kind'] != 'book' or not order['pdf_key']:
+            return jsonify({"error": "لا يوجد ملف PDF مرفوع لهذا الكتاب بعد."}), 400
+
+        if order['status'] != 'paid':
+            cur.execute("UPDATE kids_orders SET status = 'paid', paid_at = NOW() WHERE id = %s",
+                        (order_id,))
+
+        cur.execute("""
+            SELECT token FROM kids_downloads
+            WHERE order_id = %s AND expires_at > NOW() AND download_count < max_downloads
+            ORDER BY created_at DESC LIMIT 1
+        """, (order_id,))
+        row = cur.fetchone()
+        if row:
+            token = row['token']
+        else:
+            token = secrets.token_urlsafe(24)
+            cur.execute("""
+                INSERT INTO kids_downloads (token, order_id, expires_at, max_downloads)
+                VALUES (%s, %s, NOW() + make_interval(hours => %s), %s)
+            """, (token, order_id, LINK_VALID_HOURS, LINK_MAX_DOWNLOADS))
+        conn.commit()
+
+        url = f"{_public_base_url()}/d/{token}"
+        message = "\n".join([
+            f"مرحباً {order['customer_name']} 🌟",
+            f"شكراً لطلبك من عالم الأطفال (طلب #{order_id}).",
+            "",
+            f"📘 {order['item_title']}",
+            url,
+            "",
+            f"⏳ الرابط صالح لمدة {LINK_VALID_HOURS} ساعة ولـ {LINK_MAX_DOWNLOADS} تحميلات.",
+            "نتمنى لطفلك رحلة تعلم ممتعة! 🎈",
+        ])
+        phone = re.sub(r'\D', '', order['customer_phone'] or '')
+        wa_link = f"https://wa.me/{phone}?text={urllib.parse.quote(message)}"
+        return jsonify({"ok": True, "url": url, "message": message, "wa_link": wa_link})
+    except Exception as e:
+        conn.rollback()
+        logging.error(f"kids send link error for order {order_id}: {e}")
+        return jsonify({"error": "تعذر إنشاء رابط التحميل"}), 500
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Public pages
+# ---------------------------------------------------------------------------
+@kids_bp.get('/kids-world')
+def kids_world_page():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT id, kind, title, description, age_range, price, original_price,
+                   cover_key, (pdf_key IS NOT NULL) AS has_pdf,
+                   app_status, app_platforms, app_link
+            FROM kids_items
+            WHERE active = TRUE
+            ORDER BY sort_order, id DESC
+        """)
+        items = cur.fetchall()
+    finally:
+        conn.close()
+    books = [i for i in items if i['kind'] == 'book']
+    apps = [i for i in items if i['kind'] == 'app']
+    for app_item in apps:
+        app_item['platform_labels'] = _platforms_label(app_item.get('app_platforms'))
+    info = _payment_info()
+    return render_template(
+        'kids_world.html',
+        books=books, apps=apps,
+        payment=info, payment_methods=_payment_methods(info),
+        whatsapp=whatsapp_number(),
+    )
+
+
+@kids_bp.get('/kids-world/cover/<int:item_id>')
+def cover(item_id):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT cover_key FROM kids_items WHERE id = %s", (item_id,))
+        row = cur.fetchone()
+    finally:
+        conn.close()
+    if not row or not row['cover_key'] or not r2_enabled():
+        abort(404)
+    etag = row['cover_key'].rsplit('/', 1)[-1]
+    if request.if_none_match and etag in request.if_none_match:
+        return Response(status=304)
+    try:
+        obj = _client().get_object(Bucket=_bucket(), Key=row['cover_key'])
+        data = obj['Body'].read()
+    except Exception as e:
+        logging.error(f"kids cover fetch failed: {e}")
+        abort(404)
+    response = Response(data, mimetype='image/webp')
+    response.set_etag(etag)
+    response.headers['Cache-Control'] = 'public, max-age=86400'
+    return response
+
+
+@kids_bp.post('/kids-world/order')
+def place_order():
+    payload = request.get_json(silent=True) or {}
+    try:
+        item_id = int(payload.get('item_id') or 0)
+    except (TypeError, ValueError):
+        item_id = 0
+    name = re.sub(r'\s+', ' ', str(payload.get('name') or '')).strip()[:80]
+    digit_map = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789')
+    phone = re.sub(r'\D', '', str(payload.get('phone') or '').translate(digit_map))
+    if phone.startswith('00'):
+        phone = phone[2:]
+    elif phone.startswith('05') and len(phone) == 10:   # local Palestinian mobile
+        phone = '970' + phone[1:]
+    method = str(payload.get('payment_method') or '')[:20]
+
+    if len(name) < 2:
+        return jsonify({"error": "اكتب اسمك من فضلك."}), 400
+    if not 8 <= len(phone) <= 15:
+        return jsonify({"error": "اكتب رقم واتساب صحيحاً مع مفتاح الدولة."}), 400
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT id, title, price FROM kids_items
+            WHERE id = %s AND kind = 'book' AND active = TRUE
+        """, (item_id,))
+        item = cur.fetchone()
+        if not item:
+            return jsonify({"error": "هذا الكتاب غير متاح حالياً."}), 404
+        # Light abuse guard: max 5 pending orders per phone per day.
+        cur.execute("""
+            SELECT COUNT(*) AS n FROM kids_orders
+            WHERE customer_phone = %s AND status = 'pending'
+              AND created_at > NOW() - INTERVAL '1 day'
+        """, (phone,))
+        if cur.fetchone()['n'] >= 5:
+            return jsonify({"error": "لديك طلبات قيد المراجعة. سنتواصل معك قريباً."}), 429
+        cur.execute("""
+            INSERT INTO kids_orders (item_id, item_title, amount, customer_name,
+                                     customer_phone, payment_method)
+            VALUES (%s, %s, %s, %s, %s, %s) RETURNING id
+        """, (item['id'], item['title'], item['price'], name, phone, method))
+        order_id = cur.fetchone()['id']
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        logging.error(f"kids order error: {e}")
+        return jsonify({"error": "تعذر تسجيل الطلب، حاول مرة أخرى."}), 500
+    finally:
+        conn.close()
+
+    message = "\n".join([
+        f"مرحباً، أرسلت طلباً من عالم الأطفال 🎈 (طلب #{order_id})",
+        f"📘 الكتاب: {item['title']}",
+        f"💰 المبلغ: ₪ {item['price']}",
+        f"👤 الاسم: {name}",
+        "سأرسل لكم إيصال الدفع هنا.",
+    ])
+    wa_link = f"https://wa.me/{whatsapp_number()}?text={urllib.parse.quote(message)}"
+    return jsonify({"ok": True, "order_id": order_id, "amount": str(item['price']),
+                    "wa_link": wa_link})
+
+
+# ---------------------------------------------------------------------------
+# Download links
+# ---------------------------------------------------------------------------
+_MESSAGE_PAGE = """<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ title }}</title>
+<style>
+ body{font-family:system-ui,Tahoma,sans-serif;background:#e0f2fe;margin:0;
+      display:flex;align-items:center;justify-content:center;min-height:100vh}
+ .box{background:#fff;max-width:420px;margin:20px;padding:32px 28px;border-radius:22px;
+      box-shadow:0 6px 0 #fbbf24,0 14px 30px rgba(99,102,241,.2);text-align:center;color:#1e1b4b}
+ h1{font-size:20px;margin:0 0 12px} p{color:#475569;line-height:1.8;margin:0}
+ a{display:inline-block;margin-top:16px;background:#22c55e;color:#fff;padding:9px 22px;
+   border-radius:999px;text-decoration:none;font-weight:700}
+</style></head>
+<body><div class="box"><div style="font-size:42px">{{ icon }}</div><h1>{{ title }}</h1><p>{{ body }}</p>
+{% if wa %}<a href="https://wa.me/{{ wa }}">💬 تواصل معنا على واتساب</a>{% endif %}
+</div></body></html>"""
+
+
+def _message(title, body, status, icon='⏳', wa=None):
+    html = render_template_string(_MESSAGE_PAGE, title=title, body=body, icon=icon, wa=wa)
+    return html, status, {'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex'}
+
+
+def _expired():
+    return _message(
+        "انتهت صلاحية الرابط",
+        "هذا الرابط انتهت مدته أو استُخدم الحد الأقصى من التحميلات. "
+        "راسلنا على واتساب لنرسل لك رابطاً جديداً.",
+        410, wa=whatsapp_number(),
+    )
+
+
+_LANDING_PAGE = """<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>تحميل {{ name }}</title>
+<style>
+ body{font-family:system-ui,Tahoma,sans-serif;margin:0;min-height:100vh;display:flex;
+      align-items:center;justify-content:center;
+      background:radial-gradient(circle at 20% 20%,rgba(255,255,255,.7) 0 2px,transparent 3px) 0 0/26px 26px,
+                 linear-gradient(180deg,#e0f2fe,#fef9c3)}
+ .box{background:#fff;max-width:420px;margin:20px;padding:30px 26px;border-radius:24px;
+      box-shadow:0 8px 0 #fbbf24,0 16px 34px rgba(99,102,241,.22);text-align:center;color:#1e1b4b}
+ img{width:150px;border-radius:6px 12px 12px 6px;box-shadow:8px 10px 20px rgba(30,27,75,.3)}
+ h1{font-size:21px;margin:16px 0 4px} .brand{color:#6366f1;font-size:14px;font-weight:700;margin-bottom:20px}
+ button{background:#fb7185;color:#fff;border:0;border-radius:999px;padding:14px 28px;
+        font-size:17px;font-weight:800;cursor:pointer;width:100%;box-shadow:0 4px 0 #e11d48}
+ .note{color:#64748b;font-size:13px;margin-top:16px;line-height:1.8}
+</style></head>
+<body><div class="box">
+ {% if cover %}<img src="{{ cover }}" alt="">{% else %}<div style="font-size:52px">📘</div>{% endif %}
+ <h1>{{ name }}</h1>
+ <div class="brand">عالم الأطفال 🎈</div>
+ <form method="post"><button type="submit">⬇️ تحميل الكتاب</button></form>
+ <div class="note">متبقٍ {{ remaining }} من {{ total }} تحميلات · الرابط صالح حتى {{ expires }}</div>
+</div></body></html>"""
+
+
+_VALID_LINK_SQL = """
+    FROM kids_downloads d
+    JOIN kids_orders o ON o.id = d.order_id AND o.status = 'paid'
+    JOIN kids_items i ON i.id = o.item_id AND i.pdf_key IS NOT NULL
+    WHERE d.token = %s AND d.expires_at > NOW() AND d.download_count < d.max_downloads
+"""
+
+
+@kids_bp.get('/d/<token>')
+def download_page(token):
+    """Landing page. Opening it does NOT count as a download, so WhatsApp's
+    link preview can't use up the customer's downloads."""
+    if len(token) > 64:
+        abort(404)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT i.id, i.title, i.cover_key, d.expires_at, d.download_count, d.max_downloads"
+                    + _VALID_LINK_SQL, (token,))
+        row = cur.fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return _expired()
+    html = render_template_string(
+        _LANDING_PAGE,
+        name=row['title'],
+        cover=f"/kids-world/cover/{row['id']}" if row['cover_key'] else None,
+        remaining=row['max_downloads'] - row['download_count'],
+        total=row['max_downloads'],
+        expires=row['expires_at'].strftime('%Y-%m-%d %H:%M') + ' UTC',
+    )
+    return html, 200, {'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex'}
+
+
+@kids_bp.post('/d/<token>')
+def download(token):
+    if len(token) > 64:
+        abort(404)
+    if not r2_enabled():
+        return _message("الخدمة غير متاحة مؤقتاً", "حاول مرة أخرى بعد قليل.", 503)
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        # Count the download atomically, only if the link is still valid.
+        cur.execute("""
+            UPDATE kids_downloads d
+            SET download_count = d.download_count + 1, last_download_at = NOW()
+            FROM kids_orders o, kids_items i
+            WHERE d.token = %s
+              AND o.id = d.order_id AND o.status = 'paid'
+              AND i.id = o.item_id AND i.pdf_key IS NOT NULL
+              AND d.expires_at > NOW() AND d.download_count < d.max_downloads
+            RETURNING i.pdf_key, i.pdf_name
+        """, (token,))
+        row = cur.fetchone()
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        logging.error(f"kids download lookup error: {e}")
+        return _message("حدث خطأ", "تعذر تجهيز التحميل، حاول مرة أخرى.", 500, icon='⚠️')
+    finally:
+        conn.close()
+    if not row:
+        return _expired()
+    try:
+        url = _presigned_download_url(row['pdf_key'], row['pdf_name'])
+    except Exception as e:
+        logging.error(f"kids presign error: {e}")
+        return _message("حدث خطأ", "تعذر تجهيز التحميل، حاول مرة أخرى.", 500, icon='⚠️')
+    response = redirect(url, code=302)
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    return response
