@@ -191,7 +191,19 @@ function pickVoice(){
   arVoice = vs.find(v => /^ar/i.test(v.lang) && /female|zeina|laila|salma|hoda|mariam/i.test(v.name)) || vs.find(v => /^ar/i.test(v.lang)) || null;
 }
 if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-function say(text){
+const AUDIO = new Set(["L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10", "L11", "L12", "L13", "L14", "L15", "L16", "L17", "L18", "L19", "L20", "L21", "L22", "L23", "L24", "L25", "L26", "L27", "L28", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W13"]);
+let curClip = null;
+function stopVoice(){ try { if (curClip) { curClip.pause(); curClip = null; } } catch(e){} try { speechSynthesis.cancel(); } catch(e){} }
+// play recorded clip when available, otherwise fall back to the browser voice
+function say(text, code){
+  stopVoice();
+  if (code && AUDIO.has(code)) {
+    try { curClip = new Audio("/static/kids/audio/" + code + ".mp3"); const p = curClip.play(); if (p && p.catch) p.catch(() => tts(text)); return; } catch(e){}
+  }
+  tts(text);
+}
+const clip = (p, i) => p + String(i + 1).padStart(2, "0");
+function tts(text){
   if (!("speechSynthesis" in window)) return;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = arVoice ? arVoice.lang : "ar-SA"; if (arVoice) u.voice = arVoice; u.rate = .8; u.pitch = 1.15; speechSynthesis.speak(u); } catch(e){}
 }
@@ -229,7 +241,7 @@ $("#grid").addEventListener("click", e => {
   if (i >= UNLOCKED) { nope(); toast("قريبًا 🔒"); return; }
   startLetter(i);
 });
-document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => { try { speechSynthesis.cancel(); } catch(e){} stopBubbles(); renderHome(); });
+document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => { stopVoice(); stopBubbles(); renderHome(); });
 
 // ---------- lesson ----------
 function startLetter(i){
@@ -241,10 +253,10 @@ function startLetter(i){
   $("#wordCard .w").innerHTML = `<span>${d.first}</span>${d.rest}`;
   $("#wordCard .fact").textContent = "✨ " + d.fact;
   show("listen");
-  setTimeout(() => say("حرف " + letterName(d)), 300);
+  setTimeout(() => say("حرف " + letterName(d), clip("L", i)), 300);
 }
-$("#bigTile").onclick = () => { const d = LETTERS[cur]; say("حرف " + letterName(d)); beep([660], .08); };
-$("#wordCard").onclick = () => { const d = LETTERS[cur]; say(d.speak); };
+$("#bigTile").onclick = () => { const d = LETTERS[cur]; say("حرف " + letterName(d), clip("L", cur)); beep([660], .08); };
+$("#wordCard").onclick = () => { const d = LETTERS[cur]; say(d.speak, clip("W", cur)); };
 document.querySelectorAll("[data-step]").forEach(b => b.onclick = () => go(b.dataset.step));
 function go(step){
   if (step === "trace") startTrace();
@@ -270,7 +282,7 @@ function drawGuide(){
   ictx.lineCap = "round"; ictx.lineJoin = "round"; ictx.lineWidth = Math.max(16, fs * .09); ictx.strokeStyle = getComputedStyle(document.body).getPropertyValue("--c");
 }
 async function startTrace(){
-  show("trace");
+  show("trace"); say("مرّر إصبعك فوق الحرف", "P04");
   try { await document.fonts.load("800 100px B"); } catch(e){}
   sizeCanvases(); drawGuide();
 }
@@ -304,7 +316,7 @@ function startBubbles(){
   const d = LETTERS[cur];
   $("#bubbles .say2").textContent = `فقّع كل فقاعة فيها حرف ${letterName(d)} 🫧`;
   $("#bubCount").textContent = `٠ / ${NEED.toLocaleString("ar-EG")}`;
-  say("فقّع الفقاعات اللي فيها حرف " + letterName(d));
+  say("فقّع الفقاعات اللي فيها حرف " + letterName(d), "P05");
   const others = LETTERS.filter(x => x.key !== d.key).map(x => x.key);
   const colors = ["#7dd3fc","#f9a8d4","#fde68a","#86efac","#c4b5fd"];
   const spawn = () => {
@@ -332,14 +344,14 @@ function startPictures(){
   show("pictures");
   const d = LETTERS[cur];
   $("#pictures .say3").textContent = `أيّ صورة تبدأ بحرف ${letterName(d)}؟ 🤔`;
-  say("أي صورة تبدأ بحرف " + letterName(d));
+  say("أي صورة تبدأ بحرف " + letterName(d), "P06");
   const others = LETTERS.filter(x => x.key !== d.key).sort(() => Math.random() - .5).slice(0, 3);
   const opts = [d, ...others].sort(() => Math.random() - .5);
   $("#pics").innerHTML = opts.map(o => `<button class="pic" data-k="${o.key}">${ART[o.key]}</button>`).join("");
   $("#pics").querySelectorAll(".pic").forEach(p => p.onclick = () => {
     const o = LETTERS.find(x => x.key === p.dataset.k);
-    if (o.key === d.key) { p.classList.add("ok"); yay(); confetti(); say(o.speak); setTimeout(finishLetter, 1400); }
-    else { p.classList.add("no"); nope(); say(o.speak); }
+    if (o.key === d.key) { p.classList.add("ok"); yay(); confetti(); say(o.speak, clip("W", LETTERS.indexOf(o))); setTimeout(finishLetter, 1400); }
+    else { p.classList.add("no"); nope(); say(o.speak, clip("W", LETTERS.indexOf(o))); }
   });
 }
 
@@ -350,7 +362,7 @@ function finishLetter(){
   $("#doneTitle").textContent = `أتقنت حرف ${letterName(d)}!`;
   $("#nextLetter").style.display = cur + 1 < UNLOCKED ? "" : "none";
   show("done"); confetti(); yay();
-  say("أحسنت! أتقنت حرف " + letterName(d));
+  say("أحسنت! أتقنت حرف " + letterName(d), "P07");
 }
 $("#nextLetter").onclick = () => startLetter(cur + 1);
 
