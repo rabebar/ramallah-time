@@ -491,8 +491,85 @@ def kids_world_page():
 
 @kids_bp.get('/kids-world/app')
 def kids_app():
-    """«حروفي» interactive letters web app (trial: first letters unlocked)."""
+    """«حروفي» interactive letters web app (installable as a PWA)."""
     return render_template('kids_app.html')
+
+
+# ---------- «حروفي» as an installable web app (PWA) ----------
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def _hurufi_assets():
+    """Static files the app needs offline, plus a version hash that changes on every update."""
+    import hashlib
+    audio_dir = os.path.join(_BASE_DIR, 'static', 'kids', 'audio')
+    audio = sorted(f for f in os.listdir(audio_dir) if f.endswith('.mp3')) if os.path.isdir(audio_dir) else []
+    assets = ['/kids-world/app', '/static/kids/baloo.ttf', '/static/kids/yamen.webp', '/static/kids/sham.webp',
+              '/static/kids/pwa/icon-192.png'] + [f'/static/kids/audio/{a}' for a in audio]
+    h = hashlib.sha1()
+    for rel in ['templates/kids_app.html'] + [f'static/kids/audio/{a}' for a in audio]:
+        try:
+            h.update(str(os.path.getmtime(os.path.join(_BASE_DIR, rel))).encode() + rel.encode())
+        except OSError:
+            pass
+    return assets, h.hexdigest()[:10]
+
+
+@kids_bp.get('/kids-world/manifest.webmanifest')
+def hurufi_manifest():
+    data = {
+        'name': 'حروفي — عالم الأطفال', 'short_name': 'حروفي', 'lang': 'ar', 'dir': 'rtl',
+        'description': 'تعلّم الحروف العربية بالصوت والكتابة بالإصبع والألعاب.',
+        'id': '/kids-world/app', 'start_url': '/kids-world/app?source=pwa', 'scope': '/kids-world/',
+        'display': 'standalone', 'orientation': 'portrait',
+        'background_color': '#bae6fd', 'theme_color': '#38bdf8',
+        'categories': ['education', 'kids'],
+        'icons': [
+            {'src': '/static/kids/pwa/icon-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'},
+            {'src': '/static/kids/pwa/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'},
+            {'src': '/static/kids/pwa/maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'},
+        ],
+    }
+    import json
+    resp = Response(json.dumps(data, ensure_ascii=False), mimetype='application/manifest+json')
+    resp.headers['Cache-Control'] = 'no-cache'
+    return resp
+
+
+_SW_JS = """
+const VERSION = 'hurufi-%(ver)s';
+const ASSETS = %(assets)s;
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => Promise.all(ASSETS.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('hurufi-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const req = e.request; if (req.method !== 'GET') return;
+  const url = new URL(req.url); if (url.origin !== location.origin) return;
+  if (req.mode === 'navigate' || url.pathname === '/kids-world/app') {
+    // network first, so updates arrive; cached copy when offline
+    e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put('/kids-world/app', cp)); return r; })
+      .catch(() => caches.match('/kids-world/app')));
+    return;
+  }
+  if (url.pathname.startsWith('/static/kids/')) {
+    if (req.headers.has('range')) { e.respondWith(caches.match(url.pathname).then(r => r || fetch(req))); return; }
+    e.respondWith(caches.match(url.pathname).then(r => r || fetch(req).then(n => { if (n.ok) { const cp = n.clone(); caches.open(VERSION).then(c => c.put(url.pathname, cp)); } return n; })));
+  }
+});
+"""
+
+
+@kids_bp.get('/kids-world/sw.js')
+def hurufi_sw():
+    import json
+    assets, ver = _hurufi_assets()
+    resp = Response(_SW_JS % {'ver': ver, 'assets': json.dumps(assets)}, mimetype='application/javascript')
+    resp.headers['Cache-Control'] = 'no-cache'
+    resp.headers['Service-Worker-Allowed'] = '/kids-world/'
+    return resp
 
 
 @kids_bp.get('/kids-world/cover/<int:item_id>')
