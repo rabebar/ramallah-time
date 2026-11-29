@@ -1,4 +1,5 @@
 plugins { id 'com.android.application' }
+def vc = (System.getenv('VERSION_CODE') ?: '1').toInteger()
 android {
     namespace 'store.rtstudio.hurufi'
     compileSdk 34
@@ -6,8 +7,8 @@ android {
         applicationId 'store.rtstudio.hurufi'
         minSdk 24
         targetSdk 34
-        versionCode (System.getenv('VERSION_CODE') ?: '1') as int
-        versionName '1.0.' + (System.getenv('VERSION_CODE') ?: '1')
+        versionCode vc
+        versionName "1.0.${vc}"
     }
     buildTypes { debug { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
