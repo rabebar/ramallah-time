@@ -272,7 +272,7 @@ function pickVoice(){
   arVoice = vs.find(v => /^ar/i.test(v.lang) && /female|zeina|laila|salma|hoda|mariam/i.test(v.name)) || vs.find(v => /^ar/i.test(v.lang)) || null;
 }
 if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-const AUDIO = new Set(["L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10", "L11", "L12", "L13", "L14", "L15", "L16", "L17", "L18", "L19", "L20", "L21", "L22", "L23", "L24", "L25", "L26", "L27", "L28", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W13"]);
+const AUDIO = new Set(window.__AUDIO_CODES || ["L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10", "L11", "L12", "L13", "L14", "L15", "L16", "L17", "L18", "L19", "L20", "L21", "L22", "L23", "L24", "L25", "L26", "L27", "L28", "W01", "W02", "W03", "W04", "W05", "W06", "W07", "W08", "W09", "W10", "W11", "W13"]);
 // Recorded clips are decoded with Web Audio: works offline (service-worker cache),
 // on iPhone after the first tap, and does not depend on range requests.
 let curSrc = null, sayToken = 0;
@@ -280,7 +280,7 @@ const bufs = {};
 function getCtx(){ actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); return actx; }
 ["pointerdown", "touchend", "click"].forEach(ev => document.addEventListener(ev, () => { try { getCtx(); } catch(e){} }, {passive: true}));
 function loadClip(code){
-  if (!bufs[code]) bufs[code] = fetch("/static/kids/audio/" + code + ".mp3")
+  if (!bufs[code]) bufs[code] = fetch("/kids-world/audio/" + code + ".mp3")
     .then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
     .then(b => new Promise((ok, no) => getCtx().decodeAudioData(b, ok, no)))
     .catch(e => { delete bufs[code]; throw e; });
@@ -296,6 +296,14 @@ function say(text, code){
     return;
   }
   tts(text);
+}
+// play several recorded clips one after another (missing ones are skipped)
+function sayChain(list){
+  stopVoice(); const my = sayToken; const items = list.filter(([, code]) => code && AUDIO.has(code));
+  const step = k => { if (k >= items.length || my !== sayToken) return;
+    loadClip(items[k][1]).then(buf => { if (my !== sayToken) return; const c = getCtx(); const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination);
+      s.onended = () => setTimeout(() => step(k + 1), 350); s.start(); curSrc = s; }).catch(() => step(k + 1)); };
+  if (items.length) step(0); else if (list.length) tts(list[0][0]);
 }
 const clip = (p, i) => p + String(i + 1).padStart(2, "0");
 function tts(text){
@@ -410,14 +418,14 @@ function combo(n, x, y){ const e = document.createElement("div"); e.className = 
 // Reactions: varied words + moves + sounds, never the same twice in a row.
 // "code" lets a recorded clip (R01…) play automatically once it exists.
 const CHEERS = [
-  {who: "y", mood: "clap",  text: "يامن عم يزقّفلك! 👏", sfx: "clap", code: "R01"},
-  {who: "s", mood: "laugh", text: "هههه شام مبسوطة! 😂", sfx: "giggle", code: "R02"},
+  {who: "y", mood: "clap",  text: "زقفة كبيرة إلك! 👏", sfx: "clap", code: "R01"},
+  {who: "s", mood: "laugh", text: "هههه أنا كتير مبسوطة! 😂", sfx: "giggle", code: "R02"},
   {who: "y", mood: "jump",  text: "واااو! 🤩", sfx: "wow", code: "R03"},
   {who: "s", mood: "spin",  text: "يا سلااام! 😍", sfx: "sparkle", code: "R04"},
   {who: "y", mood: "dance", text: "برافو عليك! 💃", sfx: "fanfare", code: "R05"},
   {who: "s", mood: "jump",  text: "إنت بطل! 🦸", sfx: "wow", code: "R06"},
   {who: "y", mood: "laugh", text: "عن جد شطّور! 😄", sfx: "giggle", code: "R07"},
-  {who: "s", mood: "clap",  text: "زقفة كبيرة إلك! 👏", sfx: "clap", code: "R08"},
+  {who: "s", mood: "clap",  text: "يلّا نزقّف! 👏", sfx: "clap", code: "R08"},
   {who: "y", mood: "spin",  text: "هيييه! 🎉", sfx: "sparkle", code: "R09"},
   {who: "s", mood: "dance", text: "يلّا نرقص! 🕺", sfx: "fanfare", code: "R10"},
 ];
@@ -429,7 +437,7 @@ const OOPS = [
 ];
 let lastCheer = -1, lastOops = -1, streak = 0;
 function nextOf(list, last){ let i; do { i = Math.floor(Math.random() * list.length); } while (list.length > 1 && i === last); return i; }
-function playReaction(r){ if (r.code && AUDIO.has(r.code)) say("", r.code); else if (r.sfx) SFX[r.sfx](); }
+function playReaction(r){ if (r.code && AUDIO.has(r.code)) { say("", r.code); if (r.sfx === "clap" || r.sfx === "sparkle") SFX[r.sfx](); } else if (r.sfx) SFX[r.sfx](); }
 const EFFECTS = [
   () => confetti(),
   () => fireworks(3),
@@ -454,7 +462,7 @@ function oops(){
   const i = nextOf(OOPS, lastOops); lastOops = i; const r = OOPS[i];
   actor(r.who, r.mood, r.text, 1400); if (r.code && AUDIO.has(r.code)) say("", r.code); else SFX.boing();
 }
-function hint(text, who){ actor(who || pick(["y", "s"]), "think", text, 2000); SFX.boing(); }
+function hint(text, code){ actor(pick(["y", "s"]), "think", text, 2000); if (code && AUDIO.has(code)) say("", code); else SFX.boing(); }
 function centerOf(el){ const r = el.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; }
 
 // tapping the characters on the home screen = surprise reactions
@@ -479,7 +487,10 @@ $("#album").onclick = e => { if (e.target.id === "album") $("#album").classList.
 const glyph = k => k === "ه" ? "هـ" : k;
 const letterName = d => d.name.replace(/^ال/, "");
 function setTheme(i){ const [c, d] = COLORS[i % 7]; document.body.style.setProperty("--c", c); document.body.style.setProperty("--d", d); }
-function speakerImg(i){ return i % 2 === 0 ? "/static/kids/sham.webp" : "/static/kids/yamen.webp"; }
+// who says each letter's line (some lines talk *to* Sham, so Yamen says them)
+const SPEAKER_FIX = {2: "y", 20: "y", 24: "y"};
+const speakerOf = i => SPEAKER_FIX[i] || (i % 2 === 0 ? "s" : "y");
+function speakerImg(i){ return speakerOf(i) === "s" ? "/static/kids/sham.webp" : "/static/kids/yamen.webp"; }
 
 // ---------- home ----------
 function renderHome(){
@@ -507,10 +518,11 @@ function startLetter(i){
   $("#wordCard .w").innerHTML = `<span>${d.first}</span>${d.rest}`;
   $("#wordCard .fact").textContent = "✨ " + d.fact;
   show("listen");
-  setTimeout(() => say("حرف " + letterName(d), clip("L", i)), 300);
+  setTimeout(() => sayChain([["حرف " + letterName(d), clip("L", i)], [d.bubble, clip("B", i)]]), 300);
 }
+document.querySelector("#listen .speaker").onclick = () => { const d = LETTERS[cur]; sayChain([[d.bubble, clip("B", cur)]]); };
 $("#bigTile").onclick = () => { const d = LETTERS[cur]; say("حرف " + letterName(d), clip("L", cur)); beep([660], .08); };
-$("#wordCard").onclick = () => { const d = LETTERS[cur]; say(d.speak, clip("W", cur)); };
+$("#wordCard").onclick = () => { const d = LETTERS[cur]; sayChain([[d.speak, clip("W", cur)], [d.fact, clip("F", cur)]]); };
 document.querySelectorAll("[data-step]").forEach(b => b.onclick = () => go(b.dataset.step));
 function go(step){
   if (step === "trace") startTrace();
@@ -591,9 +603,9 @@ $("#checkBtn").onclick = () => {
   const bodyOk = (cover > .6 && out < .35) || (tries >= 2 && cover > .45 && out < .45) || (tries >= 3 && cover > .35 && out < .55);
   const pass = bodyOk && missing === 0;
   if (pass) { celebrate("medium", centerOf($("#traceBox"))); setTimeout(() => go("bubbles"), 2100); }
-  else if (inkPx < 50) { hint("ارسم الحرف بإصبعك ✍️"); }
-  else if (bodyOk) { hint(cur === 0 ? "لا تنسَ الهمزة ✨" : (marks.length > 1 ? "لا تنسَ النقاط ✨" : "لا تنسَ النقطة ✨")); }
-  else { oops(); setTimeout(() => hint(cover < .4 ? "كمّل الحرف كله 💪" : "امشِ فوق الحرف بالضبط 💪"), 1300); setTimeout(drawGuide, 900); }
+  else if (inkPx < 50) { hint("ارسم الحرف بإصبعك ✍️", "H04"); }
+  else if (bodyOk) { hint(cur === 0 ? "لا تنسَ الهمزة ✨" : (marks.length > 1 ? "لا تنسَ النقاط ✨" : "لا تنسَ النقطة ✨"), cur === 0 ? "H03" : (marks.length > 1 ? "H02" : "H01")); }
+  else { oops(); setTimeout(() => hint(cover < .4 ? "كمّل الحرف كله 💪" : "امشِ فوق الحرف بالضبط 💪", cover < .4 ? "H05" : "H06"), 1300); setTimeout(drawGuide, 900); }
   window.__lastCheck = {cover, out, tries, marks: marks.length, missing};
 };
 window.addEventListener("resize", () => { if ($("#trace").classList.contains("on")) { sizeCanvases(); drawGuide(); } });
@@ -666,7 +678,7 @@ $("#gift").onclick = () => {
     $("#giftHint").textContent = `ملصق جديد: ${d.speak}! 📒`;
     progress.stickers[d.key] = true; store.set(progress);
     SFX.fanfare(); burst(c.x, c.y - 100, ["⭐","✨","🎉","🌟"], 20); rain(["🎉","⭐","🎊"], 18);
-    actor("y", "dance", "واااو! 🤩", 2200); setTimeout(() => actor("s", "clap", "حطّه بالألبوم! 📒", 2200), 300);
+    actor("y", "dance", "واااو! 🤩", 2200); setTimeout(() => { actor("s", "clap", "حطّه بالألبوم! 📒", 2200); if (AUDIO.has("R15")) say("", "R15"); }, 1400);
   }, 1150);
 };
 $("#nextLetter").onclick = () => startLetter(cur + 1);

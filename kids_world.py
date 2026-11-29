@@ -37,6 +37,7 @@ APP_PLATFORMS = {
     'web': 'متصفح',
 }
 
+logger = logging.getLogger(__name__)
 kids_bp = Blueprint('kids_world', __name__)
 _r2_client = None
 
@@ -492,7 +493,99 @@ def kids_world_page():
 @kids_bp.get('/kids-world/app')
 def kids_app():
     """«حروفي» interactive letters web app (installable as a PWA)."""
-    return render_template('kids_app.html')
+    import json
+    html = render_template('kids_app.html')
+    codes = json.dumps(sorted(_audio_codes()))
+    return html.replace('<script>', f'<script>window.__AUDIO_CODES={codes};</script>\n<script>', 1)
+
+
+# ---------- voice clips: bundled in static/ or uploaded to R2 (kids-audio/<CODE>.mp3) ----------
+_AUDIO_RE = re.compile(r'^[A-Z][0-9]{2}$')
+_AUDIO_UPLOAD_HASH = '6a33ee88cb1908314bce45cf1d4ea00aba93165a4e418270a3f97579ed0bad83'
+_audio_cache = {'codes': None, 'at': 0, 'blobs': {}}
+
+
+def _static_audio_dir():
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'kids', 'audio')
+
+
+def _audio_codes():
+    import time
+    d = _static_audio_dir()
+    codes = {f[:-4] for f in os.listdir(d) if f.endswith('.mp3')} if os.path.isdir(d) else set()
+    if r2_enabled():
+        if _audio_cache['codes'] is None or time.time() - _audio_cache['at'] > 300:
+            try:
+                found, token = set(), None
+                while True:
+                    kw = {'Bucket': _bucket(), 'Prefix': 'kids-audio/'}
+                    if token:
+                        kw['ContinuationToken'] = token
+                    res = _client().list_objects_v2(**kw)
+                    for o in res.get('Contents', []):
+                        name = o['Key'].rsplit('/', 1)[-1]
+                        if name.endswith('.mp3') and _AUDIO_RE.match(name[:-4]):
+                            found.add(name[:-4])
+                    if not res.get('IsTruncated'):
+                        break
+                    token = res.get('NextContinuationToken')
+                _audio_cache.update(codes=found, at=time.time())
+            except Exception as exc:  # keep the app working with the bundled clips
+                logger.warning('kids audio list failed: %s', exc)
+                _audio_cache.update(codes=_audio_cache['codes'] or set(), at=time.time())
+        codes |= _audio_cache['codes']
+    return codes
+
+
+@kids_bp.get('/kids-world/audio/<code>.mp3')
+def hurufi_audio(code):
+    if not _AUDIO_RE.match(code):
+        abort(404)
+    # an uploaded (newer) clip wins over the bundled one
+    data = _audio_cache['blobs'].get(code)
+    if data is None and r2_enabled() and code in (_audio_cache['codes'] or _audio_codes()):
+        try:
+            data = _client().get_object(Bucket=_bucket(), Key=f'kids-audio/{code}.mp3')['Body'].read()
+            _audio_cache['blobs'][code] = data
+        except Exception:
+            data = None
+    if data is None:
+        path = os.path.join(_static_audio_dir(), f'{code}.mp3')
+        if not os.path.isfile(path):
+            abort(404)
+        with open(path, 'rb') as fh:
+            data = fh.read()
+    resp = Response(data, mimetype='audio/mpeg')
+    resp.headers['Cache-Control'] = 'public, max-age=3600'
+    return resp
+
+
+def _cors(resp):
+    resp.headers['Access-Control-Allow-Origin'] = 'https://elevenlabs.io'
+    resp.headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS'
+    resp.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Upload-Token'
+    return resp
+
+
+@kids_bp.route('/kids-world/audio-upload/<code>', methods=['POST', 'OPTIONS'])
+def hurufi_audio_upload(code):
+    """Token-protected upload of a generated voice clip straight to R2."""
+    import hashlib
+    if request.method == 'OPTIONS':
+        return _cors(Response(status=204))
+    token = request.headers.get('X-Upload-Token', '')
+    if not _AUDIO_RE.match(code) or not secrets.compare_digest(hashlib.sha256(token.encode()).hexdigest(), _AUDIO_UPLOAD_HASH):
+        return _cors(Response('forbidden', status=403))
+    data = request.get_data(cache=False)
+    if not data or len(data) > 3 * 1024 * 1024 or not (data[:3] == b'ID3' or data[:1] == b'\xff'):
+        return _cors(Response('bad audio', status=400))
+    if not r2_enabled():
+        return _cors(Response('storage not configured', status=503))
+    _client().put_object(Bucket=_bucket(), Key=f'kids-audio/{code}.mp3', Body=data, ContentType='audio/mpeg')
+    _audio_cache['blobs'][code] = data
+    if _audio_cache['codes'] is not None:
+        _audio_cache['codes'].add(code)
+    return _cors(jsonify(ok=True, code=code, size=len(data)))
 
 
 # ---------- «حروفي» as an installable web app (PWA) ----------
@@ -502,12 +595,11 @@ _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 def _hurufi_assets():
     """Static files the app needs offline, plus a version hash that changes on every update."""
     import hashlib
-    audio_dir = os.path.join(_BASE_DIR, 'static', 'kids', 'audio')
-    audio = sorted(f for f in os.listdir(audio_dir) if f.endswith('.mp3')) if os.path.isdir(audio_dir) else []
+    codes = sorted(_audio_codes())
     assets = ['/kids-world/app', '/static/kids/baloo.ttf', '/static/kids/yamen.webp', '/static/kids/sham.webp',
-              '/static/kids/pwa/icon-192.png'] + [f'/static/kids/audio/{a}' for a in audio]
-    h = hashlib.sha1()
-    for rel in ['templates/kids_app.html'] + [f'static/kids/audio/{a}' for a in audio]:
+              '/static/kids/pwa/icon-192.png'] + [f'/kids-world/audio/{c}.mp3' for c in codes]
+    h = hashlib.sha1(','.join(codes).encode())
+    for rel in ['templates/kids_app.html'] + [f'static/kids/audio/{c}.mp3' for c in codes]:
         try:
             h.update(str(os.path.getmtime(os.path.join(_BASE_DIR, rel))).encode() + rel.encode())
         except OSError:
@@ -554,7 +646,7 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match('/kids-world/app')));
     return;
   }
-  if (url.pathname.startsWith('/static/kids/')) {
+  if (url.pathname.startsWith('/static/kids/') || url.pathname.startsWith('/kids-world/audio/')) {
     if (req.headers.has('range')) { e.respondWith(caches.match(url.pathname).then(r => r || fetch(req))); return; }
     e.respondWith(caches.match(url.pathname).then(r => r || fetch(req).then(n => { if (n.ok) { const cp = n.clone(); caches.open(VERSION).then(c => c.put(url.pathname, cp)); } return n; })));
   }
