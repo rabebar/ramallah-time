@@ -286,29 +286,38 @@ function loadClip(code){
     .catch(e => { delete bufs[code]; throw e; });
   return bufs[code];
 }
-function stopVoice(){ sayToken++; try { if (curSrc) curSrc.stop(); } catch(e){} curSrc = null; try { speechSynthesis.cancel(); } catch(e){} }
-// play recorded clip when available, otherwise fall back to the browser voice
+// ---- one voice channel: every line plays to the end, and the next step waits for it ----
+let voiceEnd = null;
+function stopVoice(){ sayToken++; try { if (curSrc) { curSrc.onended = null; curSrc.stop(); } } catch(e){} curSrc = null; try { speechSynthesis.cancel(); } catch(e){} if (voiceEnd) { const f = voiceEnd; voiceEnd = null; f(); } }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function playBuf(buf, my){
+  return new Promise(res => { if (my !== sayToken) return res();
+    const c = getCtx(), s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination);
+    voiceEnd = res; s.onended = () => { if (voiceEnd === res) voiceEnd = null; res(); }; s.start(); curSrc = s;
+    setTimeout(() => res(), buf.duration * 1000 + 1500); });   // safety net
+}
+// play a recorded clip (or the browser voice as a fallback); resolves when it has finished
 function say(text, code){
   stopVoice(); const my = sayToken;
-  if (code && AUDIO.has(code)) {
-    loadClip(code).then(buf => { if (my !== sayToken) return; const c = getCtx(); const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.start(); curSrc = s; })
-      .catch(() => { if (my === sayToken) tts(text); });
-    return;
-  }
-  tts(text);
+  if (code && AUDIO.has(code)) return loadClip(code).then(buf => playBuf(buf, my)).catch(() => my === sayToken ? tts(text) : null);
+  return tts(text);
 }
-// play several recorded clips one after another (missing ones are skipped)
-function sayChain(list){
+// several clips one after another (missing ones are skipped)
+async function sayChain(list){
   stopVoice(); const my = sayToken; const items = list.filter(([, code]) => code && AUDIO.has(code));
-  const step = k => { if (k >= items.length || my !== sayToken) return;
-    loadClip(items[k][1]).then(buf => { if (my !== sayToken) return; const c = getCtx(); const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination);
-      s.onended = () => setTimeout(() => step(k + 1), 350); s.start(); curSrc = s; }).catch(() => step(k + 1)); };
-  if (items.length) step(0); else if (list.length) tts(list[0][0]);
+  if (!items.length) { if (list.length) await tts(list[0][0]); return; }
+  for (let k = 0; k < items.length; k++){
+    if (my !== sayToken) return;
+    try { await playBuf(await loadClip(items[k][1]), my); } catch(e){}
+    if (k < items.length - 1) await wait(450);
+  }
 }
+async function clipLength(code){ try { return (await loadClip(code)).duration * 1000; } catch(e){ return 0; } }
 const clip = (p, i) => p + String(i + 1).padStart(2, "0");
 function tts(text){
-  if (!("speechSynthesis" in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = arVoice ? arVoice.lang : "ar-SA"; if (arVoice) u.voice = arVoice; u.rate = .8; u.pitch = 1.15; speechSynthesis.speak(u); } catch(e){}
+  if (!text || !("speechSynthesis" in window)) return Promise.resolve();
+  return new Promise(res => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = arVoice ? arVoice.lang : "ar-SA"; if (arVoice) u.voice = arVoice; u.rate = .8; u.pitch = 1.15;
+    u.onend = u.onerror = () => res(); speechSynthesis.speak(u); setTimeout(res, 800 + text.length * 120); } catch(e){ res(); } });
 }
 
 // ---------- ui helpers ----------
@@ -437,7 +446,10 @@ const OOPS = [
 ];
 let lastCheer = -1, lastOops = -1, streak = 0;
 function nextOf(list, last){ let i; do { i = Math.floor(Math.random() * list.length); } while (list.length > 1 && i === last); return i; }
-function playReaction(r){ if (r.code && AUDIO.has(r.code)) { say("", r.code); if (r.sfx === "clap" || r.sfx === "sparkle") SFX[r.sfx](); } else if (r.sfx) SFX[r.sfx](); }
+async function playReaction(r){
+  if (r.code && AUDIO.has(r.code)) { if (r.sfx === "clap" || r.sfx === "sparkle") SFX[r.sfx](); await say("", r.code); }
+  else { if (r.sfx) SFX[r.sfx](); await wait(1100); }
+}
 const EFFECTS = [
   () => confetti(),
   () => fireworks(3),
@@ -448,21 +460,30 @@ const EFFECTS = [
 ];
 let lastFx = -1;
 // size: "medium" (a step done) or "big" (letter mastered)
-function celebrate(size = "medium", at){
+async function celebrate(size = "medium", at){
   streak++;
   const i = nextOf(CHEERS, lastCheer); lastCheer = i; const r = CHEERS[i];
-  actor(r.who, r.mood, r.text); playReaction(r);
+  const len = r.code && AUDIO.has(r.code) ? await clipLength(r.code) : 0;
+  actor(r.who, r.mood, r.text, Math.max(1700, len + 900)); const talk = playReaction(r);
   const f = nextOf(EFFECTS, lastFx); lastFx = f; EFFECTS[f]();
   if (at) burst(at.x, at.y);
   if (streak >= 3) setTimeout(() => { combo(streak, innerWidth / 2, innerHeight * .35); }, 300);
-  if (size === "big") setTimeout(() => { const j = nextOf(CHEERS, i); const r2 = CHEERS[j].who === r.who ? CHEERS.find(c => c.who !== r.who && c.mood === "dance") : CHEERS[j]; actor(r2.who, "dance", r2.text, 2200); balloons(5); }, 650);
+  if (size === "big") setTimeout(() => { balloons(5); }, 650);
+  await talk; await wait(500);
 }
-function oops(){
+async function oops(){
   streak = 0;
   const i = nextOf(OOPS, lastOops); lastOops = i; const r = OOPS[i];
-  actor(r.who, r.mood, r.text, 1400); if (r.code && AUDIO.has(r.code)) say("", r.code); else SFX.boing();
+  const len = r.code && AUDIO.has(r.code) ? await clipLength(r.code) : 0;
+  actor(r.who, r.mood, r.text, Math.max(1500, len + 800)); SFX.boing();
+  if (r.code && AUDIO.has(r.code)) { await wait(250); await say("", r.code); } else await wait(1200);
 }
-function hint(text, code){ actor(pick(["y", "s"]), "think", text, 2000); if (code && AUDIO.has(code)) say("", code); else SFX.boing(); }
+async function hint(text, code){
+  const len = code && AUDIO.has(code) ? await clipLength(code) : 0;
+  actor(pick(["y", "s"]), "think", text, Math.max(2000, len + 900));
+  if (code && AUDIO.has(code)) await say("", code); else { SFX.boing(); await wait(1200); }
+}
+let busy = false;   // while a reaction plays, extra taps are ignored
 function centerOf(el){ const r = el.getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; }
 
 // tapping the characters on the home screen = surprise reactions
@@ -582,7 +603,8 @@ function markParts(g, W, H){
   const big = Math.max(...comps.map(c => c.length));
   return comps.filter(c => c.length < big * (cur === 0 ? .7 : .25) && c.length > 3).map(c => ({pix: c.map(q => (((q / gw) | 0) * S * W + (q % gw) * S) * 4)}));
 }
-$("#checkBtn").onclick = () => {
+$("#checkBtn").onclick = async () => { if (busy) return; busy = true; try { await checkTrace(); } finally { busy = false; } };
+async function checkTrace(){
   const W = guide.width, H = guide.height, g = gctx.getImageData(0,0,W,H).data;
   const fat = offscreen(); paintStrokes(fat, Math.max(34, glyphFs * .2)); const f = fat.getImageData(0,0,W,H).data;   // generous ink
   const thin = offscreen(); paintStrokes(thin, ictx.lineWidth); const k = thin.getImageData(0,0,W,H).data;            // real ink
@@ -602,10 +624,10 @@ $("#checkBtn").onclick = () => {
   tries++;
   const bodyOk = (cover > .6 && out < .35) || (tries >= 2 && cover > .45 && out < .45) || (tries >= 3 && cover > .35 && out < .55);
   const pass = bodyOk && missing === 0;
-  if (pass) { celebrate("medium", centerOf($("#traceBox"))); setTimeout(() => go("bubbles"), 2100); }
-  else if (inkPx < 50) { hint("ارسم الحرف بإصبعك ✍️", "H04"); }
-  else if (bodyOk) { hint(cur === 0 ? "لا تنسَ الهمزة ✨" : (marks.length > 1 ? "لا تنسَ النقاط ✨" : "لا تنسَ النقطة ✨"), cur === 0 ? "H03" : (marks.length > 1 ? "H02" : "H01")); }
-  else { oops(); setTimeout(() => hint(cover < .4 ? "كمّل الحرف كله 💪" : "امشِ فوق الحرف بالضبط 💪", cover < .4 ? "H05" : "H06"), 1300); setTimeout(drawGuide, 900); }
+  if (pass) { await celebrate("medium", centerOf($("#traceBox"))); go("bubbles"); }
+  else if (inkPx < 50) { await hint("ارسم الحرف بإصبعك ✍️", "H04"); }
+  else if (bodyOk) { await hint(cur === 0 ? "لا تنسَ الهمزة ✨" : (marks.length > 1 ? "لا تنسَ النقاط ✨" : "لا تنسَ النقطة ✨"), cur === 0 ? "H03" : (marks.length > 1 ? "H02" : "H01")); }
+  else { drawGuide(); await hint(cover < .4 ? "كمّل الحرف كله 💪" : "امشِ فوق الحرف بالضبط 💪", cover < .4 ? "H05" : "H06"); }
   window.__lastCheck = {cover, out, tries, marks: marks.length, missing};
 };
 window.addEventListener("resize", () => { if ($("#trace").classList.contains("on")) { sizeCanvases(); drawGuide(); } });
@@ -634,8 +656,8 @@ function startBubbles(){
       ev.preventDefault();
       if (k === d.key) { b.getAnimations().forEach(a => a.pause()); b.classList.add("pop"); SFX.pop(found); const bc = centerOf(b); burst(bc.x, bc.y, ["✨","💦","⭐"], 8); found++; if (found >= 2 && found < NEED) combo(found, bc.x, bc.y - 30);
         $("#bubCount").textContent = `${found.toLocaleString("ar-EG")} / ${NEED.toLocaleString("ar-EG")}`; setTimeout(() => b.remove(), 350);
-        if (found >= NEED) { stopBubbles(); celebrate("medium"); setTimeout(() => go("pictures"), 2100); } }
-      else { b.classList.remove("no"); void b.offsetWidth; b.classList.add("no"); SFX.boing(); if (Math.random() < .5) oops(); else streak = 0; }
+        if (found >= NEED) { stopBubbles(); celebrate("medium").then(() => go("pictures")); } }
+      else { b.classList.remove("no"); void b.offsetWidth; b.classList.add("no"); SFX.boing(); streak = 0; }
     };
     pond.appendChild(b);
   };
@@ -651,10 +673,13 @@ function startPictures(){
   const others = LETTERS.filter(x => x.key !== d.key).sort(() => Math.random() - .5).slice(0, 3);
   const opts = [d, ...others].sort(() => Math.random() - .5);
   $("#pics").innerHTML = opts.map(o => `<button class="pic" data-k="${o.key}">${ART[o.key]}</button>`).join("");
-  $("#pics").querySelectorAll(".pic").forEach(p => p.onclick = () => {
+  $("#pics").querySelectorAll(".pic").forEach(p => p.onclick = async () => {
+    if (busy) return; busy = true;
     const o = LETTERS.find(x => x.key === p.dataset.k);
-    if (o.key === d.key) { p.classList.add("ok"); say(o.speak, clip("W", LETTERS.indexOf(o))); setTimeout(() => celebrate("medium", centerOf(p)), 700); setTimeout(finishLetter, 2400); }
-    else { p.classList.add("no"); say(o.speak, clip("W", LETTERS.indexOf(o))); setTimeout(oops, 900); }
+    try {
+      if (o.key === d.key) { p.classList.add("ok"); await say(o.speak, clip("W", LETTERS.indexOf(o))); await wait(300); await celebrate("medium", centerOf(p)); finishLetter(); }
+      else { p.classList.add("no"); await say(o.speak, clip("W", LETTERS.indexOf(o))); await wait(250); await oops(); p.classList.remove("no"); }
+    } finally { busy = false; }
   });
 }
 
@@ -666,8 +691,8 @@ function finishLetter(){
   $("#nextLetter").style.display = cur + 1 < UNLOCKED ? "" : "none";
   $("#gift").style.display = ""; $("#gift").classList.remove("shake"); $("#giftHint").textContent = "في هدية إلك! اضغط عليها 👆";
   const old = $("#done .sticker"); if (old) old.remove();
-  show("done"); celebrate("big");
-  setTimeout(() => say("أتقنت الحرف! ربحت ثلاث نجوم", "P07"), 900);
+  show("done");
+  say("أتقنت الحرف! ربحت ثلاث نجوم", "P07").then(() => celebrate("big"));
 }
 $("#gift").onclick = () => {
   const g = $("#gift"); if (g.classList.contains("shake")) return;
@@ -678,7 +703,7 @@ $("#gift").onclick = () => {
     $("#giftHint").textContent = `ملصق جديد: ${d.speak}! 📒`;
     progress.stickers[d.key] = true; store.set(progress);
     SFX.fanfare(); burst(c.x, c.y - 100, ["⭐","✨","🎉","🌟"], 20); rain(["🎉","⭐","🎊"], 18);
-    actor("y", "dance", "واااو! 🤩", 2200); setTimeout(() => { actor("s", "clap", "حطّه بالألبوم! 📒", 2200); if (AUDIO.has("R15")) say("", "R15"); }, 1400);
+    (async () => { actor("y", "dance", "واااو! 🤩", 2200); await say("", "R03"); await wait(300); actor("s", "clap", "حطّه بالألبوم! 📒", 2600); await say("", "R15"); })();
   }, 1150);
 };
 $("#nextLetter").onclick = () => startLetter(cur + 1);
