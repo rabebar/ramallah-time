@@ -597,9 +597,10 @@ def _hurufi_assets():
     import hashlib
     codes = sorted(_audio_codes())
     assets = ['/kids-world/app', '/static/kids/baloo.ttf', '/static/kids/yamen.webp', '/static/kids/sham.webp',
-              '/static/kids/pwa/icon-192.png'] + [f'/kids-world/audio/{c}.mp3' for c in codes]
+              '/static/kids/pwa/icon-192.png'] + [f'/kids-world/audio/{c}.mp3' for c in codes] \
+        + [f'/static/kids/pics/{n:02d}.webp' for n in range(1, 29)]
     h = hashlib.sha1(','.join(codes).encode())
-    for rel in ['templates/kids_app.html'] + [f'static/kids/audio/{c}.mp3' for c in codes]:
+    for rel in ['templates/kids_app.html', 'static/kids/pics/01.webp'] + [f'static/kids/audio/{c}.mp3' for c in codes]:
         try:
             h.update(str(os.path.getmtime(os.path.join(_BASE_DIR, rel))).encode() + rel.encode())
         except OSError:
