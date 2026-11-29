@@ -1,0 +1,43 @@
+name: Hurufi APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'hurufi-android/**'
+      - 'templates/kids_app.html'
+      - 'static/kids/**'
+      - '.github/workflows/hurufi-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Bundle the app (page, pictures, voices)
+        run: python3 hurufi-android/tools/build_bundle.py
+      - name: Build APK
+        working-directory: hurufi-android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle --no-daemon assembleDebug
+      - name: Rename
+        run: cp hurufi-android/app/build/outputs/apk/debug/app-debug.apk hurufi.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=hurufi-latest
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" hurufi.apk --title "حروفي — تطبيق أندرويد (نسخة ${{ github.run_number }})" --notes "تطبيق حروفي كامل بدون إنترنت. حمّل hurufi.apk وثبّته على الأندرويد."

@@ -720,10 +720,10 @@ const isAndroid = /Android/i.test(UA);
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const inApp = /FBAN|FBAV|Instagram|Line\/|TikTok|Snapchat|WhatsApp|Telegram/i.test(UA);
 let deferredPrompt = null;
-if (isStandalone()) document.body.classList.add("standalone");
+if (isStandalone() || window.__NATIVE) document.body.classList.add("standalone");
 function refreshInstall(){
   const b = $("#installBtn");
-  b.classList.toggle("on", !isStandalone() && (!!deferredPrompt || isIOS || isAndroid));
+  b.classList.toggle("on", !window.__NATIVE && !isStandalone() && (!!deferredPrompt || isIOS || isAndroid));
 }
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e; refreshInstall(); });
 window.addEventListener("appinstalled", () => { deferredPrompt = null; refreshInstall(); toast("تم التثبيت 🎉"); });
@@ -751,7 +751,7 @@ $("#installBtn").onclick = async () => {
   }
 };
 refreshInstall();
-if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/kids-world/sw.js", {scope: "/kids-world/"}).catch(() => {}));
+if (!window.__NATIVE && "serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/kids-world/sw.js", {scope: "/kids-world/"}).catch(() => {}));
 
 renderHome();
 </script>
