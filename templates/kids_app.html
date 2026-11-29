@@ -350,6 +350,21 @@ function paintStrokes(ctx, w){
   strokes.forEach(s => { ctx.beginPath(); ctx.arc(s[0].x, s[0].y, w/2, 0, 7); ctx.fill(); if (s.length > 1) { ctx.beginPath(); ctx.moveTo(s[0].x, s[0].y); s.forEach(p => ctx.lineTo(p.x, p.y)); ctx.stroke(); } });
 }
 function offscreen(){ const c = document.createElement("canvas"); c.width = guide.width; c.height = guide.height; return c.getContext("2d", {willReadFrequently: true}); }
+// Split the letter guide into connected shapes; the small ones are dots / hamza.
+function markParts(g, W, H){
+  const S = 4, gw = Math.ceil(W / S), gh = Math.ceil(H / S), lab = new Int32Array(gw * gh), on = new Uint8Array(gw * gh);
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const i = ((y * S) * W + x * S) * 4; on[y * gw + x] = g[i+3] > 0 && g[i] < 235 ? 1 : 0; }
+  const comps = []; let n = 0;
+  for (let s = 0; s < on.length; s++) {
+    if (!on[s] || lab[s]) continue; n++; const cells = [], st = [s]; lab[s] = n;
+    while (st.length) { const c = st.pop(); cells.push(c); const cx = c % gw, cy = (c / gw) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue; const q = ny * gw + nx; if (on[q] && !lab[q]) { lab[q] = n; st.push(q); } } }
+    comps.push(cells);
+  }
+  if (!comps.length) return [];
+  const big = Math.max(...comps.map(c => c.length));
+  return comps.filter(c => c.length < big * (cur === 0 ? .7 : .25) && c.length > 3).map(c => ({pix: c.map(q => (((q / gw) | 0) * S * W + (q % gw) * S) * 4)}));
+}
 $("#checkBtn").onclick = () => {
   const W = guide.width, H = guide.height, g = gctx.getImageData(0,0,W,H).data;
   const fat = offscreen(); paintStrokes(fat, Math.max(34, glyphFs * .2)); const f = fat.getImageData(0,0,W,H).data;   // generous ink
@@ -358,18 +373,23 @@ $("#checkBtn").onclick = () => {
   zone.lineJoin = "round"; zone.lineWidth = Math.max(30, glyphFs * .16); zone.strokeStyle = "#000"; zone.fillStyle = "#000";
   zone.fillText(glyph(LETTERS[cur].key), size.w/2, size.h*.5); zone.strokeText(glyph(LETTERS[cur].key), size.w/2, size.h*.5);
   const z = zone.getImageData(0,0,W,H).data;                                                                          // widened letter
+  const mid = offscreen(); paintStrokes(mid, ictx.lineWidth * 1.4); const m = mid.getImageData(0,0,W,H).data;        // for dots: a bit wider, still precise
   let target = 0, hit = 0, inkPx = 0, outside = 0;
   for (let i = 0; i < g.length; i += 4 * 5) {
     if (g[i+3] > 0 && g[i] < 235) { target++; if (f[i+3] > 0) hit++; }
     if (k[i+3] > 0) { inkPx++; if (z[i+3] === 0) outside++; }
   }
   const cover = target ? hit / target : 0, out = inkPx ? outside / inkPx : 1;
+  // Dots and hamza are separate small shapes: each one must be drawn (ب ≠ ت ≠ ث), even when the body check is lenient.
+  const marks = markParts(g, W, H), missing = marks.filter(mk => mk.pix.filter(i => m[i+3] > 0).length / mk.pix.length < .35).length;
   tries++;
-  const pass = (cover > .6 && out < .35) || (tries >= 2 && cover > .45 && out < .45) || (tries >= 3 && cover > .35 && out < .55);
+  const bodyOk = (cover > .6 && out < .35) || (tries >= 2 && cover > .45 && out < .45) || (tries >= 3 && cover > .35 && out < .55);
+  const pass = bodyOk && missing === 0;
   if (pass) { yay(); confetti(); toast("أحسنت! ⭐"); setTimeout(() => go("bubbles"), 1200); }
   else if (inkPx < 50) { nope(); toast("ارسم الحرف بإصبعك ✍️"); }
+  else if (bodyOk) { nope(); toast(cur === 0 ? "لا تنسَ الهمزة ✨" : (marks.length > 1 ? "لا تنسَ النقاط ✨" : "لا تنسَ النقطة ✨")); }
   else { nope(); toast(cover < .4 ? "كمّل الحرف كله 💪" : "امشِ فوق الحرف بالضبط 💪"); setTimeout(drawGuide, 900); }
-  window.__lastCheck = {cover, out, tries};
+  window.__lastCheck = {cover, out, tries, marks: marks.length, missing};
 };
 window.addEventListener("resize", () => { if ($("#trace").classList.contains("on")) { sizeCanvases(); drawGuide(); } });
 
