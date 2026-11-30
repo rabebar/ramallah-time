@@ -544,7 +544,8 @@ def _audio_codes():
                 logger.warning('kids audio list failed: %s', exc)
                 _audio_cache.update(codes=_audio_cache['codes'] or set(), at=time.time())
         codes |= _audio_cache['codes']
-    return codes
+    # only the app's own clips (promo voice-over / music live in R2 too, but the app never needs them)
+    return {c for c in codes if c[0] in 'LWFBPHR'}
 
 
 @kids_bp.get('/kids-world/audio/<code>.mp3')
@@ -553,7 +554,7 @@ def hurufi_audio(code):
         abort(404)
     # an uploaded (newer) clip wins over the bundled one
     data = _audio_cache['blobs'].get(code)
-    if data is None and r2_enabled() and code in (_audio_cache['codes'] or _audio_codes()):
+    if data is None and r2_enabled():
         try:
             data = _client().get_object(Bucket=_bucket(), Key=f'kids-audio/{code}.mp3')['Body'].read()
             _audio_cache['blobs'][code] = data
