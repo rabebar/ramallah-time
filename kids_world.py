@@ -588,7 +588,9 @@ def hurufi_audio_upload(code):
     if not _AUDIO_RE.match(code) or not secrets.compare_digest(hashlib.sha256(token.encode()).hexdigest(), _AUDIO_UPLOAD_HASH):
         return _cors(Response('forbidden', status=403))
     data = request.get_data(cache=False)
-    if not data or len(data) > 3 * 1024 * 1024 or not (data[:3] == b'ID3' or data[:1] == b'\xff'):
+    is_mp3 = data[:3] == b'ID3' or data[:1] == b'\xff'
+    is_m4a = code.startswith('M') and data[4:8] == b'ftyp'   # promo music arrives as AAC/MP4
+    if not data or len(data) > 4 * 1024 * 1024 or not (is_mp3 or is_m4a):
         return _cors(Response('bad audio', status=400))
     if not r2_enabled():
         return _cors(Response('storage not configured', status=503))
