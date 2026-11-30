@@ -129,6 +129,12 @@ button { font-family: inherit; }
 .app-promo strong { display: block; font-size: 19px; }
 .app-promo small { display: block; font-size: 13px; font-weight: 600; opacity: .92; line-height: 1.6; }
 .app-promo .go { margin-inline-start: auto; background: #fde047; color: #1e1b4b; font-weight: 800; border-radius: 999px; padding: 6px 14px; white-space: nowrap; box-shadow: 0 3px 0 #ca8a04; }
+.app-get { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: 760px; margin: 12px auto 0; }
+.app-get a { display: flex; align-items: center; justify-content: center; gap: 8px; background: #fff; border-radius: 18px; padding: 12px 10px; font-weight: 800; font-size: 15px; color: #1e1b4b; text-decoration: none; box-shadow: 0 4px 0 #c7d2fe; text-align: center; line-height: 1.4; }
+.app-get a small { display: block; font-weight: 600; font-size: 12px; color: #64748b; }
+.app-get a.apk { box-shadow: 0 4px 0 #86efac; }
+.app-note { max-width: 760px; margin: 8px auto 0; text-align: center; color: #64748b; font-size: 12.5px; font-weight: 600; line-height: 1.7; }
+@media (max-width: 600px) { .app-get { grid-template-columns: 1fr; } }
 
 /* How it works */
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 760px; margin: 0 auto; }
@@ -194,6 +200,11 @@ button { font-family: inherit; }
         <span><strong>جديد! تطبيق «حروفي» التفاعلي</strong><small>يسمع الطفل الحرف، يكتبه بإصبعه، ويلعب ويربح نجوم ⭐ — جرّبوه مجانًا</small></span>
         <span class="go">جرّب ←</span>
     </a>
+    <div class="app-get">
+        <a href="/kids-world/app">🌐 <span>افتحوه من المتصفح<small>أندرويد وآيفون وكمبيوتر — ويُثبَّت على الشاشة</small></span></a>
+        <a class="apk" href="https://github.com/rabebar/ramallah-time/releases/download/hurufi-latest/hurufi.apk" rel="noopener">🤖 <span>حمّلوا تطبيق الأندرويد<small>ملف APK — يعمل كاملًا بدون إنترنت</small></span></a>
+    </div>
+    <p class="app-note">عند تثبيت ملف الأندرويد قد يطلب الهاتف السماح بالتثبيت من «مصدر غير معروف» — هذا طبيعي للتطبيقات من خارج المتجر.</p>
 
     <h2 class="section-title" id="books"><span>📚 الكتب</span></h2>
     {% if books %}
