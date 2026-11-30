@@ -1,0 +1,446 @@
+{% raw %}<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>لوّن واكتشف — عالم الأطفال</title>
+<meta name="theme-color" content="#a855f7">
+<link rel="manifest" href="/kids-world/color/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/kids/color/icon-192.png">
+<link rel="apple-touch-icon" href="/static/kids/color/apple-180.png">
+<meta name="apple-mobile-web-app-title" content="لوّن واكتشف">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+@font-face { font-family: B; src: url(/static/kids/baloo.ttf); font-display: swap; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; height: 100dvh; overflow: hidden; }
+body { font-family: B, system-ui, sans-serif; background: linear-gradient(180deg, #f5d0fe 0%, #fef3c7 100%); color: #1e1b4b; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+button { font-family: inherit; border: 0; cursor: pointer; color: inherit; background: none; }
+.screen { position: absolute; inset: 0; display: none; flex-direction: column; max-width: 620px; margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+.screen.on { display: flex; }
+.bar { display: flex; align-items: center; gap: 8px; }
+.round { width: 46px; height: 46px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 22px; box-shadow: 0 3px 0 #e9d5ff; flex: none; }
+.pill { background: #fff; border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 16px; box-shadow: 0 3px 0 #e9d5ff; }
+.stars { margin-inline-start: auto; }
+.install { display: none; color: #15803d; box-shadow: 0 3px 0 #86efac; }
+.install.on { display: inline-block; }
+.standalone .homeLink { visibility: hidden; }
+/* home */
+.title { text-align: center; margin: 10px 0 6px; }
+.title h1 { font-size: 40px; line-height: 1.1; background: linear-gradient(90deg, #ec4899, #a855f7, #3b82f6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.title p { font-weight: 700; color: #6b21a8; font-size: 15px; }
+.chapters { flex: 1; overflow-y: auto; padding: 6px 2px 20px; -webkit-overflow-scrolling: touch; }
+.chap { background: #fff; border-radius: 26px; padding: 12px; margin-bottom: 14px; box-shadow: 0 5px 0 rgba(0,0,0,.06); position: relative; }
+.chap h2 { font-size: 21px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.chap h2 small { margin-inline-start: auto; font-size: 13px; color: #64748b; font-weight: 700; }
+.pages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+.pg { aspect-ratio: 1; border-radius: 14px; background: #f8fafc; border: 3px solid #eef2ff; overflow: hidden; position: relative; padding: 0; }
+.pg img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pg.done { border-color: #facc15; }
+.pg.done::after { content: "⭐"; position: absolute; top: -2px; left: 2px; font-size: 16px; }
+.chap.locked .pages { filter: grayscale(1) opacity(.45); pointer-events: none; }
+.lockmsg { display: none; position: absolute; inset: 44px 12px 12px; border-radius: 16px; place-items: center; text-align: center; font-weight: 800; color: #475569; font-size: 15px; background: rgba(255,255,255,.75); }
+.chap.locked .lockmsg { display: grid; }
+/* paint */
+.paintTop .word { font-size: 22px; font-weight: 800; margin-inline: auto; }
+.stage { position: relative; width: min(100%, calc(100dvh - 330px)); aspect-ratio: 1; margin: 8px auto 0; border-radius: 24px; background: #fff; box-shadow: 0 6px 0 rgba(0,0,0,.08); overflow: hidden; touch-action: none; }
+.stage canvas, .stage img.lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage img.lines { pointer-events: none; }
+.tools { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+.tool { width: 52px; height: 52px; border-radius: 16px; background: #fff; font-size: 24px; box-shadow: 0 3px 0 #e9d5ff; position: relative; }
+.tool.on { background: #a855f7; box-shadow: 0 3px 0 #6b21a8; transform: translateY(-2px); }
+.tool .sz { position: absolute; bottom: 2px; left: 0; right: 0; font-size: 10px; font-weight: 800; color: #6b21a8; }
+.tool.on .sz { color: #fff; }
+.done-btn { flex: 1; max-width: 140px; border-radius: 16px; background: #22c55e; color: #fff; font-size: 19px; font-weight: 800; box-shadow: 0 4px 0 #15803d; }
+.done-btn:disabled { background: #cbd5e1; box-shadow: 0 4px 0 #94a3b8; }
+.palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 12px auto 0; width: 100%; max-width: 420px; }
+.sw { aspect-ratio: 1; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 3px 0 rgba(0,0,0,.12); transition: transform .12s; }
+.sw.on { transform: scale(1.18); border-color: #1e1b4b; }
+/* done */
+.done-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; overflow-y: auto; }
+.art { width: min(78vw, 46dvh); aspect-ratio: 1; border-radius: 24px; border: 8px solid #fff; box-shadow: 0 8px 0 rgba(0,0,0,.1); background: #fff; }
+.bigword { font-size: 46px; font-weight: 800; line-height: 1.1; }
+.bigword .first { color: #ec4899; text-shadow: 0 3px 0 #fbcfe8; }
+.fact { background: #fff; border-radius: 22px; padding: 14px 16px; font-size: 18px; font-weight: 700; line-height: 1.6; color: #334155; box-shadow: 0 4px 0 #e9d5ff; max-width: 520px; }
+.fact b { color: #a855f7; }
+.row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.btn { border-radius: 999px; padding: 11px 18px; font-size: 18px; font-weight: 800; background: #fff; box-shadow: 0 4px 0 #e9d5ff; }
+.btn.go { background: #a855f7; color: #fff; box-shadow: 0 4px 0 #6b21a8; }
+/* gallery */
+.gal { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-content: start; padding: 10px 2px 20px; }
+.gi { background: #fff; border-radius: 18px; padding: 6px; box-shadow: 0 4px 0 rgba(0,0,0,.06); text-align: center; font-weight: 800; font-size: 14px; }
+.gi canvas { width: 100%; aspect-ratio: 1; border-radius: 12px; display: block; margin-bottom: 4px; }
+.empty { grid-column: 1 / -1; text-align: center; font-weight: 800; color: #6b21a8; margin-top: 40px; font-size: 18px; line-height: 1.8; }
+/* party */
+#stage2 { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+.actor { position: absolute; bottom: 0; width: max-content; max-width: calc(100vw - 20px); display: flex; flex-direction: column; direction: ltr; }
+.actor.r { right: max(10px, env(safe-area-inset-right)); align-items: flex-end; } .actor.l { left: max(10px, env(safe-area-inset-left)); align-items: flex-start; }
+.actor img { width: 110px; height: 110px; border-radius: 50%; border: 5px solid #fff; box-shadow: 0 6px 0 rgba(0,0,0,.12); background: #fff; }
+.actor .bb { direction: rtl; background: #fff; border-radius: 22px; padding: 8px 14px; font-weight: 800; font-size: 20px; box-shadow: 0 4px 0 #cbd5e1; margin-bottom: 8px; white-space: nowrap; }
+.fx { position: fixed; z-index: 41; pointer-events: none; font-size: 32px; line-height: 1; }
+.toast { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); background: #1e1b4b; color: #fff; padding: 10px 18px; border-radius: 999px; font-weight: 800; z-index: 60; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.on { opacity: 1; }
+.sheet { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: none; align-items: flex-end; justify-content: center; z-index: 50; }
+.sheet.on { display: flex; }
+.sheet .box { background: #fff; width: 100%; max-width: 560px; border-radius: 28px 28px 0 0; padding: 22px 20px max(22px, env(safe-area-inset-bottom)); }
+.sheet h3 { font-size: 22px; text-align: center; margin-bottom: 10px; }
+.sheet ol { padding-right: 22px; font-weight: 700; font-size: 17px; line-height: 1.9; color: #334155; }
+.sheet .tip { font-size: 14px; color: #64748b; font-weight: 600; margin-top: 8px; line-height: 1.6; }
+.sheet .ok { margin-top: 14px; width: 100%; background: #a855f7; color: #fff; font-size: 20px; font-weight: 800; border-radius: 999px; padding: 10px; box-shadow: 0 4px 0 #6b21a8; }
+@media (max-height: 640px) { .title h1 { font-size: 32px; } .palette { gap: 6px; max-width: 360px; } .tool { width: 46px; height: 46px; } }
+@media (min-width: 700px) { .pages { gap: 10px; } }
+</style>
+</head>
+<body>
+
+<section class="screen on" id="home">
+  <div class="bar">
+    <a class="round homeLink" href="/kids-world" aria-label="رجوع">🏠</a>
+    <button class="pill install" id="installBtn">📲 ثبّت التطبيق</button>
+    <button class="round" id="galBtn" aria-label="رسوماتي">🖼️</button>
+    <div class="pill stars">⭐ <span class="starCount">0</span></div>
+  </div>
+  <div class="title"><h1>لوّن واكتشف</h1><p>🎨 لوّن الصورة… واكتشف معلومة جديدة!</p></div>
+  <div class="chapters" id="chapters"></div>
+</section>
+
+<section class="screen" id="paint">
+  <div class="bar paintTop">
+    <button class="round" data-home aria-label="رجوع">🏠</button>
+    <div class="word" id="pWord"></div>
+    <div class="pill stars">⭐ <span class="starCount">0</span></div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv" width="768" height="768"></canvas>
+    <img class="lines" id="linesImg" alt="">
+  </div>
+  <div class="tools">
+    <button class="tool on" data-tool="fill" aria-label="تعبئة">🪣</button>
+    <button class="tool" data-tool="brush" aria-label="فرشاة">🖌️<span class="sz" id="brushSz">صغيرة</span></button>
+    <button class="tool" data-tool="eraser" aria-label="ممحاة">🧽</button>
+    <button class="tool" id="undoBtn" aria-label="تراجع">↩️</button>
+    <button class="done-btn" id="doneBtn" disabled>خلصت! ✅</button>
+  </div>
+  <div class="palette" id="palette"></div>
+</section>
+
+<section class="screen" id="done">
+  <div class="bar">
+    <button class="round" data-home aria-label="رجوع">🏠</button>
+    <div class="pill stars">⭐ <span class="starCount">0</span></div>
+  </div>
+  <div class="done-wrap">
+    <canvas class="art" id="artCv" width="768" height="768"></canvas>
+    <div class="bigword" id="dWord"></div>
+    <div class="fact" id="dFact"></div>
+    <div class="row">
+      <button class="btn" id="againFact">🔊 اسمع</button>
+      <button class="btn" id="shareBtn">📤 شارك</button>
+      <button class="btn go" id="nextBtn">الصفحة التالية ←</button>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="gallery">
+  <div class="bar">
+    <button class="round" data-home aria-label="رجوع">🏠</button>
+    <div class="pill" style="font-size:19px">🖼️ رسوماتي</div>
+  </div>
+  <div class="gal" id="gal"></div>
+</section>
+
+<div id="stage2"></div>
+<div class="toast" id="toast"></div>
+<div class="sheet" id="sheet"><div class="box">
+  <h3>ثبّت «لوّن واكتشف» على هاتفك 📲</h3>
+  <ol id="sheetSteps"></ol>
+  <p class="tip" id="sheetTip"></p>
+  <button class="ok" id="sheetOk">تمام 👍</button>
+</div></div>
+
+<script>
+const CHAPTERS = [["animals", "الحيوانات", "🦁", "#f59e0b"], ["sea", "البحر", "🌊", "#0ea5e9"], ["space", "الفضاء", "🚀", "#6366f1"], ["jobs", "المهن", "👩‍⚕️", "#ec4899"], ["transport", "وسائل النقل", "🚗", "#22c55e"], ["nature", "الطبيعة والأكل", "🍎", "#ef4444"]];
+const PAGES = [["01_giraffe", "زرافة", "animals", "هل تعرف أنّ لسان الزرافة لونه أزرق غامق، وطوله قريب من نصف متر؟"], ["02_elephant", "فيل", "animals", "الفيل أكبر حيوان يعيش على اليابسة، ويشرب الماء بخرطومه الطويل."], ["03_penguin", "بطريق", "animals", "البطريق طائر لا يطير، لكنّه سبّاح ماهر جدًّا تحت الماء."], ["04_lion", "أسد", "animals", "زئير الأسد قويّ جدًّا، ويُسمع من مسافة ثمانية كيلومترات."], ["05_turtle", "سلحفاة", "animals", "بعض السلاحف تعيش أكثر من مئة سنة."], ["06_octopus", "أخطبوط", "sea", "للأخطبوط ثلاثة قلوب وثماني أذرع."], ["07_whale", "حوت", "sea", "الحوت الأزرق أكبر حيوان عاش على الأرض، أكبر حتى من الديناصورات."], ["08_dolphin", "دلفين", "sea", "الدلافين تنادي بعضها بصفير خاص، كأنّ لكلّ دلفين اسمًا."], ["09_crab", "سرطان البحر", "sea", "يمشي سرطان البحر على جنبه، يمينًا ويسارًا."], ["10_starfish", "نجمة البحر", "sea", "إذا فقدت نجمة البحر ذراعًا، تنمو لها ذراع جديدة."], ["11_rocket", "صاروخ", "space", "ينطلق الصاروخ بسرعة كبيرة جدًّا ليخرج من الأرض ويصل إلى الفضاء."], ["12_moon", "قمر", "space", "القمر لا يضيء من نفسه، بل يعكس ضوء الشمس."], ["13_sun", "شمس", "space", "الشمس نجم كبير، وهي أقرب نجم إلينا."], ["14_astronaut", "رائد فضاء", "space", "في الفضاء يطفو روّاد الفضاء في الهواء داخل مركبتهم."], ["15_saturn", "زحل", "space", "لكوكب زحل حلقات جميلة مصنوعة من الجليد والصخور."], ["16_doctor", "طبيبة", "jobs", "تستمع الطبيبة إلى دقّات قلبك بالسمّاعة."], ["17_firefighter", "إطفائي", "jobs", "يلبس الإطفائي ملابس خاصّة تحميه من النار والحرارة."], ["18_farmer", "مزارع", "jobs", "يزرع المزارع البذور ويسقيها، فتنمو خضارًا وفواكه."], ["19_pilot", "طيّار", "jobs", "يقود الطيّار الطائرة من غرفة في مقدّمتها اسمها قمرة القيادة."], ["20_baker", "خبّاز", "jobs", "يستيقظ الخبّاز باكرًا جدًّا ليخبز لنا الخبز الطازج."], ["21_train", "قطار", "transport", "يسير القطار على سكّة حديد، وبعض القطارات أسرع من ثلاثمئة كيلومتر في الساعة."], ["22_airplane", "طائرة", "transport", "تطير الطائرة عاليًا فوق الغيوم."], ["23_ship", "سفينة", "transport", "السفن الكبيرة تحمل صناديق ضخمة من البضائع عبر البحار."], ["24_bus", "حافلة", "transport", "حافلة المدرسة لونها أصفر في بلاد كثيرة، ليراها الجميع بسهولة."], ["25_bicycle", "درّاجة", "transport", "الدرّاجة لا تحتاج إلى وقود، تتحرّك بقوّة أرجلنا."], ["26_tree", "شجرة", "nature", "الأشجار تعطينا الأكسجين الذي نتنفّسه."], ["27_bee", "نحلة", "nature", "تصنع النحلة العسل من رحيق الأزهار."], ["28_strawberry", "فراولة", "nature", "الفراولة فاكهة بذورها على الخارج."], ["29_butterfly", "فراشة", "nature", "كانت الفراشة يرقة صغيرة، ثمّ تحوّلت إلى فراشة جميلة."], ["30_rainbow", "قوس قزح", "nature", "يظهر قوس قزح عندما تلمع الشمس بعد المطر، وفيه سبعة ألوان."]];
+const COLORS = [["#ef4444", "أحمر"], ["#f97316", "برتقالي"], ["#facc15", "أصفر"], ["#22c55e", "أخضر"], ["#3b82f6", "أزرق"], ["#38bdf8", "سماوي"], ["#a855f7", "بنفسجي"], ["#f472b6", "وردي"], ["#92400e", "بنّي"], ["#9ca3af", "رمادي"], ["#1f2937", "أسود"], ["#ffffff", "أبيض"]];
+const UNLOCK_NEED = 3;                       // pages to finish before the next chapter opens
+const $ = s => document.querySelector(s);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const rnd = (a, b) => a + Math.random() * (b - a);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const AUDIO = new Set(window.__AUDIO_CODES || []);
+
+// ---------- saved progress ----------
+const store = {
+  get(){ try { return JSON.parse(localStorage.getItem("lawwen") || "{}"); } catch(e){ return {}; } },
+  set(v){ try { localStorage.setItem("lawwen", JSON.stringify(v)); } catch(e){} }
+};
+const progress = Object.assign({stars: 0, done: {}}, store.get());
+function updateStars(){ document.querySelectorAll(".starCount").forEach(e => e.textContent = progress.stars.toLocaleString("ar-EG")); }
+
+// artworks live in IndexedDB (too big for localStorage)
+const DB = { db: null,
+  open(){ return this.db ? Promise.resolve(this.db) : new Promise(res => { try { const r = indexedDB.open("lawwen", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("art");
+    r.onsuccess = () => { this.db = r.result; res(this.db); }; r.onerror = () => res(null); } catch(e){ res(null); } }); },
+  async put(k, v){ const db = await this.open(); if (!db) return; return new Promise(r => { const t = db.transaction("art", "readwrite"); t.objectStore("art").put(v, k); t.oncomplete = r; t.onerror = r; }); },
+  async get(k){ const db = await this.open(); if (!db) return null; return new Promise(r => { const q = db.transaction("art").objectStore("art").get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); },
+  async all(){ const db = await this.open(); if (!db) return []; return new Promise(r => { const out = []; const c = db.transaction("art").objectStore("art").openCursor();
+    c.onsuccess = e => { const cur = e.target.result; if (cur) { out.push([cur.key, cur.value]); cur.continue(); } else r(out); }; c.onerror = () => r(out); }); },
+};
+
+// ---------- voice + sound ----------
+let actx = null, curSrc = null, sayToken = 0, voiceEnd = null; const bufs = {};
+function getCtx(){ actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); return actx; }
+["pointerdown", "touchend", "click"].forEach(ev => document.addEventListener(ev, () => { try { getCtx(); } catch(e){} }, {passive: true}));
+function loadClip(code){
+  if (!bufs[code]) bufs[code] = fetch("/kids-world/audio/" + code + ".mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(b => new Promise((ok, no) => getCtx().decodeAudioData(b, ok, no))).catch(e => { delete bufs[code]; throw e; });
+  return bufs[code];
+}
+function stopVoice(){ sayToken++; try { if (curSrc) { curSrc.onended = null; curSrc.stop(); } } catch(e){} curSrc = null; if (voiceEnd) { const f = voiceEnd; voiceEnd = null; f(); } }
+function playBuf(buf, my){ return new Promise(res => { if (my !== sayToken) return res(); const c = getCtx(), s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination);
+  voiceEnd = res; s.onended = () => { if (voiceEnd === res) voiceEnd = null; res(); }; s.start(); curSrc = s; setTimeout(res, buf.duration * 1000 + 1500); }); }
+function say(code){ stopVoice(); const my = sayToken; if (!code || !AUDIO.has(code)) return Promise.resolve(); return loadClip(code).then(b => playBuf(b, my)).catch(() => {}); }
+async function clipLength(code){ try { return (await loadClip(code)).duration * 1000; } catch(e){ return 0; } }
+function noiseBuf(c){ if (!noiseBuf.b) { const len = c.sampleRate * .5, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; noiseBuf.b = b; } return noiseBuf.b; }
+const SFX = {
+  tone(f, d = .1, type = "sine", vol = .2, t0 = 0, f2){ try { const c = getCtx(), t = c.currentTime + t0, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d + .02); } catch(e){} },
+  splash(){ this.tone(300, .18, "sine", .25, 0, 900); this.tone(900, .12, "triangle", .1, .05, 1500); },
+  brush(){ this.tone(600, .05, "triangle", .05); },
+  pop(n = 0){ this.tone(420 + n * 110, .12, "sine", .3, 0, 1000 + n * 200); },
+  sparkle(){ for (let i = 0; i < 9; i++) this.tone(rnd(1400, 3200), .18, "sine", .12, i * .045); },
+  fanfare(){ [[392,0],[523,.12],[659,.24],[784,.36],[659,.64],[784,.76]].forEach(([f, t]) => { this.tone(f, .25, "triangle", .14, t); this.tone(f, .25, "square", .04, t); }); },
+  clap(n = 6){ try { const c = getCtx(); let t = c.currentTime; for (let i = 0; i < n; i++){ const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = noiseBuf(c); f.type = "bandpass"; f.frequency.value = rnd(1100, 1700);
+    g.gain.setValueAtTime(.9, t); g.gain.exponentialRampToValueAtTime(.001, t + .09); s.connect(f); f.connect(g); g.connect(c.destination); s.start(t, rnd(0, .3), .1); t += rnd(.13, .19); } } catch(e){} },
+  boing(){ this.tone(520, .45, "sine", .25, 0, 140); },
+};
+
+// ---------- characters & effects ----------
+const IMG = { y: "/static/kids/yamen.webp", s: "/static/kids/sham.webp" };
+const MOODS = {
+  clap:  [{transform: "rotate(0)"}, {transform: "rotate(-6deg) scale(1.06)"}, {transform: "rotate(6deg) scale(1.06)"}, {transform: "rotate(0)"}],
+  jump:  [{transform: "translateY(0)"}, {transform: "translateY(-60px) scale(1.05)"}, {transform: "translateY(0) scale(1,.92)"}, {transform: "translateY(0)"}],
+  laugh: [{transform: "rotate(0)"}, {transform: "rotate(-10deg) scale(1.1)"}, {transform: "rotate(10deg) scale(1.1)"}, {transform: "rotate(0)"}],
+  dance: [{transform: "translateX(0) rotate(0)"}, {transform: "translateX(-16px) rotate(-12deg)"}, {transform: "translateX(16px) rotate(12deg)"}, {transform: "translateX(0)"}],
+  spin:  [{transform: "rotate(0)"}, {transform: "rotate(360deg) scale(1.1)"}],
+};
+function actor(who, mood, text, hold = 1800){
+  const side = who === "y" ? "r" : "l"; $("#stage2").querySelectorAll(".actor." + side).forEach(e => e.remove());
+  const el = document.createElement("div"); el.className = "actor " + side; el.innerHTML = `${text ? `<div class="bb">${text}</div>` : ""}<img src="${IMG[who]}" alt="">`;
+  $("#stage2").appendChild(el);
+  el.animate([{transform: "translateY(190px)"}, {transform: "translateY(-12px)", offset: .7}, {transform: "translateY(0)"}], {duration: 420, easing: "ease-out", fill: "forwards"});
+  setTimeout(() => el.querySelector("img").animate(MOODS[mood] || MOODS.jump, {duration: mood === "spin" ? 700 : 520, iterations: mood === "spin" ? 1 : 3}), 380);
+  setTimeout(() => el.animate([{transform: "translateY(0)"}, {transform: "translateY(220px)"}], {duration: 380, easing: "ease-in", fill: "forwards"}).onfinish = () => el.remove(), hold);
+}
+function fly(emoji, x, y, dx, dy, dur = 900, size = 32){
+  const e = document.createElement("div"); e.className = "fx"; e.textContent = emoji; e.style.left = x + "px"; e.style.top = y + "px"; e.style.fontSize = size + "px"; document.body.appendChild(e);
+  e.animate([{transform: "translate(-50%,-50%) scale(.4)", opacity: 1}, {transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.1) rotate(${rnd(-40, 40)}deg)`, opacity: 0}], {duration: dur, easing: "cubic-bezier(.2,.8,.3,1)"}).onfinish = () => e.remove();
+}
+function burst(x, y, set = ["⭐","✨","🌟","💫"], n = 14){ for (let i = 0; i < n; i++){ const a = Math.PI * 2 * i / n + rnd(-.2, .2), r = rnd(90, 170); fly(pick(set), x, y, Math.cos(a) * r, Math.sin(a) * r, rnd(700, 1100), rnd(22, 38)); } }
+function rain(set, n = 22){ for (let i = 0; i < n; i++) setTimeout(() => fly(pick(set), rnd(20, innerWidth - 20), -30, rnd(-40, 40), innerHeight + 60, rnd(1600, 2400), rnd(26, 44)), i * 60); }
+const CHEERS = [
+  {who: "y", mood: "clap", text: "زقفة كبيرة إلك! 👏", code: "R01", fx: "clap"}, {who: "s", mood: "laugh", text: "هههه أنا كتير مبسوطة! 😂", code: "R02"},
+  {who: "y", mood: "jump", text: "واااو! 🤩", code: "R03"}, {who: "s", mood: "spin", text: "يا سلااام! 😍", code: "R04", fx: "sparkle"},
+  {who: "y", mood: "dance", text: "برافو عليك! 💃", code: "R05"}, {who: "s", mood: "jump", text: "إنت بطل! 🦸", code: "R06"},
+  {who: "y", mood: "laugh", text: "عن جد شطّور! 😄", code: "R07"}, {who: "s", mood: "clap", text: "يلّا نزقّف! 👏", code: "R08", fx: "clap"},
+];
+let lastCheer = -1;
+async function celebrate(){
+  let i; do { i = Math.floor(Math.random() * CHEERS.length); } while (i === lastCheer); lastCheer = i; const r = CHEERS[i];
+  const len = AUDIO.has(r.code) ? await clipLength(r.code) : 0;
+  actor(r.who, r.mood, r.text, Math.max(1800, len + 900)); if (r.fx) SFX[r.fx](); else SFX.fanfare();
+  pick([() => rain(["🎨","🖍️","⭐","🌈"]), () => rain(["🎉","🎊","✨"]), () => burst(innerWidth / 2, innerHeight * .35, ["🌈","⭐","💖","🎨"], 20)])();
+  if (AUDIO.has(r.code)) await say(r.code); else await wait(1200);
+  await wait(300);
+}
+function toast(t){ const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 1800); }
+
+// ---------- screens ----------
+function show(id){ document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id)); }
+document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => { stopVoice(); saveWork(); renderHome(); show("home"); });
+const chapterOf = k => CHAPTERS.findIndex(c => c[0] === k);
+function chapterDone(ci){ return PAGES.filter(p => p[2] === CHAPTERS[ci][0] && progress.done[p[0]]).length; }
+function chapterOpen(ci){ return ci === 0 || chapterDone(ci - 1) >= UNLOCK_NEED; }
+const thumbOf = key => (progress.thumbs && progress.thumbs[key]) || `/static/kids/color/thumbs/${key}.webp`;
+function renderHome(){
+  updateStars();
+  $("#chapters").innerHTML = CHAPTERS.map(([ck, name, emo, col], ci) => {
+    const pages = PAGES.map((p, pi) => [p, pi]).filter(([p]) => p[2] === ck);
+    const open = chapterOpen(ci);
+    return `<div class="chap ${open ? "" : "locked"}" style="border-top:6px solid ${col}">
+      <h2>${emo} ${name}<small>${chapterDone(ci).toLocaleString("ar-EG")} من ${pages.length.toLocaleString("ar-EG")}</small></h2>
+      <div class="pages">${pages.map(([p, pi]) => `<button class="pg ${progress.done[p[0]] ? "done" : ""}" data-i="${pi}"><img src="${thumbOf(p[0])}" alt="${p[1]}" loading="lazy"></button>`).join("")}</div>
+      <div class="lockmsg">🔒 لوّن ${UNLOCK_NEED.toLocaleString("ar-EG")} صفحات من الفصل اللي قبله ليفتح</div></div>`;
+  }).join("");
+  $("#chapters").querySelectorAll(".pg").forEach(b => b.onclick = () => openPage(+b.dataset.i));
+}
+
+// ---------- the coloring engine ----------
+const N = 768, cv = $("#cv"), cx = cv.getContext("2d", {willReadFrequently: true});
+let barrier = null, cur = 0, tool = "fill", color = COLORS[0][0], brushBig = false, undo = [], actions = 0, linesImg = null;
+function hexRGB(h){ const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function buildPalette(){
+  $("#palette").innerHTML = COLORS.map(([h, name], i) => `<button class="sw ${i === 0 ? "on" : ""}" data-i="${i}" style="background:${h}" aria-label="${name}"></button>`).join("");
+  $("#palette").querySelectorAll(".sw").forEach(b => b.onclick = () => {
+    $("#palette").querySelectorAll(".sw").forEach(x => x.classList.remove("on")); b.classList.add("on");
+    const i = +b.dataset.i; color = COLORS[i][0]; say("C" + String(i + 1).padStart(2, "0"));
+    if (tool === "eraser") setTool("fill");
+  });
+}
+function setTool(t){ tool = t; document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === t)); }
+document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => {
+  if (b.dataset.tool === "brush" && tool === "brush") { brushBig = !brushBig; $("#brushSz").textContent = brushBig ? "كبيرة" : "صغيرة"; }
+  setTool(b.dataset.tool);
+});
+$("#undoBtn").onclick = () => { const s = undo.pop(); if (s) { cx.putImageData(s, 0, 0); actions = Math.max(0, actions - 1); refreshDone(); SFX.tone(500, .08, "triangle", .15, 0, 300); } };
+function pushUndo(){ undo.push(cx.getImageData(0, 0, N, N)); if (undo.length > 12) undo.shift(); }
+function refreshDone(){ $("#doneBtn").disabled = actions < 3; }
+
+function loadLines(key){ return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = `/static/kids/color/pages/${key}.png`; }); }
+function makeBarrier(im){
+  const c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d", {willReadFrequently: true});
+  g.drawImage(im, 0, 0, N, N); const d = g.getImageData(0, 0, N, N).data; const b = new Uint8Array(N * N);
+  for (let i = 0, j = 3; i < b.length; i++, j += 4) b[i] = d[j] > 90 ? 1 : 0;
+  return b;
+}
+// scanline flood fill over everything that is not a line, then tuck the colour under the line edges
+function floodFill(x, y, rgb){
+  if (x < 0 || y < 0 || x >= N || y >= N || barrier[y * N + x]) return false;
+  const img = cx.getImageData(0, 0, N, N), px = new Uint32Array(img.data.buffer);
+  const val = (255 << 24) | (rgb[2] << 16) | (rgb[1] << 8) | rgb[0];
+  const seen = new Uint8Array(N * N), stack = [x, y]; let count = 0;
+  while (stack.length){
+    let yy = stack.pop(), xx = stack.pop(), i = yy * N + xx;
+    while (xx >= 0 && !barrier[i] && !seen[i]) { xx--; i--; }
+    xx++; i++; let up = false, down = false;
+    while (xx < N && !barrier[i] && !seen[i]){
+      seen[i] = 1; px[i] = val; count++;
+      if (yy > 0) { const u = i - N; if (!barrier[u] && !seen[u]) { if (!up) { stack.push(xx, yy - 1); up = true; } } else up = false; }
+      if (yy < N - 1) { const d2 = i + N; if (!barrier[d2] && !seen[d2]) { if (!down) { stack.push(xx, yy + 1); down = true; } } else down = false; }
+      xx++; i++;
+    }
+  }
+  // grow 3px into the (anti-aliased) line pixels so no white halo shows under the lines
+  for (let pass = 0; pass < 3; pass++){
+    const add = [];
+    for (let i = N; i < N * N - N; i++){ if (seen[i] !== 1) continue;
+      for (const k of [i - 1, i + 1, i - N, i + N]) if (!seen[k] && barrier[k]) add.push(k); }
+    for (const k of add) { seen[k] = 2; px[k] = val; }
+    if (pass < 2) for (const k of add) seen[k] = 1;
+  }
+  cx.putImageData(img, 0, 0);
+  return count > 0;
+}
+function canvasPoint(e){ const r = cv.getBoundingClientRect(); return {x: Math.floor((e.clientX - r.left) / r.width * N), y: Math.floor((e.clientY - r.top) / r.height * N), cx: e.clientX, cy: e.clientY}; }
+let drawing = false, last = null, moved = false;
+cv.addEventListener("pointerdown", e => {
+  e.preventDefault(); if (!barrier) return; cv.setPointerCapture(e.pointerId); const p = canvasPoint(e);
+  if (tool === "fill") {
+    pushUndo();
+    if (floodFill(p.x, p.y, hexRGB(color))) { actions++; refreshDone(); SFX.splash(); fly(pick(["💧","✨","🎨"]), p.cx, p.cy, rnd(-30, 30), -60, 600, 26); } else undo.pop();
+    return;
+  }
+  pushUndo(); drawing = true; moved = false; last = p;
+  cx.lineCap = cx.lineJoin = "round"; cx.lineWidth = tool === "eraser" ? 46 : (brushBig ? 44 : 18); cx.strokeStyle = cx.fillStyle = tool === "eraser" ? "#ffffff" : color;
+  cx.beginPath(); cx.arc(p.x, p.y, cx.lineWidth / 2, 0, 7); cx.fill();
+});
+cv.addEventListener("pointermove", e => { if (!drawing) return; const p = canvasPoint(e); cx.beginPath(); cx.moveTo(last.x, last.y); cx.lineTo(p.x, p.y); cx.stroke(); last = p; if (!moved) { moved = true; SFX.brush(); } });
+const endStroke = () => { if (!drawing) return; drawing = false; actions++; refreshDone(); };
+cv.addEventListener("pointerup", endStroke); cv.addEventListener("pointercancel", endStroke);
+
+async function openPage(i){
+  saveWork(); cur = i; const [key, word] = PAGES[i];
+  $("#pWord").textContent = word; undo = []; actions = 0; refreshDone(); setTool("fill"); barrier = null;
+  cx.fillStyle = "#fff"; cx.fillRect(0, 0, N, N);
+  $("#linesImg").src = `/static/kids/color/pages/${key}.png`; show("paint");
+  const [im, saved] = await Promise.all([loadLines(key), DB.get(key)]);
+  if (cur !== i) return;
+  linesImg = im; if (im) barrier = makeBarrier(im);
+  if (saved && saved.color) { const b = new Image(); b.onload = () => { if (cur === i) { cx.drawImage(b, 0, 0, N, N); actions = 3; refreshDone(); } }; b.src = saved.color; }
+  if (!progress.seenIntro) { progress.seenIntro = 1; store.set(progress); say("G01"); }
+}
+function compositeTo(canvas, size){
+  const g = canvas.getContext("2d"); canvas.width = canvas.height = size; g.drawImage(cv, 0, 0, size, size); if (linesImg) g.drawImage(linesImg, 0, 0, size, size);
+}
+function saveWork(){
+  if (!barrier || actions === 0 || !$("#paint").classList.contains("on")) return;
+  const key = PAGES[cur][0]; const t = document.createElement("canvas"); compositeTo(t, 200);
+  progress.thumbs = progress.thumbs || {}; progress.thumbs[key] = t.toDataURL("image/jpeg", .7); store.set(progress);
+  DB.put(key, {color: cv.toDataURL("image/jpeg", .85), at: Date.now()});
+}
+$("#doneBtn").onclick = async () => {
+  const i = cur, [key, word, ch, fact] = PAGES[i]; saveWork();
+  const ci = chapterOf(ch), wasOpen = chapterOpen(ci + 1 < CHAPTERS.length ? ci + 1 : ci);
+  const first = !progress.done[key]; progress.done[key] = 1; if (first) progress.stars += 3; store.set(progress); updateStars();
+  compositeTo($("#artCv"), 768);
+  const w = [...word]; $("#dWord").innerHTML = `<span class="first">${w[0]}</span>${w.slice(1).join("")}`;
+  $("#dFact").innerHTML = `💡 <b>هل تعرف؟</b> ${fact}`;
+  show("done"); const r = $("#artCv").getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, ["⭐","🌟","✨","🎨"], 18);
+  await celebrate();
+  if ($("#done").classList.contains("on") && cur === i) await say("K" + String(i + 1).padStart(2, "0"));
+  if (ci + 1 < CHAPTERS.length && !wasOpen && chapterOpen(ci + 1) && cur === i) { actor("s", "dance", `فتحت فصل ${CHAPTERS[ci + 1][1]}! ${CHAPTERS[ci + 1][2]}`, 2600); SFX.fanfare(); await say("G02"); }
+};
+$("#againFact").onclick = () => say("K" + String(cur + 1).padStart(2, "0"));
+$("#nextBtn").onclick = () => {
+  stopVoice(); let n = cur + 1;
+  while (n < PAGES.length && !chapterOpen(chapterOf(PAGES[n][2]))) n++;
+  if (n >= PAGES.length) { renderHome(); show("home"); toast("لوّنت كل الصفحات المفتوحة! 🎉"); return; }
+  openPage(n);
+};
+// share / save the picture
+async function shareCanvas(canvas, name){
+  const blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", .9));
+  const file = new File([blob], `${name}.jpg`, {type: "image/jpeg"});
+  try { if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: "رسمتي من «لوّن واكتشف» 🎨"}); return; } } catch(e){ if (e && e.name === "AbortError") return; }
+  if (window.__NATIVE) { toast("رسمتك محفوظة بـ «رسوماتي» 🖼️"); return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${name}.jpg`; document.body.appendChild(a); a.click(); a.remove(); toast("انحفظت الصورة 📥");
+}
+$("#shareBtn").onclick = () => shareCanvas($("#artCv"), PAGES[cur][1]);
+
+// gallery
+$("#galBtn").onclick = async () => {
+  show("gallery"); const items = (await DB.all()).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
+  if (!items.length) { $("#gal").innerHTML = `<div class="empty">لسا ما في رسومات 🎨<br>لوّن صفحة وبتلاقيها هون!</div>`; return; }
+  $("#gal").innerHTML = items.map(([k]) => { const p = PAGES.find(x => x[0] === k); return `<div class="gi"><canvas data-k="${k}"></canvas>${p ? p[1] : ""}</div>`; }).join("");
+  for (const [k, v] of items) {
+    const c = $(`#gal canvas[data-k="${k}"]`), g = c.getContext("2d"); c.width = c.height = 360;
+    const a = new Image(), l = new Image();
+    a.onload = () => { g.drawImage(a, 0, 0, 360, 360); l.onload = () => g.drawImage(l, 0, 0, 360, 360); l.src = `/static/kids/color/pages/${k}.png`; }; a.src = v.color;
+    c.onclick = () => { const p = PAGES.find(x => x[0] === k); shareCanvas(c, p ? p[1] : "rasma"); };
+  }
+};
+
+// ---------- install as an app ----------
+const UA = navigator.userAgent;
+const isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/i.test(UA);
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const inApp = /FBAN|FBAV|Instagram|Line\/|TikTok|Snapchat|WhatsApp|Telegram/i.test(UA);
+const APK_URL = "/kids-world/lawwen.apk";
+let deferredPrompt = null;
+if (isStandalone() || window.__NATIVE) document.body.classList.add("standalone");
+function refreshInstall(){ $("#installBtn").classList.toggle("on", !window.__NATIVE && !isStandalone() && (!!deferredPrompt || isIOS || isAndroid)); }
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e; refreshInstall(); });
+window.addEventListener("appinstalled", () => { deferredPrompt = null; refreshInstall(); toast("تم التثبيت 🎉"); try { fetch("/kids-world/stat/color_install", {method: "POST"}); } catch(e){} });
+function openSheet(steps, tip){ $("#sheetSteps").innerHTML = steps.map(s => `<li>${s}</li>`).join(""); $("#sheetTip").innerHTML = tip || ""; $("#sheet").classList.add("on"); }
+$("#sheetOk").onclick = () => $("#sheet").classList.remove("on");
+$("#sheet").onclick = e => { if (e.target.id === "sheet") $("#sheet").classList.remove("on"); };
+$("#installBtn").onclick = async () => {
+  if (deferredPrompt) { deferredPrompt.prompt(); try { await deferredPrompt.userChoice; } catch(e){} deferredPrompt = null; refreshInstall(); return; }
+  if (isIOS) openSheet(["اضغط زر المشاركة ⬆️ (أسفل الشاشة في Safari)", "اختر «إضافة إلى الشاشة الرئيسية» ➕", "اضغط «إضافة» — ستجد «لوّن واكتشف» على شاشتك 🎉"],
+    inApp ? "⚠️ افتح الرابط أولًا في <b>Safari</b> ثم اتبع الخطوات." : "");
+  else openSheet(["افتح قائمة المتصفح ⋮", "اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»", "اضغط «تثبيت» 🎉"],
+    (inApp ? "⚠️ افتح الرابط أولًا في <b>Chrome</b>.<br>" : "") + (isAndroid ? `أو <a href="${APK_URL}" style="color:#15803d;font-weight:800">🤖 حمّل تطبيق الأندرويد</a> — يعمل بدون إنترنت.` : ""));
+};
+refreshInstall();
+if (!window.__NATIVE && "serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/kids-world/color/sw.js", {scope: "/kids-world/color/"}).catch(() => {}));
+window.addEventListener("pagehide", saveWork);
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveWork(); });
+
+buildPalette(); renderHome();
+</script>
+</body>
+</html>
+{% endraw %}

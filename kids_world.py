@@ -519,7 +519,7 @@ def _static_audio_dir():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'kids', 'audio')
 
 
-def _audio_codes():
+def _audio_codes(prefixes='LWFBPHR'):
     import time
     d = _static_audio_dir()
     codes = {f[:-4] for f in os.listdir(d) if f.endswith('.mp3')} if os.path.isdir(d) else set()
@@ -545,7 +545,7 @@ def _audio_codes():
                 _audio_cache.update(codes=_audio_cache['codes'] or set(), at=time.time())
         codes |= _audio_cache['codes']
     # only the app's own clips (promo voice-over / music live in R2 too, but the app never needs them)
-    return {c for c in codes if c[0] in 'LWFBPHR'}
+    return {c for c in codes if c[0] in prefixes}
 
 
 @kids_bp.get('/kids-world/audio/<code>.mp3')
@@ -623,7 +623,9 @@ def _hurufi_assets():
 
 # ---------- «حروفي» usage counters (APK downloads, app opens, installs) ----------
 APK_URL = 'https://github.com/rabebar/ramallah-time/releases/download/hurufi-latest/hurufi.apk'
-APP_EVENTS = ('apk', 'open', 'install')
+APP_EVENTS = ('apk', 'open', 'install', 'color_apk', 'color_open', 'color_install')
+LAWWEN_APK_URL = 'https://github.com/rabebar/ramallah-time/releases/download/lawwen-latest/lawwen.apk'
+LAWWEN_CODES = 'KCGR'   # fact voices, colour names, guide lines, character reactions
 _BOT_RE = re.compile(r'bot|crawl|spider|preview|whatsapp|facebookexternalhit|telegram|slack|discord|curl|wget|python', re.I)
 
 
@@ -670,9 +672,88 @@ def hurufi_apk():
 
 @kids_bp.post('/kids-world/stat/<event>')
 def hurufi_stat(event):
-    if event == 'install':
-        record_app_event('install')
+    if event in ('install', 'color_install'):
+        record_app_event(event)
     return ('', 204)
+
+
+# ---------- «لوّن واكتشف» coloring app ----------
+@kids_bp.get('/kids-world/color')
+def lawwen_redirect():
+    return redirect('/kids-world/color/', code=301)
+
+
+@kids_bp.get('/kids-world/color/')
+def lawwen_app():
+    import json
+    record_app_event('color_open')
+    html = render_template('lawwen_app.html')
+    codes = json.dumps(sorted(_audio_codes(LAWWEN_CODES)))
+    return html.replace('<script>', f'<script>window.__AUDIO_CODES={codes};</script>\n<script>', 1)
+
+
+@kids_bp.get('/kids-world/lawwen.apk')
+def lawwen_apk():
+    record_app_event('color_apk')
+    return redirect(LAWWEN_APK_URL, code=302)
+
+
+@kids_bp.get('/kids-world/color/manifest.webmanifest')
+def lawwen_manifest():
+    import json
+    data = {
+        'name': 'لوّن واكتشف — عالم الأطفال', 'short_name': 'لوّن واكتشف', 'lang': 'ar', 'dir': 'rtl',
+        'description': 'كتاب تلوين بالإصبع يكشف للطفل معلومة جديدة مع كل صفحة.',
+        'id': '/kids-world/color/', 'start_url': '/kids-world/color/?source=pwa', 'scope': '/kids-world/color/',
+        'display': 'standalone', 'orientation': 'portrait', 'background_color': '#f5d0fe', 'theme_color': '#a855f7',
+        'categories': ['education', 'kids'],
+        'icons': [
+            {'src': '/static/kids/color/icon-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'},
+            {'src': '/static/kids/color/icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'},
+            {'src': '/static/kids/color/maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'},
+        ],
+    }
+    resp = Response(json.dumps(data, ensure_ascii=False), mimetype='application/manifest+json')
+    resp.headers['Cache-Control'] = 'no-cache'
+    return resp
+
+
+_LAWWEN_SW = """
+const VERSION = 'lawwen-%(ver)s';
+const ASSETS = %(assets)s;
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => Promise.all(ASSETS.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('lawwen-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const req = e.request; if (req.method !== 'GET') return;
+  const url = new URL(req.url); if (url.origin !== location.origin) return;
+  if (req.mode === 'navigate' && url.pathname.startsWith('/kids-world/color/')) {
+    e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put('/kids-world/color/', cp)); return r; })
+      .catch(() => caches.match('/kids-world/color/')));
+    return;
+  }
+  if (url.pathname.startsWith('/static/kids/') || url.pathname.startsWith('/kids-world/audio/')) {
+    e.respondWith(caches.match(url.pathname).then(r => r || fetch(req).then(n => { if (n.ok) { const cp = n.clone(); caches.open(VERSION).then(c => c.put(url.pathname, cp)); } return n; })));
+  }
+});
+"""
+
+
+@kids_bp.get('/kids-world/color/sw.js')
+def lawwen_sw():
+    import hashlib, json
+    codes = sorted(_audio_codes(LAWWEN_CODES))
+    keys = sorted(f[:-4] for f in os.listdir(os.path.join(_BASE_DIR, 'static', 'kids', 'color', 'pages')) if f.endswith('.png'))
+    assets = ['/kids-world/color/', '/static/kids/baloo.ttf', '/static/kids/yamen.webp', '/static/kids/sham.webp', '/static/kids/color/icon-192.png'] \
+        + [f'/static/kids/color/pages/{k}.png' for k in keys] + [f'/static/kids/color/thumbs/{k}.webp' for k in keys] \
+        + [f'/kids-world/audio/{c}.mp3' for c in codes]
+    h = hashlib.sha1((','.join(codes) + str(os.path.getmtime(os.path.join(_BASE_DIR, 'templates', 'lawwen_app.html')))).encode()).hexdigest()[:10]
+    resp = Response(_LAWWEN_SW % {'ver': h, 'assets': json.dumps(assets)}, mimetype='application/javascript')
+    resp.headers['Cache-Control'] = 'no-cache'
+    return resp
 
 
 @kids_bp.get('/kids-world/manifest.webmanifest')
@@ -708,7 +789,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url); if (url.origin !== location.origin) return;
-  if (req.mode === 'navigate' || url.pathname === '/kids-world/app') {
+  if (url.pathname === '/kids-world/app') {
     // network first, so updates arrive; cached copy when offline
     e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put('/kids-world/app', cp)); return r; })
       .catch(() => caches.match('/kids-world/app')));

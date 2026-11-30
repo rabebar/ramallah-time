@@ -616,6 +616,13 @@
                     <div class="stat-sub">اليوم {{ s_inst.today or 0 }} · آخر 7 أيام {{ s_inst.week or 0 }}</div>
                 </div>
             </div>
+            <h3 class="kids-h">🎨 كتاب التلوين «لوّن واكتشف»</h3>
+            {% set c_apk = app_stats.get('color_apk', {}) %}{% set c_open = app_stats.get('color_open', {}) %}{% set c_inst = app_stats.get('color_install', {}) %}
+            <div class="stats-grid app-stats">
+                <div class="stat-card"><div class="stat-label">🤖 تحميلات الأندرويد (APK)</div><div class="stat-value">{{ c_apk.total or 0 }}</div><div class="stat-sub">اليوم {{ c_apk.today or 0 }} · آخر 7 أيام {{ c_apk.week or 0 }}</div></div>
+                <div class="stat-card"><div class="stat-label">🌐 مرات فتح التطبيق من المتصفح</div><div class="stat-value">{{ c_open.total or 0 }}</div><div class="stat-sub">اليوم {{ c_open.today or 0 }} · آخر 7 أيام {{ c_open.week or 0 }}</div></div>
+                <div class="stat-card"><div class="stat-label">📲 تثبيت على شاشة الهاتف</div><div class="stat-value">{{ c_inst.total or 0 }}</div><div class="stat-sub">اليوم {{ c_inst.today or 0 }} · آخر 7 أيام {{ c_inst.week or 0 }}</div></div>
+            </div>
             <p class="stat-note">تحميلات الأندرويد تُحسب من زر الموقع ورابط <b>rtstudio.store/kids-world/hurufi.apk</b>.
             {% if apk_github is not none %}ويُظهر GitHub <b>{{ apk_github }}</b> تحميلًا للنسخة الحالية (يشمل من حمّل من رابط GitHub مباشرة، ويبدأ من الصفر مع كل تحديث).{% endif %}</p>
             {% if not kids_r2_ready %}
