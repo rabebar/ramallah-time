@@ -1,1 +1,9 @@
 # promo clips to fetch (one code per line)
+V01
+V02
+V03
+V04
+V05
+V06
+V07
+M01
