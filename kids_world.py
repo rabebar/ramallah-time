@@ -214,7 +214,8 @@ def _platforms_label(raw):
 # ---------------------------------------------------------------------------
 def superadmin_context():
     """Extra template data for superadmin.html (never raises)."""
-    data = {'kids_items': [], 'kids_orders': [], 'kids_stats': {},
+    data = {'kids_items': [], 'kids_orders': [], 'kids_stats': {}, 'app_stats': {},
+            'apk_github': github_apk_downloads(),
             'kids_whatsapp': DEFAULT_WHATSAPP, 'kids_r2_ready': r2_enabled(),
             'kids_platforms': APP_PLATFORMS}
     conn = None
@@ -247,6 +248,14 @@ def superadmin_context():
             FROM kids_orders
         """)
         data['kids_stats'] = cur.fetchone() or {}
+        cur.execute("""
+            SELECT event,
+                   COALESCE(SUM(n), 0) AS total,
+                   COALESCE(SUM(n) FILTER (WHERE day = CURRENT_DATE), 0) AS today,
+                   COALESCE(SUM(n) FILTER (WHERE day > CURRENT_DATE - 7), 0) AS week
+            FROM kids_app_stats GROUP BY event
+        """)
+        data['app_stats'] = {r['event']: r for r in cur.fetchall()}
         data['kids_whatsapp'] = whatsapp_number()
     except Exception as e:
         logging.error(f"kids superadmin context error: {e}")
@@ -494,6 +503,7 @@ def kids_world_page():
 def kids_app():
     """«حروفي» interactive letters web app (installable as a PWA)."""
     import json
+    record_app_event('open')
     html = render_template('kids_app.html')
     codes = json.dumps(sorted(_audio_codes()))
     return html.replace('<script>', f'<script>window.__AUDIO_CODES={codes};</script>\n<script>', 1)
@@ -606,6 +616,60 @@ def _hurufi_assets():
         except OSError:
             pass
     return assets, h.hexdigest()[:10]
+
+
+# ---------- «حروفي» usage counters (APK downloads, app opens, installs) ----------
+APK_URL = 'https://github.com/rabebar/ramallah-time/releases/download/hurufi-latest/hurufi.apk'
+APP_EVENTS = ('apk', 'open', 'install')
+_BOT_RE = re.compile(r'bot|crawl|spider|preview|whatsapp|facebookexternalhit|telegram|slack|discord|curl|wget|python', re.I)
+
+
+def record_app_event(event):
+    if event not in APP_EVENTS or _BOT_RE.search(request.headers.get('User-Agent', '') or ''):
+        return
+    conn = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("""INSERT INTO kids_app_stats (event, day, n) VALUES (%s, CURRENT_DATE, 1)
+                       ON CONFLICT (event, day) DO UPDATE SET n = kids_app_stats.n + 1""", (event,))
+        conn.commit()
+    except Exception as exc:
+        logger.warning('kids app stat failed: %s', exc)
+    finally:
+        if conn:
+            conn.close()
+
+
+_gh_cache = {'at': 0, 'count': None}
+
+
+def github_apk_downloads():
+    """Download count GitHub shows for the current APK build (resets when a new build replaces it)."""
+    import time
+    if time.time() - _gh_cache['at'] > 600:
+        try:
+            import requests
+            r = requests.get('https://api.github.com/repos/rabebar/ramallah-time/releases/tags/hurufi-latest', timeout=6)
+            assets = r.json().get('assets', []) if r.ok else []
+            _gh_cache['count'] = sum(a.get('download_count', 0) for a in assets if a.get('name') == 'hurufi.apk')
+        except Exception:
+            pass
+        _gh_cache['at'] = time.time()
+    return _gh_cache['count']
+
+
+@kids_bp.get('/kids-world/hurufi.apk')
+def hurufi_apk():
+    record_app_event('apk')
+    return redirect(APK_URL, code=302)
+
+
+@kids_bp.post('/kids-world/stat/<event>')
+def hurufi_stat(event):
+    if event == 'install':
+        record_app_event('install')
+    return ('', 204)
 
 
 @kids_bp.get('/kids-world/manifest.webmanifest')

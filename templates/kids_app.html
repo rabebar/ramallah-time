@@ -726,8 +726,8 @@ function refreshInstall(){
   b.classList.toggle("on", !window.__NATIVE && !isStandalone() && (!!deferredPrompt || isIOS || isAndroid));
 }
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredPrompt = e; refreshInstall(); });
-window.addEventListener("appinstalled", () => { deferredPrompt = null; refreshInstall(); toast("تم التثبيت 🎉"); });
-const APK_URL = "https://github.com/rabebar/ramallah-time/releases/download/hurufi-latest/hurufi.apk";
+window.addEventListener("appinstalled", () => { deferredPrompt = null; refreshInstall(); toast("تم التثبيت 🎉"); try { fetch("/kids-world/stat/install", {method: "POST"}); } catch(e){} });
+const APK_URL = "/kids-world/hurufi.apk";
 const SHARE_SVG = '<svg class="ios-share" viewBox="0 0 24 24" fill="none" stroke="#0a84ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
 function openSheet(steps, tip){
   $("#sheetSteps").innerHTML = steps.map(s => `<li>${s}</li>`).join("");

@@ -283,6 +283,12 @@
         /* Kids World panel */
         .kids-alert { background:#fef3c7;color:#92400e;border-radius:12px;padding:10px 14px;font-weight:600;margin-bottom:14px; }
         .kids-h { font-size:16px;font-weight:800;color:var(--navy);margin:22px 0 10px; }
+        .app-stats { margin-bottom: 10px; gap: 16px; }
+        .app-stats .stat-card { padding: 20px; }
+        .app-stats .stat-value { font-size: 30px; }
+        .stat-sub { margin-top: 6px; font-size: 12.5px; font-weight: 700; color: var(--text-muted); }
+        .stat-note { font-size: 12.5px; color: var(--text-muted); font-weight: 600; line-height: 1.7; margin-bottom: 6px; }
+        @media (max-width: 760px) { .app-stats { grid-template-columns: 1fr; } }
         .kids-head-row { display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap; }
         .kids-head-row .kids-h { margin-bottom:10px; }
         .kids-scroll { overflow-x:auto; }
@@ -591,6 +597,27 @@
                 <p>طلبات جديدة: <strong>{{ kids_stats.pending or 0 }}</strong> · مدفوعة: <strong>{{ kids_stats.paid or 0 }}</strong> · الإيراد: <strong>₪ {{ kids_stats.revenue or 0 }}</strong></p>
                 <a class="logs-copy" href="/kids-world" target="_blank">فتح صفحة عالم الأطفال</a>
             </div>
+            <h3 class="kids-h">📊 تطبيق «حروفي»</h3>
+            {% set s_apk = app_stats.get('apk', {}) %}{% set s_open = app_stats.get('open', {}) %}{% set s_inst = app_stats.get('install', {}) %}
+            <div class="stats-grid app-stats">
+                <div class="stat-card">
+                    <div class="stat-label">🤖 تحميلات الأندرويد (APK)</div>
+                    <div class="stat-value">{{ s_apk.total or 0 }}</div>
+                    <div class="stat-sub">اليوم {{ s_apk.today or 0 }} · آخر 7 أيام {{ s_apk.week or 0 }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">🌐 مرات فتح التطبيق من المتصفح</div>
+                    <div class="stat-value">{{ s_open.total or 0 }}</div>
+                    <div class="stat-sub">اليوم {{ s_open.today or 0 }} · آخر 7 أيام {{ s_open.week or 0 }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">📲 تثبيت على شاشة الهاتف</div>
+                    <div class="stat-value">{{ s_inst.total or 0 }}</div>
+                    <div class="stat-sub">اليوم {{ s_inst.today or 0 }} · آخر 7 أيام {{ s_inst.week or 0 }}</div>
+                </div>
+            </div>
+            <p class="stat-note">تحميلات الأندرويد تُحسب من زر الموقع ورابط <b>rtstudio.store/kids-world/hurufi.apk</b>.
+            {% if apk_github is not none %}ويُظهر GitHub <b>{{ apk_github }}</b> تحميلًا للنسخة الحالية (يشمل من حمّل من رابط GitHub مباشرة، ويبدأ من الصفر مع كل تحديث).{% endif %}</p>
             {% if not kids_r2_ready %}
             <div class="kids-alert">⚠️ تخزين الملفات (Cloudflare R2) غير مفعّل. أضف مفاتيح R2 في إعدادات Render حتى تستطيع رفع الأغلفة والكتب.</div>
             {% endif %}

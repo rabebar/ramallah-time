@@ -91,6 +91,12 @@ def init_db():
             last_download_at TIMESTAMP,
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
         )''')
+    cursor.execute('''CREATE TABLE IF NOT EXISTS kids_app_stats (
+            event TEXT NOT NULL,
+            day DATE NOT NULL DEFAULT CURRENT_DATE,
+            n INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (event, day)
+        )''')
     print("✅ kids world ready.")
 
     conn.commit()
