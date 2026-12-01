@@ -59,17 +59,36 @@ def _kids_numbers():
             SELECT event,
                    COALESCE(SUM(n), 0) AS total,
                    COALESCE(SUM(n) FILTER (WHERE day = CURRENT_DATE), 0) AS today,
-                   COALESCE(SUM(n) FILTER (WHERE day > CURRENT_DATE - 7), 0) AS week
+                   COALESCE(SUM(n) FILTER (WHERE day > CURRENT_DATE - 7), 0) AS week,
+                   COALESCE(SUM(n) FILTER (WHERE day > CURRENT_DATE - 14 AND day <= CURRENT_DATE - 7), 0) AS prev_week
             FROM kids_app_stats GROUP BY event
         """)
         data['app_events'] = {r['event']: {'total': _num(r['total']), 'today': _num(r['today']),
-                                           'week': _num(r['week'])} for r in cur.fetchall()}
+                                           'week': _num(r['week']), 'prev_week': _num(r['prev_week'])}
+                              for r in cur.fetchall()}
     except Exception as e:
         logging.error(f"stats api kids error: {e}")
     finally:
         if conn:
             conn.close()
     return data
+
+
+def _visits_prev_week():
+    """زيارات الأسبوع الذي قبل الأسبوع الحالي (من 14 إلى 7 أيام مضت) للمقارنة الأسبوعية."""
+    conn = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("""SELECT COUNT(*) AS n FROM join_page_visits
+                       WHERE visited_at >= NOW() - INTERVAL '14 days' AND visited_at < NOW() - INTERVAL '7 days'""")
+        return _num((cur.fetchone() or {}).get('n'))
+    except Exception as e:
+        logging.error(f"stats api prev week error: {e}")
+        return None
+    finally:
+        if conn:
+            conn.close()
 
 
 def _flex_numbers():
@@ -99,7 +118,7 @@ def read_only_stats(token):
     payload = {
         'generated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
         'site_visits': {'total': visits.get('total', 0), 'today': visits.get('today', 0),
-                        'week': visits.get('week', 0),
+                        'week': visits.get('week', 0), 'prev_week': _visits_prev_week(),
                         'sources': [{'source': s['source'], 'visits': s['visits']} for s in visits.get('sources', [])]},
         'kids_world': _kids_numbers(),
         'hurufi_apk_github_downloads': apk_github,
