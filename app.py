@@ -33,6 +33,8 @@ register_mizan(app)
 
 import kids_world
 app.register_blueprint(kids_world.kids_bp)
+import stats_api  # صفحة الإحصائيات للقراءة فقط: /stats/<STATS_TOKEN>
+app.register_blueprint(stats_api.stats_bp)
 
 PALESTINE_TIMEZONE = ZoneInfo("Asia/Hebron")
 
