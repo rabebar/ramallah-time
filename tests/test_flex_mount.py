@@ -154,6 +154,46 @@ class FlexMountedAppTest(unittest.TestCase):
         self.assertEqual(login.status_code, 302)
         self.assertTrue(login.headers["Location"].endswith("/flex/"))
 
+    def test_business_currency_choice(self):
+        register_page = self.client.get("/flex/register")
+        for label in ("شيقل", "دينار أردني", "دينار كويتي", "ليرة سورية"):
+            self.assertIn(label.encode(), register_page.data)
+        self.client.post("/flex/register", data={
+            "business_name": "مغسلة عمّان", "full_name": "مالك",
+            "phone_prefix": "00970", "phone": "0599000033", "password": "StrongPass123",
+            "currency": "JOD",
+        })
+        with self.module.db() as connection:
+            self.assertEqual(connection.execute("SELECT currency FROM businesses WHERE id=1").fetchone()["currency"], "JOD")
+            connection.execute("UPDATE businesses SET subscription_status='active',subscription_end='2027-08-10T12:00' WHERE id=1")
+            customer_id = connection.execute(
+                "INSERT INTO customers(business_id,name,phone,display_phone) VALUES(1,'زبون','+970599111333','+970599111333')"
+            ).lastrowid
+            connection.execute(
+                "INSERT INTO orders(business_id,order_no,customer_id,subtotal,discount,total,paid,status) VALUES(1,'FLEX-000001',?,12.5,0,12.5,0,'قيد العمل')",
+                (customer_id,),
+            )
+        dashboard = self.client.get("/flex/")
+        self.assertIn("12.500 د.أ".encode(), dashboard.data)
+        self.assertIn('data-currency-decimals="3"'.encode(), dashboard.data)
+        self.assertIn('step="0.001"'.encode(), dashboard.data)
+        self.assertNotIn("₪".encode(), dashboard.data)
+        saved = self.client.post("/flex/settings/business", data={"business_name": "مغسلة دمشق", "currency": "SYP"})
+        self.assertEqual(saved.status_code, 302)
+        dashboard = self.client.get("/flex/")
+        self.assertIn("12 ل.س".encode(), dashboard.data)
+        self.assertIn('step="1"'.encode(), dashboard.data)
+        settings_page = self.client.get("/flex/settings/business")
+        self.assertIn('value="SYP" selected'.encode(), settings_page.data)
+        self.client.post("/flex/settings/business", data={"business_name": "مغسلة الكويت", "currency": "KWD"})
+        self.assertIn("12.500 د.ك".encode(), self.client.get("/flex/").data)
+        rejected = self.client.post("/flex/settings/business", data={"business_name": "مغسلة", "currency": "USD"})
+        self.assertEqual(rejected.status_code, 302)
+        with self.module.db() as connection:
+            self.assertEqual(connection.execute("SELECT currency FROM businesses WHERE id=1").fetchone()["currency"], "KWD")
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM audit_log WHERE event_type='currency_changed'").fetchone()[0], 2)
+        self.assertEqual(self.module.money(1234.5, 0), "1,234")
+
     def test_create_order_with_manual_service(self):
         self.client.post("/flex/register", data={
             "business_name": "Manual Test",

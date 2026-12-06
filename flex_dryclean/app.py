@@ -9,7 +9,7 @@ from functools import wraps
 from datetime import date, datetime
 from pathlib import Path
 
-from flask import Flask, flash, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
+from flask import Flask, flash, g, has_app_context, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -77,6 +77,30 @@ SERVICE_CATALOG = [
     ("خدمات", "كوي فقط", "قطعة", 5),
     ("خدمات", "غسيل بالكيلو", "كيلو", 10),
 ]
+
+# Currencies a laundry can bill in. Each laundry picks one; amounts are stored as
+# plain numbers in that currency (no conversion between currencies).
+CURRENCIES = {
+    "ILS": {"name": "شيقل", "symbol": "₪", "decimals": 2},
+    "JOD": {"name": "دينار أردني", "symbol": "د.أ", "decimals": 3},
+    "KWD": {"name": "دينار كويتي", "symbol": "د.ك", "decimals": 3},
+    "SYP": {"name": "ليرة سورية", "symbol": "ل.س", "decimals": 0},
+}
+DEFAULT_CURRENCY = "ILS"
+
+
+def currency_info(code):
+    code = code if code in CURRENCIES else DEFAULT_CURRENCY
+    info = CURRENCIES[code]
+    decimals = info["decimals"]
+    return {
+        "currency": code,
+        "currency_name": info["name"],
+        "currency_symbol": info["symbol"],
+        "currency_decimals": decimals,
+        "currency_step": "1" if decimals == 0 else "0." + "0" * (decimals - 1) + "1",
+    }
+
 
 GARMENT_TREATMENTS = (
     ("غسيل وكوي", 1.00),
@@ -276,6 +300,8 @@ def init_db():
             connection.execute("ALTER TABLE businesses ADD COLUMN last_seen TEXT")
         if "setup_paid" not in business_columns:
             connection.execute("ALTER TABLE businesses ADD COLUMN setup_paid INTEGER NOT NULL DEFAULT 1")
+        if "currency" not in business_columns:
+            connection.execute(f"ALTER TABLE businesses ADD COLUMN currency TEXT NOT NULL DEFAULT '{DEFAULT_CURRENCY}'")
         cash_day_columns = {row[1] for row in connection.execute("PRAGMA table_info(cash_days)")}
         for column in ("total_received", "cash_received", "non_cash_received", "expense_total", "expected_cash", "cash_difference"):
             if column not in cash_day_columns:
@@ -324,8 +350,10 @@ def today():
     return date.today().isoformat()
 
 
-def money(value):
-    return f"{float(value or 0):,.2f}"
+def money(value, decimals=None):
+    if decimals is None:
+        decimals = g.get("currency_decimals", CURRENCIES[DEFAULT_CURRENCY]["decimals"]) if has_app_context() else 2
+    return f"{float(value or 0):,.{int(decimals)}f}"
 
 
 def date_dmy(value):
@@ -373,8 +401,13 @@ def business_profile(connection):
     business_id = current_business_id()
     row = connection.execute("SELECT * FROM businesses WHERE id=?", (business_id,)).fetchone() if business_id else None
     if not row:
-        return {"business_name": "FLEX", "business_phone": "", "business_address": "", "invoice_note": ""}
-    return {"business_name": row["name"], "business_phone": row["phone"] or "", "business_address": row["address"] or "", "invoice_note": row["invoice_note"] or ""}
+        profile = {"business_name": "FLEX", "business_phone": "", "business_address": "", "invoice_note": ""}
+        profile.update(currency_info(DEFAULT_CURRENCY))
+    else:
+        profile = {"business_name": row["name"], "business_phone": row["phone"] or "", "business_address": row["address"] or "", "invoice_note": row["invoice_note"] or ""}
+        profile.update(currency_info(row["currency"]))
+    g.currency_decimals = profile["currency_decimals"]
+    return profile
 
 
 def login_required(view):
@@ -462,7 +495,7 @@ def login_post():
 
 @app.get("/register")
 def register():
-    return render_template("register.html")
+    return render_template("register.html", currencies=CURRENCIES)
 
 
 @app.post("/register")
@@ -471,6 +504,9 @@ def register_post():
     full_name = request.form.get("full_name", "").strip()
     phone, local_phone = normalized_phone(request.form.get("phone_prefix", "00970"), request.form.get("phone", ""))
     password = request.form.get("password", "")
+    currency = request.form.get("currency", DEFAULT_CURRENCY)
+    if currency not in CURRENCIES:
+        currency = DEFAULT_CURRENCY
     strong_password = len(password) >= 12 and re.search(r"[A-Z]", password) and re.search(r"[A-Za-z]", password) and re.search(r"\d", password)
     if not business_name or not full_name or len(local_phone) < 8 or not strong_password:
         flash("أكمل البيانات. كلمة المرور يجب أن تكون 12 خانة على الأقل وتضم حرفاً ورقماً وحرفاً إنجليزياً كبيراً.", "error")
@@ -480,8 +516,8 @@ def register_post():
             flash("رقم الهاتف مسجل مسبقًا.", "error")
             return redirect(url_for("register"))
         business_id = connection.execute(
-            "INSERT INTO businesses(name,phone,subscription_status,setup_paid) VALUES(?,?,'pending',0)",
-            (business_name, phone),
+            "INSERT INTO businesses(name,phone,subscription_status,setup_paid,currency) VALUES(?,?,'pending',0,?)",
+            (business_name, phone, currency),
         ).lastrowid
         user_id = connection.execute(
             "INSERT INTO users(business_id,full_name,phone,password_hash) VALUES(?,?,?,?)",
@@ -1098,7 +1134,7 @@ def service_settings():
 def business_settings():
     with db() as connection:
         profile = business_profile(connection)
-    return render_template("business.html", profile=profile)
+    return render_template("business.html", profile=profile, currencies=CURRENCIES)
 
 
 @app.post("/settings/business")
@@ -1114,14 +1150,24 @@ def save_business_settings():
         flash("أدخل اسم المغسلة.", "error")
         return redirect(url_for("business_settings"))
     with db() as connection:
+        old_currency = connection.execute("SELECT currency FROM businesses WHERE id=?", (current_business_id(),)).fetchone()["currency"]
+        currency = request.form.get("currency", old_currency)
+        if currency not in CURRENCIES:
+            flash("اختر عملة من القائمة.", "error")
+            return redirect(url_for("business_settings"))
         connection.execute(
-            "UPDATE businesses SET name=?,phone=?,address=?,invoice_note=? WHERE id=?",
-            (values["business_name"], values["business_phone"], values["business_address"], values["invoice_note"], current_business_id()),
+            "UPDATE businesses SET name=?,phone=?,address=?,invoice_note=?,currency=? WHERE id=?",
+            (values["business_name"], values["business_phone"], values["business_address"], values["invoice_note"], currency, current_business_id()),
         )
         connection.execute(
             "INSERT INTO audit_log(business_id,event_type,summary) VALUES(?,'business_updated',?)",
             (current_business_id(), f"تحديث بيانات المغسلة: {values['business_name']}"),
         )
+        if currency != old_currency:
+            connection.execute(
+                "INSERT INTO audit_log(business_id,event_type,summary) VALUES(?,'currency_changed',?)",
+                (current_business_id(), f"تغيير العملة من {CURRENCIES.get(old_currency, CURRENCIES[DEFAULT_CURRENCY])['name']} إلى {CURRENCIES[currency]['name']}"),
+            )
     flash("تم حفظ بيانات المغسلة وستظهر على الفواتير.", "success")
     return redirect(url_for("business_settings"))
 
@@ -1169,6 +1215,7 @@ def export_report():
         expenses = connection.execute(
             "SELECT * FROM expenses WHERE business_id=? AND expense_date BETWEEN ? AND ? ORDER BY expense_date,id", (business_id, start, end)
         ).fetchall()
+        currency = business_profile(connection)
         payments = connection.execute(
             """SELECT p.*,o.order_no,c.name customer_name FROM payments p
                JOIN orders o ON o.id=p.order_id JOIN customers c ON c.id=o.customer_id
@@ -1194,6 +1241,7 @@ def export_report():
     received = sum(row["amount"] for row in payments)
     expense_total = sum(row["amount"] for row in expenses)
     summary_sheet.append(["الفترة", f"{start} — {end}"])
+    summary_sheet.append(["العملة", f"{currency['currency_name']} ({currency['currency_symbol']})"])
     summary_sheet.append(["إجمالي المبيعات", sales])
     summary_sheet.append(["المقبوض", received])
     summary_sheet.append(["المتبقي", sales-received])
