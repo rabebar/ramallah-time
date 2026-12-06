@@ -974,3 +974,7 @@ dialog::backdrop {
   .invoice-edit-row input:first-child,.invoice-edit-row input[aria-label="الملاحظة"] { grid-column: 1 / -1; }
   .edit-invoice-summary { align-items: stretch; flex-direction: column; }
 }
+.password-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 28px; align-items: start; margin-top: 22px; }
+.password-form { display: grid; gap: 16px; }
+.password-form label { display: grid; gap: 4px; }
+@media (max-width: 760px) { .password-panel { grid-template-columns: minmax(0, 1fr); } }

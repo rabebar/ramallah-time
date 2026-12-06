@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import io
+import math
 import os
 import re
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from functools import wraps
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from flask import Flask, flash, g, has_app_context, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
+from zoneinfo import ZoneInfo
+
+from flask import Flask, flash, g, has_app_context, has_request_context, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -88,6 +92,47 @@ CURRENCIES = {
 }
 DEFAULT_CURRENCY = "ILS"
 
+# Each laundry works on its own clock: Render's servers run on UTC, so every
+# timestamp and "today" is computed in the laundry's time zone instead.
+CURRENCY_TIMEZONE = {"ILS": "Asia/Hebron", "JOD": "Asia/Amman", "KWD": "Asia/Kuwait", "SYP": "Asia/Damascus"}
+DEFAULT_TIMEZONE = CURRENCY_TIMEZONE[DEFAULT_CURRENCY]
+
+
+def business_timezone_name():
+    """Time zone of the signed-in laundry (cached per request), else the default."""
+    if not has_request_context():
+        return DEFAULT_TIMEZONE
+    cached = g.get("business_timezone")
+    if cached:
+        return cached
+    name = DEFAULT_TIMEZONE
+    business_id = session.get("business_id")
+    if business_id:
+        connection = sqlite3.connect(DB_PATH)
+        try:
+            row = connection.execute("SELECT timezone,currency FROM businesses WHERE id=?", (business_id,)).fetchone()
+        except sqlite3.OperationalError:
+            row = None
+        finally:
+            connection.close()
+        if row:
+            name = row[0] or CURRENCY_TIMEZONE.get(row[1], DEFAULT_TIMEZONE)
+    try:
+        ZoneInfo(name)
+    except Exception:
+        name = DEFAULT_TIMEZONE
+    g.business_timezone = name
+    return name
+
+
+def local_now():
+    """The laundry's wall-clock time, without tzinfo (as stored in the database)."""
+    return datetime.now(ZoneInfo(business_timezone_name())).replace(tzinfo=None, microsecond=0)
+
+
+def local_stamp():
+    return local_now().strftime("%Y-%m-%d %H:%M:%S")
+
 
 def currency_info(code):
     code = code if code in CURRENCIES else DEFAULT_CURRENCY
@@ -139,9 +184,11 @@ def requested_due_date():
 
 @contextmanager
 def db():
-    connection = sqlite3.connect(DB_PATH)
+    connection = sqlite3.connect(DB_PATH, timeout=15)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
+    connection.execute("PRAGMA busy_timeout = 15000")
+    connection.create_function("local_now", 0, local_stamp)
     try:
         yield connection
         connection.commit()
@@ -166,6 +213,25 @@ def delete_business_account(connection, business_id):
     for table in ("orders", "customers", "services", "expenses", "audit_log", "cash_days", "users"):
         connection.execute(f"DELETE FROM {table} WHERE business_id=?", (business_id,))
     return connection.execute("DELETE FROM businesses WHERE id=?", (business_id,)).rowcount
+
+
+SERVICE_CLEANUP_SQL = (
+    "UPDATE services SET treatment='غسيل وكوي' WHERE category='ملابس' AND (treatment IS NULL OR treatment='' OR treatment='حسب الوصف')",
+    "UPDATE services SET name='بنطال قماش' WHERE category='ملابس' AND name='بنطال'",
+    "UPDATE services SET name='فستان عادي' WHERE category='ملابس' AND name='فستان'",
+    "UPDATE services SET name='جاكيت / بليزر' WHERE category='ملابس' AND name='جاكيت'",
+    "UPDATE services SET category='سجاد وستائر' WHERE name='سجاد' AND category='مفروشات'",
+    "UPDATE services SET active=0 WHERE category='خدمات' AND name='كوي فقط'",
+)
+
+
+def run_once(connection, key):
+    """True the first time a named data migration runs; it is then recorded in settings."""
+    marker = f"migration:{key}"
+    if connection.execute("SELECT 1 FROM settings WHERE key=?", (marker,)).fetchone():
+        return False
+    connection.execute("INSERT INTO settings(key,value) VALUES(?,?)", (marker, datetime.now().isoformat(timespec="seconds")))
+    return True
 
 
 def init_db():
@@ -271,6 +337,11 @@ def init_db():
         summary TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+    CREATE TABLE IF NOT EXISTS login_failures (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        phone TEXT NOT NULL,
+        failed_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS cash_days (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         business_id INTEGER NOT NULL,
@@ -302,6 +373,8 @@ def init_db():
             connection.execute("ALTER TABLE businesses ADD COLUMN setup_paid INTEGER NOT NULL DEFAULT 1")
         if "currency" not in business_columns:
             connection.execute(f"ALTER TABLE businesses ADD COLUMN currency TEXT NOT NULL DEFAULT '{DEFAULT_CURRENCY}'")
+        if "timezone" not in business_columns:
+            connection.execute("ALTER TABLE businesses ADD COLUMN timezone TEXT")
         cash_day_columns = {row[1] for row in connection.execute("PRAGMA table_info(cash_days)")}
         for column in ("total_received", "cash_received", "non_cash_received", "expense_total", "expected_cash", "cash_difference"):
             if column not in cash_day_columns:
@@ -318,12 +391,13 @@ def init_db():
         service_columns = {row[1] for row in connection.execute("PRAGMA table_info(services)")}
         if "treatment" not in service_columns:
             connection.execute("ALTER TABLE services ADD COLUMN treatment TEXT NOT NULL DEFAULT 'حسب الوصف'")
-        connection.execute("UPDATE services SET treatment='غسيل وكوي' WHERE category='ملابس' AND (treatment IS NULL OR treatment='' OR treatment='حسب الوصف')")
-        connection.execute("UPDATE services SET name='بنطال قماش' WHERE category='ملابس' AND name='بنطال'")
-        connection.execute("UPDATE services SET name='فستان عادي' WHERE category='ملابس' AND name='فستان'")
-        connection.execute("UPDATE services SET name='جاكيت / بليزر' WHERE category='ملابس' AND name='جاكيت'")
-        connection.execute("UPDATE services SET category='سجاد وستائر' WHERE name='سجاد' AND category='مفروشات'")
-        connection.execute("UPDATE services SET active=0 WHERE category='خدمات' AND name='كوي فقط'")
+        # Old catalog names are tidied once. After that, each laundry's own price list is
+        # theirs: a deploy never renames, re-enables, disables or re-adds their services.
+        if run_once(connection, "services_cleanup_v1"):
+            for sql in SERVICE_CLEANUP_SQL:
+                connection.execute(sql)
+        for sql in SERVICE_CLEANUP_SQL:
+            connection.execute(sql + " AND business_id IS NULL")
         for sort_order, service in enumerate(service_catalog_rows()):
             category, name, treatment, unit, price = service
             connection.execute(
@@ -333,21 +407,35 @@ def init_db():
                    )""",
                 (category, name, treatment, unit, price, sort_order, category, name, treatment),
             )
-        business_ids = [row[0] for row in connection.execute("SELECT id FROM businesses")]
-        for business_id in business_ids:
-            for sort_order, service in enumerate(service_catalog_rows()):
-                category, name, treatment, unit, price = service
-                connection.execute(
-                    """INSERT INTO services(business_id,category,name,treatment,unit,price,sort_order)
-                       SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (
-                           SELECT 1 FROM services WHERE business_id=? AND category=? AND name=? AND treatment=?
-                       )""",
-                    (business_id, category, name, treatment, unit, price, sort_order, business_id, category, name, treatment),
-                )
+        if run_once(connection, "business_catalog_backfill_v1"):
+            business_ids = [row[0] for row in connection.execute("SELECT id FROM businesses")]
+            for business_id in business_ids:
+                for sort_order, service in enumerate(service_catalog_rows()):
+                    category, name, treatment, unit, price = service
+                    connection.execute(
+                        """INSERT INTO services(business_id,category,name,treatment,unit,price,sort_order)
+                           SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (
+                               SELECT 1 FROM services WHERE business_id=? AND category=? AND name=? AND treatment=?
+                           )""",
+                        (business_id, category, name, treatment, unit, price, sort_order, business_id, category, name, treatment),
+                    )
 
 
 def today():
-    return date.today().isoformat()
+    return local_now().date().isoformat()
+
+
+def form_number(name, default=0.0, source=None):
+    """Read a number from the form; None when it is missing-but-required or not a finite number."""
+    raw = (source if source is not None else request.form.get(name, ""))
+    raw = str(raw if raw is not None else "").strip().replace(",", ".")
+    if raw == "":
+        return default
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) else None
 
 
 def money(value, decimals=None):
@@ -417,6 +505,39 @@ def password_problem(password, confirmation):
     return None
 
 
+LOGIN_LOCK_ATTEMPTS = 8
+LOGIN_LOCK_MINUTES = 15
+
+
+def login_locked(connection, phone):
+    since = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=LOGIN_LOCK_MINUTES)).isoformat(timespec="seconds")
+    count = connection.execute(
+        "SELECT COUNT(*) FROM login_failures WHERE phone=? AND failed_at>=?", (phone, since)
+    ).fetchone()[0]
+    return count >= LOGIN_LOCK_ATTEMPTS
+
+
+def temporary_password():
+    """A one-time password that meets the sign-up rules: 12+ chars, a capital, a letter and digits."""
+    letters = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+    return "Flex" + secrets.choice(letters) + "".join(secrets.choice("23456789") for _ in range(4)) + "".join(
+        secrets.choice("abcdefghjkmnpqrstuvwxyz") for _ in range(4))
+
+
+def reset_owner_password(connection, business_id):
+    """Give the laundry owner a new temporary password and clear any login lock. Returns it, or None."""
+    owner = connection.execute(
+        "SELECT id,phone FROM users WHERE business_id=? ORDER BY CASE role WHEN 'owner' THEN 0 ELSE 1 END,id LIMIT 1",
+        (business_id,),
+    ).fetchone()
+    if not owner:
+        return None
+    password = temporary_password()
+    connection.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(password), owner["id"]))
+    connection.execute("DELETE FROM login_failures WHERE phone=?", (owner["phone"],))
+    return password
+
+
 app.jinja_env.filters["money"] = money
 app.jinja_env.filters["date_dmy"] = date_dmy
 app.jinja_env.filters["datetime_dmy"] = datetime_dmy
@@ -452,6 +573,7 @@ def login_required(view):
 def enforce_business_subscription():
     if not session.get("user_id"):
         return None
+    business_timezone_name()
     allowed = {"subscription", "logout", "static", "service_worker", "health"}
     if request.endpoint in allowed:
         return None
@@ -503,10 +625,25 @@ def login_post():
     raw_phone = re.sub(r"[^0-9+]", "", request.form.get("phone", ""))
     phone, _ = normalized_phone(request.form.get("phone_prefix", "00970"), raw_phone)
     with db() as connection:
+        if login_locked(connection, phone):
+            flash(f"محاولات دخول خاطئة كثيرة. حاول مرة ثانية بعد {LOGIN_LOCK_MINUTES} دقيقة، أو تواصل مع RT Studio.", "error")
+            return redirect(url_for("login"))
         user = connection.execute("SELECT * FROM users WHERE phone=? AND active=1", (phone,)).fetchone()
         if not user:
             user = connection.execute("SELECT * FROM users WHERE phone=? AND active=1", (raw_phone,)).fetchone()
-    if not user or not check_password_hash(user["password_hash"], request.form.get("password", "")):
+        if not user or not check_password_hash(user["password_hash"], request.form.get("password", "")):
+            connection.execute(
+                "INSERT INTO login_failures(phone,failed_at) VALUES(?,?)",
+                (phone, datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")),
+            )
+            connection.execute(
+                "DELETE FROM login_failures WHERE failed_at<?",
+                ((datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1)).isoformat(timespec="seconds"),),
+            )
+            user = None
+        else:
+            connection.execute("DELETE FROM login_failures WHERE phone IN (?,?)", (phone, user["phone"]))
+    if not user:
         flash("رقم الهاتف أو كلمة المرور غير صحيحة.", "error")
         return redirect(url_for("login"))
     session.clear()
@@ -517,7 +654,7 @@ def login_post():
     with db() as connection:
         connection.execute(
             "UPDATE businesses SET last_seen=? WHERE id=?",
-            (datetime.now().isoformat(timespec="seconds"), user["business_id"]),
+            (local_now().isoformat(timespec="seconds"), user["business_id"]),
         )
         business = connection.execute(
             "SELECT subscription_status,subscription_end FROM businesses WHERE id=?",
@@ -554,8 +691,8 @@ def register_post():
             flash("رقم الهاتف مسجل مسبقًا.", "error")
             return redirect(url_for("register"))
         business_id = connection.execute(
-            "INSERT INTO businesses(name,phone,subscription_status,setup_paid,currency) VALUES(?,?,'pending',0,?)",
-            (business_name, phone, currency),
+            "INSERT INTO businesses(name,phone,subscription_status,setup_paid,currency,timezone) VALUES(?,?,'pending',0,?,?)",
+            (business_name, phone, currency, CURRENCY_TIMEZONE[currency]),
         ).lastrowid
         user_id = connection.execute(
             "INSERT INTO users(business_id,full_name,phone,password_hash) VALUES(?,?,?,?)",
@@ -645,10 +782,10 @@ def dashboard():
         ).fetchone()
         reminders = connection.execute(
             """SELECT o.id,o.order_no,o.due_date,o.status,c.name customer_name,c.phone customer_phone,
-                      CAST((julianday(o.due_date)-julianday('now','localtime'))*24*60 AS INTEGER) minutes_left
+                      CAST((julianday(o.due_date)-julianday(local_now()))*24*60 AS INTEGER) minutes_left
                FROM orders o JOIN customers c ON c.id=o.customer_id
                WHERE o.business_id=? AND o.due_date IS NOT NULL AND o.status!='تم التسليم'
-                 AND datetime(o.due_date) <= datetime('now','localtime','+3 hours')
+                 AND datetime(o.due_date) <= datetime(local_now(),'+3 hours')
                ORDER BY o.due_date LIMIT 20""", (business_id,)
         ).fetchall()
     grouped = {}
@@ -770,8 +907,14 @@ def create_order():
         return redirect(url_for("dashboard"))
     try:
         due_date = requested_due_date()
-        discount = max(float(request.form.get("discount") or 0), 0)
-        paid = max(float(request.form.get("paid") or 0), 0)
+        discount = form_number("discount")
+        paid = form_number("paid")
+        if discount is None or paid is None:
+            raise ValueError
+        discount, paid = max(discount, 0), max(paid, 0)
+        for raw in quantities + item_prices:
+            if form_number("", source=raw) is None:
+                raise ValueError
     except (TypeError, ValueError, IndexError):
         flash("تحقق من التاريخ والمبالغ والكميات قبل حفظ الطلب.", "error")
         return redirect(url_for("dashboard", customer=selected_customer_id, new_order=1))
@@ -787,19 +930,19 @@ def create_order():
         customer_id = customer["id"]
         name, phone = customer["name"], customer["phone"]
         order_id = connection.execute(
-            """INSERT INTO orders(business_id,customer_id,due_date,discount,paid,payment_method,notes)
-               VALUES(?,?,?,?,?,?,?)""",
+            """INSERT INTO orders(created_at,business_id,customer_id,due_date,discount,paid,payment_method,notes)
+               VALUES(local_now(),?,?,?,?,?,?,?)""",
             (business_id, customer_id, due_date, discount, paid,
              request.form.get("payment_method", "نقدي"), request.form.get("notes", "").strip()),
         ).lastrowid
         subtotal = 0
         for index, item_type in enumerate(item_types):
-            quantity = max(float(quantities[index] or 1), 0.01)
+            quantity = max(form_number("", 1, source=quantities[index] if index < len(quantities) else "") or 1, 0.01)
             if item_type == "manual":
                 service_name = (manual_names[index] if index < len(manual_names) else "").strip()
                 unit = (item_units[index] if index < len(item_units) else "قطعة").strip() or "قطعة"
                 treatment = (item_treatments[index] if index < len(item_treatments) else "حسب الوصف").strip() or "حسب الوصف"
-                unit_price = max(float(item_prices[index] or 0), 0)
+                unit_price = max(form_number("", 0, source=item_prices[index] if index < len(item_prices) else "") or 0, 0)
                 service_id = None
                 if not service_name:
                     continue
@@ -848,11 +991,11 @@ def create_order():
         )
         if paid > 0:
             connection.execute(
-                "INSERT INTO payments(business_id,order_id,amount,payment_method,note) VALUES(?,?,?,?, 'دفعة إنشاء الطلب')",
+                "INSERT INTO payments(paid_at,business_id,order_id,amount,payment_method,note) VALUES(local_now(),?,?,?,?, 'دفعة إنشاء الطلب')",
                 (business_id, order_id, paid, request.form.get("payment_method", "نقدي")),
             )
         connection.execute(
-            "INSERT INTO audit_log(business_id,event_type,summary) VALUES(?,'order_created',?)",
+            "INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'order_created',?)",
             (business_id, f"إنشاء الطلب {order_no} بقيمة {total:.2f}"),
         )
     flash(f"تم حفظ الطلب {order_no} بنجاح.", "success")
@@ -928,7 +1071,7 @@ def create_customer():
             flash("رقم الهاتف مسجل لزبون سابق.", "error")
             return redirect(url_for("customers"))
         customer_id = connection.execute(
-            "INSERT INTO customers(business_id,name,phone,display_phone,address) VALUES(?,?,?,?,?)",
+            "INSERT INTO customers(created_at,business_id,name,phone,display_phone,address) VALUES(local_now(),?,?,?,?,?)",
             (business_id, name, customer_key, phone, address),
         ).lastrowid
     flash("تم إنشاء ملف الزبون. يمكنك الآن إضافة طلب له.", "success")
@@ -982,8 +1125,10 @@ def edit_order(order_id):
             continue
         unit = (units[index] if index < len(units) else "قطعة").strip() or "قطعة"
         try:
-            quantity = max(float(quantities[index]), 0.01)
-            unit_price = max(float(prices[index]), 0)
+            quantity, unit_price = form_number("", None, source=quantities[index]), form_number("", None, source=prices[index])
+            if quantity is None or unit_price is None:
+                raise ValueError
+            quantity, unit_price = max(quantity, 0.01), max(unit_price, 0)
         except (ValueError, IndexError):
             flash("تحقق من الكمية والسعر في بنود الفاتورة.", "error")
             return redirect(url_for("order_detail", order_id=order_id))
@@ -994,7 +1139,11 @@ def edit_order(order_id):
     if not prepared:
         flash("يجب أن تحتوي الفاتورة على بند واحد على الأقل.", "error")
         return redirect(url_for("order_detail", order_id=order_id))
-    discount = max(float(request.form.get("discount") or 0), 0)
+    discount = form_number("discount")
+    if discount is None:
+        flash("أدخل قيمة خصم صحيحة.", "error")
+        return redirect(url_for("order_detail", order_id=order_id))
+    discount = max(discount, 0)
     subtotal = sum(item[4] for item in prepared)
     total = max(subtotal - discount, 0)
     try:
@@ -1020,7 +1169,7 @@ def edit_order(order_id):
             (due_date, discount, subtotal, total, request.form.get("notes", "").strip(), order_id),
         )
         connection.execute(
-            "INSERT INTO audit_log(business_id,event_type,summary) VALUES(?,'order_edited',?)",
+            "INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'order_edited',?)",
             (business_id, f"تعديل الفاتورة {order['order_no']} من {order['total']:.2f} إلى {total:.2f}"),
         )
     flash("تم تحديث الفاتورة وإعادة احتساب المبلغ.", "success")
@@ -1048,7 +1197,7 @@ def update_due_date(order_id):
             (due_date, order_id, business_id),
         )
         connection.execute(
-            "INSERT INTO audit_log(business_id,event_type,summary) VALUES(?,'due_date_changed',?)",
+            "INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'due_date_changed',?)",
             (business_id, f"تغيير موعد تسليم {order['order_no']} من {order['due_date'] or 'غير محدد'} إلى {due_date or 'غير محدد'}"),
         )
     flash("تم تحديث موعد التسليم.", "success")
@@ -1063,11 +1212,11 @@ def update_status(order_id):
     if status not in {"مستلم", "قيد التنظيف", "جاهز", "تم التسليم", "إعادة تنظيف"}:
         return "حالة غير صحيحة", 400
     with db() as connection:
-        delivered = datetime.now().isoformat(timespec="seconds") if status == "تم التسليم" else None
+        delivered = local_now().isoformat(timespec="seconds") if status == "تم التسليم" else None
         changed = connection.execute("UPDATE orders SET status=?,delivered_at=COALESCE(?,delivered_at) WHERE id=? AND business_id=?", (status, delivered, order_id, business_id)).rowcount
         if not changed:
             return "الطلب غير موجود", 404
-        connection.execute("INSERT INTO audit_log(business_id,event_type,summary) VALUES(?,'status_changed',?)", (business_id, f"تغيير حالة الطلب {order_id} إلى {status}"))
+        connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'status_changed',?)", (business_id, f"تغيير حالة الطلب {order_id} إلى {status}"))
     flash("تم تحديث حالة الطلب.", "success")
     return redirect(url_for("order_detail", order_id=order_id))
 
@@ -1076,7 +1225,10 @@ def update_status(order_id):
 @login_required
 def add_payment(order_id):
     business_id = current_business_id()
-    amount = float(request.form.get("amount") or 0)
+    amount = form_number("amount")
+    if amount is None:
+        flash("أدخل مبلغ الدفعة بالأرقام.", "error")
+        return redirect(url_for("order_detail", order_id=order_id))
     with db() as connection:
         order = connection.execute("SELECT * FROM orders WHERE id=? AND business_id=?", (order_id, business_id)).fetchone()
         if not order:
@@ -1086,9 +1238,9 @@ def add_payment(order_id):
             flash("قيمة الدفعة غير صحيحة أو أكبر من المبلغ المتبقي.", "error")
             return redirect(url_for("order_detail", order_id=order_id))
         method = request.form.get("payment_method", "نقدي")
-        connection.execute("INSERT INTO payments(business_id,order_id,amount,payment_method,note) VALUES(?,?,?,?,?)", (business_id, order_id, amount, method, request.form.get("note", "").strip()))
+        connection.execute("INSERT INTO payments(paid_at,business_id,order_id,amount,payment_method,note) VALUES(local_now(),?,?,?,?,?)", (business_id, order_id, amount, method, request.form.get("note", "").strip()))
         connection.execute("UPDATE orders SET paid=paid+? WHERE id=? AND business_id=?", (amount, order_id, business_id))
-        connection.execute("INSERT INTO audit_log(business_id,event_type,summary) VALUES(?,'payment_added',?)", (business_id, f"قبض {amount:.2f} للطلب {order['order_no']}"))
+        connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'payment_added',?)", (business_id, f"قبض {amount:.2f} للطلب {order['order_no']}"))
     flash("تم تسجيل الدفعة في صندوق اليوم.", "success")
     return redirect(url_for("order_detail", order_id=order_id))
 
@@ -1102,13 +1254,13 @@ def create_expense():
     except (TypeError, ValueError):
         flash("أدخل تاريخًا صحيحًا بالترتيب: يوم، شهر، سنة.", "error")
         return redirect(url_for("cash_accounts", date=today()))
-    amount = float(request.form.get("amount") or 0)
-    if amount <= 0:
+    amount = form_number("amount")
+    if amount is None or amount <= 0:
         flash("أدخل مبلغ مصروف صحيحًا.", "error")
         return redirect(url_for("cash_accounts", date=expense_date))
     with db() as connection:
         connection.execute(
-            "INSERT INTO expenses(business_id,expense_date,category,amount,note) VALUES(?,?,?,?,?)",
+            "INSERT INTO expenses(created_at,business_id,expense_date,category,amount,note) VALUES(local_now(),?,?,?,?,?)",
             (business_id, expense_date, request.form.get("category", "أخرى"), amount, request.form.get("note", "").strip()),
         )
     flash("تم تسجيل المصروف.", "success")
@@ -1120,8 +1272,11 @@ def create_expense():
 def close_cash():
     business_id = current_business_id()
     selected_date = request.form.get("closing_date", today())
-    actual = float(request.form.get("actual_cash") or 0)
-    opening = float(request.form.get("opening_cash") or 0)
+    actual = form_number("actual_cash")
+    opening = form_number("opening_cash")
+    if actual is None or opening is None:
+        flash("أدخل مبالغ الصندوق بالأرقام.", "error")
+        return redirect(url_for("cash_accounts", date=selected_date))
     with db() as connection:
         total_received = connection.execute(
             "SELECT COALESCE(SUM(amount),0) FROM payments WHERE business_id=? AND date(paid_at)=?",
@@ -1151,7 +1306,7 @@ def close_cash():
             (
                 business_id, selected_date, opening, actual, total_received, cash_received,
                 non_cash_received, expense_total, expected_cash, cash_difference,
-                request.form.get("note", ""), datetime.now().isoformat(timespec="seconds"),
+                request.form.get("note", ""), local_now().isoformat(timespec="seconds"),
             ),
         )
     flash("تم إقفال الصندوق وحفظ المبلغ الفعلي.", "success")
@@ -1194,29 +1349,60 @@ def save_business_settings():
             flash("اختر عملة من القائمة.", "error")
             return redirect(url_for("business_settings"))
         connection.execute(
-            "UPDATE businesses SET name=?,phone=?,address=?,invoice_note=?,currency=? WHERE id=?",
-            (values["business_name"], values["business_phone"], values["business_address"], values["invoice_note"], currency, current_business_id()),
+            "UPDATE businesses SET name=?,phone=?,address=?,invoice_note=?,currency=?,timezone=? WHERE id=?",
+            (values["business_name"], values["business_phone"], values["business_address"], values["invoice_note"], currency,
+             CURRENCY_TIMEZONE[currency], current_business_id()),
         )
         connection.execute(
-            "INSERT INTO audit_log(business_id,event_type,summary) VALUES(?,'business_updated',?)",
+            "INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'business_updated',?)",
             (current_business_id(), f"تحديث بيانات المغسلة: {values['business_name']}"),
         )
         if currency != old_currency:
             connection.execute(
-                "INSERT INTO audit_log(business_id,event_type,summary) VALUES(?,'currency_changed',?)",
+                "INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'currency_changed',?)",
                 (current_business_id(), f"تغيير العملة من {CURRENCIES.get(old_currency, CURRENCIES[DEFAULT_CURRENCY])['name']} إلى {CURRENCIES[currency]['name']}"),
             )
     flash("تم حفظ بيانات المغسلة وستظهر على الفواتير.", "success")
     return redirect(url_for("business_settings"))
 
 
+@app.post("/settings/password")
+@login_required
+def change_password():
+    current = request.form.get("current_password", "")
+    new = request.form.get("new_password", "")
+    with db() as connection:
+        user = connection.execute("SELECT * FROM users WHERE id=? AND business_id=?", (session.get("user_id"), current_business_id())).fetchone()
+        if not user or not check_password_hash(user["password_hash"], current):
+            flash("كلمة المرور الحالية غير صحيحة.", "error")
+            return redirect(url_for("business_settings") + "#password")
+        problem = password_problem(new, request.form.get("new_password_confirm", ""))
+        if problem:
+            flash(problem, "error")
+            return redirect(url_for("business_settings") + "#password")
+        connection.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(new), user["id"]))
+        connection.execute(
+            "INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'password_changed',?)",
+            (current_business_id(), "تغيير كلمة المرور"),
+        )
+    flash("تم تغيير كلمة المرور.", "success")
+    return redirect(url_for("business_settings") + "#password")
+
+
 @app.post("/settings/services")
 @login_required
 def add_service():
+    category = request.form.get("category", "").strip()
+    name = request.form.get("name", "").strip()
+    unit = request.form.get("unit", "قطعة").strip() or "قطعة"
+    price = form_number("price", None)
+    if not category or not name or price is None or price < 0:
+        flash("أدخل الفئة واسم الخدمة وسعرًا صحيحًا بالأرقام.", "error")
+        return redirect(url_for("service_settings"))
     with db() as connection:
         connection.execute(
             "INSERT INTO services(business_id,category,name,treatment,unit,price) VALUES(?,?,?,?,?,?)",
-            (current_business_id(), request.form["category"].strip(), request.form["name"].strip(), request.form.get("treatment", "حسب الوصف").strip(), request.form["unit"], float(request.form["price"])),
+            (current_business_id(), category, name, request.form.get("treatment", "حسب الوصف").strip() or "حسب الوصف", unit, price),
         )
     flash("تمت إضافة الخدمة.", "success")
     return redirect(url_for("service_settings"))
@@ -1225,15 +1411,22 @@ def add_service():
 @app.post("/settings/services/<int:service_id>")
 @login_required
 def edit_service(service_id):
+    category = request.form.get("category", "").strip()
+    name = request.form.get("name", "").strip()
+    unit = request.form.get("unit", "قطعة").strip() or "قطعة"
+    price = form_number("price", None)
+    if not category or not name or price is None or price < 0:
+        flash("أدخل الفئة واسم الخدمة وسعرًا صحيحًا بالأرقام.", "error")
+        return redirect(url_for("service_settings"))
     with db() as connection:
         old = connection.execute("SELECT * FROM services WHERE id=? AND business_id=?", (service_id, current_business_id())).fetchone()
         if not old:
             return "الخدمة غير موجودة", 404
         connection.execute(
             "UPDATE services SET category=?,name=?,treatment=?,unit=?,price=?,active=? WHERE id=? AND business_id=?",
-            (request.form["category"].strip(), request.form["name"].strip(), request.form.get("treatment", "حسب الوصف").strip(), request.form["unit"], float(request.form["price"]), 1 if request.form.get("active") else 0, service_id, current_business_id()),
+            (category, name, request.form.get("treatment", "حسب الوصف").strip() or "حسب الوصف", unit, price, 1 if request.form.get("active") else 0, service_id, current_business_id()),
         )
-        connection.execute("INSERT INTO audit_log(business_id,event_type,summary) VALUES(?,'price_changed',?)", (current_business_id(), f"تعديل {old['name']} من {old['price']:.2f} إلى {float(request.form['price']):.2f}"))
+        connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'price_changed',?)", (current_business_id(), f"تعديل {old['name']} من {old['price']:.2f} إلى {price:.2f}"))
     flash("تم تحديث الخدمة والسعر الجديد سيطبق على الطلبات الجديدة فقط.", "success")
     return redirect(url_for("service_settings"))
 

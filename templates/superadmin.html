@@ -569,6 +569,11 @@
                                     </select>
                                     <button class="btn-sm btn-approve">{% if account.subscription_status == 'pending' %}تفعيل بعد الدفع{% else %}تجديد{% endif %}</button>
                                 </form>
+                                <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('إنشاء كلمة مرور مؤقتة جديدة لهذه المغسلة؟ كلمة المرور الحالية لن تعمل بعدها.')">
+                                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                                    <input type="hidden" name="action" value="reset_password">
+                                    <button class="btn-sm">كلمة مرور مؤقتة</button>
+                                </form>
                                 {% if account.subscription_status == 'active' %}
                                 <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('إيقاف تشغيل FLEX لهذا الحساب؟ ستبقى بياناته محفوظة.')">
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">

@@ -73,7 +73,7 @@ app.config.update(
 
 # FLEX runs as an isolated application under the same Render service.
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
-from flex_dryclean.app import app as flex_app, db as flex_db, delete_business_account
+from flex_dryclean.app import app as flex_app, db as flex_db, delete_business_account, reset_owner_password
 app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/flex": flex_app})
 
 MASTER_PASSWORD = required_runtime_secret('MASTER_PASSWORD')
@@ -307,6 +307,12 @@ def super_admin_update_flex_subscription(business_id):
             account_name = account['name']
             delete_business_account(flex_connection, business_id)
             flash(f"تم حذف حساب FLEX لمغسلة {account_name} نهائيًا مع جميع بياناته.", 'success')
+        elif action == 'reset_password':
+            temporary = reset_owner_password(flex_connection, business_id)
+            if temporary:
+                flash(f"كلمة المرور المؤقتة لمغسلة {account['name']}: {temporary} — أرسلها لصاحب المغسلة واطلب منه تغييرها من «بيانات المغسلة».", 'success')
+            else:
+                flash('لا يوجد مستخدم لهذا الحساب.', 'error')
         elif action == 'suspend':
             flex_connection.execute(
                 "UPDATE businesses SET subscription_status='suspended' WHERE id=?", (business_id,)
