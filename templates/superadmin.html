@@ -539,7 +539,7 @@
         <section class="table-container admin-panel" data-admin-panel="flex" id="flex-management">
             <div class="table-title">إدارة اشتراكات FLEX للمغاسل</div>
             <div class="logs-toolbar">
-                <p>رسوم التأسيس 200₪ مرة واحدة · 3 أشهر 150₪ · 6 أشهر 300₪ · سنة 500₪. فعّل الحساب بعد التحقق من الدفع.</p>
+                <p>رسوم التأسيس 61$ مرة واحدة · 3 أشهر 46$ · 6 أشهر 91$ · سنة 152$. فعّل الحساب بعد التحقق من الدفع.</p>
                 <a class="logs-copy" href="/products/flex" target="_blank">فتح صفحة المنتج</a>
             </div>
             <table>
@@ -547,7 +547,7 @@
                 <tbody>
                 {% for account in flex_accounts %}
                     <tr>
-                        <td><strong>{{ account.name }}</strong><small style="display:block;color:var(--text-muted);">{{ account.phone or '—' }}</small><small style="display:block;color:var(--text-muted);">{{ 'تم دفع التأسيس' if account.setup_paid else 'رسوم التأسيس 200₪ مطلوبة' }}</small></td>
+                        <td><strong>{{ account.name }}</strong><small style="display:block;color:var(--text-muted);">{{ account.phone or '—' }}</small><small style="display:block;color:var(--text-muted);">{{ 'تم دفع التأسيس' if account.setup_paid else 'رسوم التأسيس 61$ مطلوبة' }}</small></td>
                         <td><strong>{{ account.owner_name or '—' }}</strong><small style="display:block;color:var(--text-muted);">{{ account.login_phone or '' }}</small></td>
                         <td>
                             {% if account.subscription_status == 'active' %}<span class="badge badge-active">نشط</span>
@@ -563,9 +563,9 @@
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                                     <input type="hidden" name="action" value="activate">
                                     <select name="months">
-                                        <option value="3">3 أشهر · 150₪</option>
-                                        <option value="6">6 أشهر · 300₪</option>
-                                        <option value="12">سنة · 500₪</option>
+                                        <option value="3">3 أشهر · 46$</option>
+                                        <option value="6">6 أشهر · 91$</option>
+                                        <option value="12">سنة · 152$</option>
                                     </select>
                                     <button class="btn-sm btn-approve">{% if account.subscription_status == 'pending' %}تفعيل بعد الدفع{% else %}تجديد{% endif %}</button>
                                 </form>
