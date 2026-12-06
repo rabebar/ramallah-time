@@ -382,10 +382,39 @@ def requested_calendar_date(prefix, fallback=None):
     return value.isoformat()
 
 
+# International dialing codes accepted for laundry owners and their customers.
+PHONE_PREFIXES = (
+    ("970", "فلسطين"),
+    ("972", "فلسطين / الداخل"),
+    ("962", "الأردن"),
+    ("965", "الكويت"),
+    ("963", "سوريا"),
+)
+CURRENCY_PHONE_PREFIX = {"ILS": "970", "JOD": "962", "KWD": "965", "SYP": "963"}
+
+
 def normalized_phone(prefix, local_phone):
     digits = re.sub(r"\D", "", local_phone or "").lstrip("0")
-    country = "972" if str(prefix).replace("+", "").replace("00", "") == "972" else "970"
+    code = re.sub(r"\D", "", str(prefix or ""))
+    if code.startswith("00"):
+        code = code[2:]
+    country = code if code in dict(PHONE_PREFIXES) else "970"
     return f"+{country}{digits}", digits
+
+
+def password_problem(password, confirmation):
+    """Return an Arabic error message, or None when the password is acceptable."""
+    strong = (
+        len(password) >= 12
+        and re.search(r"[A-Z]", password)
+        and re.search(r"[A-Za-z]", password)
+        and re.search(r"\d", password)
+    )
+    if not strong:
+        return "كلمة المرور يجب أن تكون 12 خانة على الأقل وتضم حرفاً ورقماً وحرفاً إنجليزياً كبيراً."
+    if password != confirmation:
+        return "كلمتا المرور غير متطابقتين. اكتبها مرة ثانية بنفس الشكل."
+    return None
 
 
 app.jinja_env.filters["money"] = money
@@ -453,7 +482,13 @@ def enforce_business_subscription():
 @app.context_processor
 def inject_business_profile():
     with db() as connection:
-        return {"business": business_profile(connection), "current_date": today()}
+        profile = business_profile(connection)
+    return {
+        "business": profile,
+        "current_date": today(),
+        "phone_prefixes": PHONE_PREFIXES,
+        "default_phone_prefix": CURRENCY_PHONE_PREFIX.get(profile["currency"], "970"),
+    }
 
 
 @app.get("/login")
@@ -495,7 +530,7 @@ def login_post():
 
 @app.get("/register")
 def register():
-    return render_template("register.html", currencies=CURRENCIES)
+    return render_template("register.html", currencies=CURRENCIES, currency_prefixes=CURRENCY_PHONE_PREFIX)
 
 
 @app.post("/register")
@@ -507,9 +542,12 @@ def register_post():
     currency = request.form.get("currency", DEFAULT_CURRENCY)
     if currency not in CURRENCIES:
         currency = DEFAULT_CURRENCY
-    strong_password = len(password) >= 12 and re.search(r"[A-Z]", password) and re.search(r"[A-Za-z]", password) and re.search(r"\d", password)
-    if not business_name or not full_name or len(local_phone) < 8 or not strong_password:
-        flash("أكمل البيانات. كلمة المرور يجب أن تكون 12 خانة على الأقل وتضم حرفاً ورقماً وحرفاً إنجليزياً كبيراً.", "error")
+    if not business_name or not full_name or len(local_phone) < 8:
+        flash("أكمل البيانات: اسم المغسلة واسم صاحبها ورقم هاتف صحيح.", "error")
+        return redirect(url_for("register"))
+    problem = password_problem(password, request.form.get("password_confirm", ""))
+    if problem:
+        flash(problem, "error")
         return redirect(url_for("register"))
     with db() as connection:
         if connection.execute("SELECT 1 FROM users WHERE phone=?", (phone,)).fetchone():

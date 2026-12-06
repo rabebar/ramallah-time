@@ -213,7 +213,7 @@ if(serviceTableSearch)serviceTableSearch.addEventListener('input',()=>{const que
 const customerDirectorySearch=document.getElementById('customer-directory-search');
 if(customerDirectorySearch){
   const normalizeArabic=value=>String(value||'').toLowerCase().normalize('NFKD').replace(/[\u064b-\u065f\u0670]/g,'').replace(/[إأآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
-  const phoneDigits=value=>String(value||'').replace(/\D/g,'').replace(/^0+/,'').replace(/^(970|972)/,'');
+  const phoneDigits=value=>String(value||'').replace(/\D/g,'').replace(/^0+/,'').replace(/^(970|972|962|965|963)/,'');
   const emptyResult=document.getElementById('customer-search-empty');
   customerDirectorySearch.addEventListener('input',()=>{
     const query=customerDirectorySearch.value.trim();
@@ -251,4 +251,37 @@ if(invoiceEditList){
   document.querySelector('#edit-invoice [name="discount"]')?.addEventListener('input',updateInvoiceEditTotal);
   document.getElementById('add-invoice-row')?.addEventListener('click',()=>{invoiceEditList.insertAdjacentHTML('beforeend','<div class="invoice-edit-row"><input name="item_name[]" aria-label="الخدمة" placeholder="اسم الخدمة" required><input name="quantity[]" type="number" min="1" step="1" value="1" aria-label="الكمية" required><select name="unit[]" aria-label="الوحدة"><option>قطعة</option><option>كيلو</option><option>متر</option><option>متر مربع</option></select><input name="unit_price[]" type="number" min="0" step="'+CURRENCY.step+'" value="0" aria-label="السعر" required><input name="item_note[]" aria-label="الملاحظة" placeholder="ملاحظة"><b class="invoice-edit-line-total">'+money(0)+'</b><button type="button" class="icon-close remove-invoice-row" aria-label="حذف البند">×</button></div>');updateInvoiceEditTotal()});
   updateInvoiceEditTotal();
+}
+
+document.querySelectorAll('[data-password-toggle]').forEach(button=>{
+  const input=button.parentElement.querySelector('input');
+  if(!input)return;
+  button.addEventListener('click',()=>{
+    const show=input.type==='password';
+    input.type=show?'text':'password';
+    button.setAttribute('aria-pressed',String(show));
+    button.setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور');
+    input.focus();
+  });
+});
+document.querySelectorAll('[data-match]').forEach(confirmInput=>{
+  const original=document.getElementById(confirmInput.dataset.match);
+  const hint=document.getElementById('password-match-hint');
+  if(!original)return;
+  const check=()=>{
+    const filled=confirmInput.value.length>0;
+    const same=confirmInput.value===original.value;
+    confirmInput.setCustomValidity(filled&&!same?'كلمتا المرور غير متطابقتين':'');
+    if(hint){hint.textContent=!filled?'':same?'كلمتا المرور متطابقتان':'كلمتا المرور غير متطابقتين';hint.className='password-hint '+(!filled?'':same?'ok':'bad');}
+  };
+  confirmInput.addEventListener('input',check);
+  original.addEventListener('input',check);
+});
+const registerCurrency=document.getElementById('register-currency');
+if(registerCurrency){
+  let prefixes={};try{prefixes=JSON.parse(registerCurrency.dataset.currencyPrefixes||'{}')}catch(error){prefixes={}}
+  const prefixSelect=registerCurrency.form?.querySelector('[name=phone_prefix]');
+  let prefixTouched=false;
+  prefixSelect?.addEventListener('change',()=>{prefixTouched=true});
+  registerCurrency.addEventListener('change',()=>{const code=prefixes[registerCurrency.value];if(prefixSelect&&code&&!prefixTouched)prefixSelect.value='00'+code});
 }

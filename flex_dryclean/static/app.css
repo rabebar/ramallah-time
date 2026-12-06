@@ -898,7 +898,15 @@ dialog::backdrop {
 .service-table-search { width: min(420px,100%); }
 .customer-first-note { margin: -4px 0 2px; color: var(--muted); }
 .customer-first-note a { color: var(--primary); font-weight: 700; }
-.phone-field { display: grid; grid-template-columns: 110px 1fr; direction: ltr; gap: 8px; }
+.phone-field { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); direction: ltr; gap: 8px; }
+.password-field { position: relative; display: block; margin-top: 6px; }
+.password-field input { width: 100%; margin-top: 0; padding-inline-end: 48px; direction: ltr; text-align: left; }
+.password-toggle { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 38px; height: 38px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.password-toggle:hover, .password-toggle:focus-visible { background: rgba(38, 159, 194, .12); color: inherit; }
+.password-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.password-toggle[aria-pressed="true"] svg path { stroke-dasharray: 2 2; }
+.password-hint.ok { color: #1d8a4f; }
+.password-hint.bad { color: #c23b3b; }
 .password-hint { display: block; margin-top: 5px; color: var(--muted); line-height: 1.5; }
 .live-order-total { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--wash); }
 .live-order-total span,.live-order-total strong { display: grid; gap: 4px; color: var(--muted); }

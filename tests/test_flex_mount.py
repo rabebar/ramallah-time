@@ -51,7 +51,7 @@ class FlexMountedAppTest(unittest.TestCase):
             "full_name": "مالك المغسلة",
             "phone_prefix": "00972",
             "phone": "0599000011",
-            "password": "StrongPass123",
+            "password": "StrongPass123", "password_confirm": "StrongPass123",
         })
         self.assertEqual(registered.status_code, 302)
         self.assertTrue(registered.headers["Location"].endswith("/flex/subscription"))
@@ -149,7 +149,7 @@ class FlexMountedAppTest(unittest.TestCase):
         self.assertEqual(self.client.get("/flex/health").json["app"], "FLEX")
         self.client.post("/flex/logout")
         login = self.client.post("/flex/login?next=/", data={
-            "phone_prefix": "00972", "phone": "0599000011", "password": "StrongPass123",
+            "phone_prefix": "00972", "phone": "0599000011", "password": "StrongPass123", "password_confirm": "StrongPass123",
         })
         self.assertEqual(login.status_code, 302)
         self.assertTrue(login.headers["Location"].endswith("/flex/"))
@@ -160,8 +160,8 @@ class FlexMountedAppTest(unittest.TestCase):
             self.assertIn(label.encode(), register_page.data)
         self.client.post("/flex/register", data={
             "business_name": "مغسلة عمّان", "full_name": "مالك",
-            "phone_prefix": "00970", "phone": "0599000033", "password": "StrongPass123",
-            "currency": "JOD",
+            "phone_prefix": "00962", "phone": "0799000033", "password": "StrongPass123",
+            "password_confirm": "StrongPass123", "currency": "JOD",
         })
         with self.module.db() as connection:
             self.assertEqual(connection.execute("SELECT currency FROM businesses WHERE id=1").fetchone()["currency"], "JOD")
@@ -194,12 +194,42 @@ class FlexMountedAppTest(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM audit_log WHERE event_type='currency_changed'").fetchone()[0], 2)
         self.assertEqual(self.module.money(1234.5, 0), "1,234")
 
+    def test_register_password_confirmation_and_country_prefixes(self):
+        page = self.client.get("/flex/register")
+        for code in ("00962", "00965", "00963"):
+            self.assertIn(code.encode(), page.data)
+        self.assertIn(b'name="password_confirm"', page.data)
+        self.assertIn(b"data-password-toggle", page.data)
+        self.assertIn(b"data-password-toggle", self.client.get("/flex/login").data)
+        mismatch = self.client.post("/flex/register", data={
+            "business_name": "مغسلة الكويت", "full_name": "مالك", "phone_prefix": "00965",
+            "phone": "55123456", "password": "StrongPass123", "password_confirm": "StrongPass124",
+        })
+        self.assertEqual(mismatch.status_code, 302)
+        with self.module.db() as connection:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM businesses").fetchone()[0], 0)
+        ok = self.client.post("/flex/register", data={
+            "business_name": "مغسلة الكويت", "full_name": "مالك", "phone_prefix": "00965",
+            "phone": "55123456", "password": "StrongPass123", "password_confirm": "StrongPass123",
+            "currency": "KWD",
+        })
+        self.assertTrue(ok.headers["Location"].endswith("/flex/subscription"))
+        with self.module.db() as connection:
+            self.assertEqual(connection.execute("SELECT phone FROM users").fetchone()["phone"], "+96555123456")
+        self.client.get("/flex/logout")
+        self.client.post("/flex/logout")
+        login = self.client.post("/flex/login", data={"phone_prefix": "00965", "phone": "55123456", "password": "StrongPass123"})
+        self.assertEqual(login.status_code, 302)
+        self.assertFalse(login.headers["Location"].endswith("/flex/login"))
+        self.assertEqual(self.module.normalized_phone("00963", "0944123456"), ("+963944123456", "944123456"))
+        self.assertEqual(self.module.normalized_phone("00999", "599000000")[0], "+970599000000")
+
     def test_create_order_with_manual_service(self):
         self.client.post("/flex/register", data={
             "business_name": "Manual Test",
             "full_name": "Owner",
             "phone": "0599000022",
-            "password": "StrongPass123",
+            "password": "StrongPass123", "password_confirm": "StrongPass123",
         })
         with self.module.db() as connection:
             connection.execute("UPDATE businesses SET subscription_status='active',subscription_end='2027-08-10T12:00'")
