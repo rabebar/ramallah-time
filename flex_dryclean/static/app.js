@@ -285,3 +285,37 @@ if(registerCurrency){
   prefixSelect?.addEventListener('change',()=>{prefixTouched=true});
   registerCurrency.addEventListener('change',()=>{const code=prefixes[registerCurrency.value];if(prefixSelect&&code&&!prefixTouched)prefixSelect.value='00'+code});
 }
+// Barcode scanners type like a keyboard and end with Enter. A FLEX order code
+// scanned on any page (outside a text field) opens that order. Physical key
+// codes are used so it works even when the keyboard is set to Arabic.
+(()=>{
+  let buffer='', last=0;
+  const keyChar=event=>{
+    const code=event.code||'';
+    if(/^Key[A-Z]$/.test(code))return code.slice(3);
+    if(/^(Digit|Numpad)[0-9]$/.test(code))return code.slice(-1);
+    if(code==='Minus'||code==='NumpadSubtract')return '-';
+    return event.key&&event.key.length===1?event.key:'';
+  };
+  const openOrder=async code=>{
+    try{
+      const response=await fetch(`${appBase}api/scan`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+      const data=await response.json();
+      if(data.ok)location.href=data.url;else alert(data.message);
+    }catch(error){}
+  };
+  document.addEventListener('keydown',event=>{
+    const target=event.target;
+    const typing=target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(target.tagName));
+    const now=Date.now();
+    if(now-last>120)buffer='';
+    last=now;
+    if(event.key==='Enter'){
+      const code=buffer.toUpperCase(); buffer='';
+      if(/^FLEX-?\d{3,9}$/.test(code)&&(!typing||target.id==='scan-input')){event.preventDefault();openOrder(code);}
+      return;
+    }
+    const ch=keyChar(event);
+    if(ch)buffer+=ch;
+  },true);
+})();

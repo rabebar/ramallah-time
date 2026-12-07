@@ -978,3 +978,46 @@ dialog::backdrop {
 .password-form { display: grid; gap: 16px; }
 .password-form label { display: grid; gap: 4px; }
 @media (max-width: 760px) { .password-panel { grid-template-columns: minmax(0, 1fr); } }
+/* Real Code 128 barcode of the order number */
+.barcode-visual { letter-spacing: normal; font-size: 15px; padding: 12px 14px; }
+.order-barcode { display: block; width: 100%; height: 64px; background: #fff; }
+.order-barcode rect { shape-rendering: crispEdges; }
+.barcode-visual b { margin-top: 6px; }
+
+/* Thermal receipt printers (80mm / 58mm): one narrow column */
+@media print {
+  body.print-80, body.print-58 { font-size: 11px; color: #000; }
+  body.print-80 .shell, body.print-58 .shell { padding: 0; }
+  body.print-80 .hero-row, body.print-58 .hero-row { display: block; margin: 0 0 6px; text-align: center; }
+  body.print-80 .hero-row h1, body.print-58 .hero-row h1 { font-size: 15px; margin: 2px 0; }
+  body.print-80 .hero-row p, body.print-58 .hero-row p { font-size: 10px; margin: 0; }
+  body.print-80 .print-delivery, body.print-58 .print-delivery { display: block; padding: 4px 6px; margin-top: 6px; border-radius: 4px; font-size: 11px; }
+  body.print-80 .print-delivery small, body.print-58 .print-delivery small { display: block; margin: 2px 0 0; }
+  body.print-80 .invoice-business, body.print-58 .invoice-business { display: block; text-align: center; margin: 0 0 6px; }
+  body.print-80 .invoice-business img, body.print-58 .invoice-business img { max-width: 34mm; height: auto; display: block; margin: 0 auto 2px; }
+  body.print-80 .invoice-business h2, body.print-58 .invoice-business h2 { font-size: 14px; margin: 0; }
+  body.print-80 .invoice-business span, body.print-80 .invoice-business bdi,
+  body.print-58 .invoice-business span, body.print-58 .invoice-business bdi { display: block; font-size: 10px; }
+  body.print-80 .order-detail .panel-head, body.print-58 .order-detail .panel-head { display: none; }
+  body.print-80 .invoice-items-table, body.print-58 .invoice-items-table { font-size: 10.5px; width: 100% !important; min-width: 0 !important; table-layout: auto !important; }
+  body.print-80 .order-detail, body.print-58 .order-detail, body.print-80 .order-detail .panel, body.print-58 .order-detail .panel { display: block; width: 100%; }
+  body.print-80 .invoice-items-table col, body.print-58 .invoice-items-table col { width: auto !important; }
+  body.print-80 .order-detail th, body.print-80 .order-detail td,
+  body.print-58 .order-detail th, body.print-58 .order-detail td { padding: 3px 2px; line-height: 1.35; border-color: #999; }
+  body.print-80 .invoice-items-table th:nth-child(3), body.print-80 .invoice-items-table td:nth-child(3),
+  body.print-80 .invoice-items-table th:nth-child(4), body.print-80 .invoice-items-table td:nth-child(4),
+  body.print-58 .invoice-items-table th:nth-child(3), body.print-58 .invoice-items-table td:nth-child(3),
+  body.print-58 .invoice-items-table th:nth-child(4), body.print-58 .invoice-items-table td:nth-child(4) { display: none; }
+  body.print-80 .invoice-total, body.print-58 .invoice-total { width: 100%; padding: 6px 0; font-size: 12px; gap: 3px; border-top: 1px dashed #000; }
+  body.print-80 .print-footer, body.print-58 .print-footer { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #000; text-align: center; }
+  body.print-80 .print-footer .barcode-visual, body.print-58 .print-footer .barcode-visual { border: 0; padding: 0; margin: 0 0 4px; }
+  body.print-80 .order-barcode, body.print-58 .order-barcode { height: 14mm; }
+  body.print-80 .print-footer p, body.print-58 .print-footer p { font-size: 10px; line-height: 1.5; }
+}
+@media print {
+  body.print-80 .shell, body.print-58 .shell { display: flex; flex-direction: column; }
+  body.print-80 .invoice-business, body.print-58 .invoice-business { order: -1; border-bottom: 1px dashed #000; padding-bottom: 6px; }
+  body.print-80 .invoice-business bdi, body.print-58 .invoice-business bdi { text-align: center; }
+  body.print-80 .invoice-business img, body.print-58 .invoice-business img { max-width: 28mm; }
+  body.print-80 .print-delivery b, body.print-58 .print-delivery b { margin-inline-end: 6px; }
+}

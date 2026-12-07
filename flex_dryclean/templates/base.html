@@ -9,11 +9,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='business.css') }}">
+  {% if business.printer_type in ['80','58'] %}<style>@page { size: auto; margin: 2mm; } @media print { html, body { width: {{ business.printer_type|int - 4 }}mm; } }</style>{% endif %}
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
   <meta name="theme-color" content="#269fc2">
   <link rel="icon" href="{{ url_for('static', filename='flex-app-icon.png') }}" type="image/png">
 </head>
-<body data-currency-symbol="{{ business.currency_symbol }}" data-currency-decimals="{{ business.currency_decimals }}" data-currency-step="{{ business.currency_step }}">
+<body class="print-{{ business.printer_type }}" data-currency-symbol="{{ business.currency_symbol }}" data-currency-decimals="{{ business.currency_decimals }}" data-currency-step="{{ business.currency_step }}">
   <header class="topbar">
     <a class="brand" href="{{ url_for('dashboard') }}"><img class="brand-logo" src="{{ url_for('static', filename='flex-app-icon.png') }}" alt="FLEX"><span class="brand-text"><b>{{ business.business_name }}</b><small>FLEX</small></span></a>
     {% if session.get('user_id') %}<button class="nav-toggle" type="button" data-flex-nav-toggle aria-controls="flex-main-nav" aria-expanded="false">القائمة</button><nav id="flex-main-nav">

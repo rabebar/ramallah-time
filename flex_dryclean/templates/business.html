@@ -8,6 +8,7 @@
     <label>رقم الهاتف<input name="business_phone" value="{{ profile.business_phone }}" inputmode="tel"></label>
     <label>العنوان<input name="business_address" value="{{ profile.business_address }}"></label>
     <label>العملة<select name="currency">{% for code, info in currencies.items() %}<option value="{{ code }}" {{ 'selected' if profile.currency==code }}>{{ info.name }} ({{ info.symbol }})</option>{% endfor %}</select><small class="password-hint">كل المبالغ في البرنامج والفواتير تظهر بهذه العملة. تغيير العملة لا يحوّل الأسعار والمبالغ المسجّلة سابقًا، فعدّل قائمة الأسعار بعد التغيير.</small></label>
+    <label>نوع الطابعة<select name="printer_type">{% for code, label in printer_types.items() %}<option value="{{ code }}" {{ 'selected' if profile.printer_type==code }}>{{ label }}</option>{% endfor %}</select><small class="password-hint">الفاتورة بتنطبع على مقاس هالطابعة. طابعات الإيصالات الحرارية عادة 80مم، والصغيرة 58مم.</small></label>
     <label>ملاحظة أسفل الفاتورة<textarea name="invoice_note" rows="3" placeholder="مثال: يرجى إبراز الفاتورة عند الاستلام">{{ profile.invoice_note }}</textarea></label>
     <button class="primary">حفظ بيانات المغسلة</button>
   </form>

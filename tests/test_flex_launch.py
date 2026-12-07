@@ -120,5 +120,26 @@ class FlexLaunchFixesTest(unittest.TestCase):
             self.assertEqual(k.execute("SELECT active FROM services WHERE business_id=1 AND category='خدمات' AND name='كوي فقط'").fetchone()[0], 1)
 
 
+    def test_printer_setting_and_real_barcode(self):
+        self.register(self.c)
+        self.order(self.c)
+        page = self.c.get("/orders/1").get_data(as_text=True)
+        self.assertIn('class="order-barcode"', page)
+        self.assertIn('aria-label="FLEX-000001"', page)
+        self.assertNotIn("|||| || | ||||", page)
+        self.assertIn('class="print-a4"', page)
+        self.assertNotIn("@page { size: auto", page)
+        self.c.post("/settings/business", data={"business_name": "مغسلة", "currency": "ILS", "printer_type": "80"})
+        page = self.c.get("/orders/1").get_data(as_text=True)
+        self.assertIn('class="print-80"', page)
+        self.assertIn("@page { size: auto", page)
+        self.assertIn("width: 76mm", page)
+        self.c.post("/settings/business", data={"business_name": "مغسلة", "currency": "ILS", "printer_type": "laser9000"})
+        with self.m.db() as k:
+            self.assertEqual(k.execute("SELECT printer_type FROM businesses").fetchone()[0], "a4")
+        svg = str(self.m.barcode_svg("FLEX-000123"))
+        self.assertIn("viewBox=", svg)
+        self.assertGreater(svg.count("<rect"), 20)
+
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from flask import Flask, flash, g, has_app_context, has_request_context, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
+from markupsafe import Markup
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -375,6 +376,8 @@ def init_db():
             connection.execute(f"ALTER TABLE businesses ADD COLUMN currency TEXT NOT NULL DEFAULT '{DEFAULT_CURRENCY}'")
         if "timezone" not in business_columns:
             connection.execute("ALTER TABLE businesses ADD COLUMN timezone TEXT")
+        if "printer_type" not in business_columns:
+            connection.execute("ALTER TABLE businesses ADD COLUMN printer_type TEXT NOT NULL DEFAULT 'a4'")
         cash_day_columns = {row[1] for row in connection.execute("PRAGMA table_info(cash_days)")}
         for column in ("total_received", "cash_received", "non_cash_received", "expense_total", "expected_cash", "cash_difference"):
             if column not in cash_day_columns:
@@ -436,6 +439,34 @@ def form_number(name, default=0.0, source=None):
     except (TypeError, ValueError):
         return None
     return value if math.isfinite(value) else None
+
+
+PRINTER_TYPES = {"a4": "ورق A4", "80": "طابعة إيصالات حرارية 80مم", "58": "طابعة إيصالات حرارية 58مم"}
+
+
+def barcode_svg(value):
+    """A real, scannable Code 128 barcode of the order number, as inline SVG that scales to its box."""
+    import barcode
+
+    modules = barcode.Code128(str(value)).build()[0]
+    quiet = 10
+    bars = []
+    i = 0
+    while i < len(modules):
+        if modules[i] == "1":
+            j = i
+            while j < len(modules) and modules[j] == "1":
+                j += 1
+            bars.append(f'<rect x="{quiet + i}" y="0" width="{j - i}" height="40"/>')
+            i = j
+        else:
+            i += 1
+    width = len(modules) + 2 * quiet
+    return Markup(
+        f'<svg class="order-barcode" role="img" aria-label="{value}" viewBox="0 0 {width} 40" '
+        f'preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">'
+        f'<rect width="{width}" height="40" fill="#fff"/><g fill="#000">{"".join(bars)}</g></svg>'
+    )
 
 
 def money(value, decimals=None):
@@ -539,6 +570,7 @@ def reset_owner_password(connection, business_id):
 
 
 app.jinja_env.filters["money"] = money
+app.jinja_env.filters["barcode"] = barcode_svg
 app.jinja_env.filters["date_dmy"] = date_dmy
 app.jinja_env.filters["datetime_dmy"] = datetime_dmy
 
@@ -551,10 +583,11 @@ def business_profile(connection):
     business_id = current_business_id()
     row = connection.execute("SELECT * FROM businesses WHERE id=?", (business_id,)).fetchone() if business_id else None
     if not row:
-        profile = {"business_name": "FLEX", "business_phone": "", "business_address": "", "invoice_note": ""}
+        profile = {"business_name": "FLEX", "business_phone": "", "business_address": "", "invoice_note": "", "printer_type": "a4"}
         profile.update(currency_info(DEFAULT_CURRENCY))
     else:
-        profile = {"business_name": row["name"], "business_phone": row["phone"] or "", "business_address": row["address"] or "", "invoice_note": row["invoice_note"] or ""}
+        profile = {"business_name": row["name"], "business_phone": row["phone"] or "", "business_address": row["address"] or "",
+                   "invoice_note": row["invoice_note"] or "", "printer_type": row["printer_type"] if row["printer_type"] in PRINTER_TYPES else "a4"}
         profile.update(currency_info(row["currency"]))
     g.currency_decimals = profile["currency_decimals"]
     return profile
@@ -1327,7 +1360,7 @@ def service_settings():
 def business_settings():
     with db() as connection:
         profile = business_profile(connection)
-    return render_template("business.html", profile=profile, currencies=CURRENCIES)
+    return render_template("business.html", profile=profile, currencies=CURRENCIES, printer_types=PRINTER_TYPES)
 
 
 @app.post("/settings/business")
@@ -1345,13 +1378,16 @@ def save_business_settings():
     with db() as connection:
         old_currency = connection.execute("SELECT currency FROM businesses WHERE id=?", (current_business_id(),)).fetchone()["currency"]
         currency = request.form.get("currency", old_currency)
+        printer_type = request.form.get("printer_type", "a4")
+        if printer_type not in PRINTER_TYPES:
+            printer_type = "a4"
         if currency not in CURRENCIES:
             flash("اختر عملة من القائمة.", "error")
             return redirect(url_for("business_settings"))
         connection.execute(
-            "UPDATE businesses SET name=?,phone=?,address=?,invoice_note=?,currency=?,timezone=? WHERE id=?",
+            "UPDATE businesses SET name=?,phone=?,address=?,invoice_note=?,currency=?,timezone=?,printer_type=? WHERE id=?",
             (values["business_name"], values["business_phone"], values["business_address"], values["invoice_note"], currency,
-             CURRENCY_TIMEZONE[currency], current_business_id()),
+             CURRENCY_TIMEZONE[currency], printer_type, current_business_id()),
         )
         connection.execute(
             "INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'business_updated',?)",
