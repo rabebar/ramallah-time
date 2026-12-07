@@ -141,5 +141,29 @@ class FlexLaunchFixesTest(unittest.TestCase):
         self.assertIn("viewBox=", svg)
         self.assertGreater(svg.count("<rect"), 20)
 
+    def test_todays_deliveries_page_api_and_whatsapp(self):
+        self.register(self.c)
+        self.order(self.c)
+        with self.m.db() as k:
+            now = k.execute("SELECT local_now()").fetchone()[0]
+            k.execute("UPDATE orders SET due_date=strftime('%Y-%m-%dT%H:%M', datetime(?, '+20 minutes')), status='جاهز' WHERE id=1", (now,))
+        page = self.c.get("/deliveries").get_data(as_text=True)
+        self.assertIn("تسليمات اليوم", page)
+        self.assertIn("FLEX-000001", page)
+        self.assertIn("https://wa.me/970599111111?text=", page)
+        self.assertIn('class="nav-badge">1<', page)
+        api = self.c.get("/api/deliveries").json
+        self.assertEqual(api["count"], 1)
+        self.assertTrue(0 <= api["orders"][0]["minutes_left"] <= 20)
+        done = self.c.post("/orders/1/status", data={"status": "تم التسليم", "return": "today"})
+        self.assertTrue(done.headers["Location"].endswith("/deliveries"))
+        self.assertEqual(self.c.get("/api/deliveries").json["count"], 0)
+        self.assertIn("انسلّم اليوم:", self.c.get("/deliveries").get_data(as_text=True))
+        # yesterday's undelivered order still shows as late
+        with self.m.db() as k:
+            k.execute("UPDATE orders SET status='جاهز', due_date=strftime('%Y-%m-%dT%H:%M', datetime(?, '-1 day')) WHERE id=1", (now,))
+        self.assertIn("متأخر من", self.c.get("/deliveries").get_data(as_text=True))
+        self.assertEqual(self.c.get("/api/deliveries").json["count"], 1)
+
 if __name__ == "__main__":
     unittest.main()

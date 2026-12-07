@@ -168,19 +168,41 @@ if('serviceWorker' in navigator){
     navigator.serviceWorker.register(workerUrl.pathname,{scope:workerScope}).catch(()=>{});
   }
 }
-const dueReminders=document.getElementById('due-reminders');
-if(dueReminders&&'Notification' in window&&Notification.permission==='granted'){
-  const noticeKey=`flex-reminder-${new Date().toISOString().slice(0,13)}`;
-  if(!sessionStorage.getItem(noticeKey)){
-    new Notification('FLEX — موعد تسليم قريب',{body:`لديك ${dueReminders.dataset.count} طلبات تحتاج المتابعة.`});
-    sessionStorage.setItem(noticeKey,'1');
+// Delivery alerts: a morning summary, 30 minutes before each delivery, and when one is late.
+// Shown through the service worker so they work in the browser and the installed app alike.
+const flexNotify=async(title,body,url)=>{
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const options={body,icon:`${appBase}static/flex-app-icon-192.png`,badge:`${appBase}static/flex-app-icon-192.png`,data:{url:url||`${appBase}deliveries`},tag:url||title,lang:'ar',dir:'rtl'};
+  try{
+    const registration=await navigator.serviceWorker?.getRegistration(appBase);
+    if(registration){await registration.showNotification(title,options);return;}
+  }catch(error){}
+  try{const notice=new Notification(title,options);notice.onclick=()=>{window.focus();location.href=options.data.url;};}catch(error){}
+};
+const remember=(key)=>{try{if(localStorage.getItem(key))return false;localStorage.setItem(key,'1');return true;}catch(error){return true;}};
+const checkDeliveries=async()=>{
+  if(!document.body.dataset.signedIn||!('Notification' in window)||Notification.permission!=='granted')return;
+  let data;
+  try{const response=await fetch(`${appBase}api/deliveries`,{headers:{'Accept':'application/json'}});if(!response.ok)return;data=await response.json();}catch(error){return;}
+  if(data.count&&remember(`flex-day-${data.today}`)){
+    const first=data.orders.find(order=>order.minutes_left>=0)||data.orders[0];
+    flexNotify('FLEX — تسليمات اليوم',`عندك ${data.count===1?'طلب واحد':data.count===2?'طلبين':data.count<=10?data.count+' طلبات':data.count+' طلبًا'} للتسليم اليوم${first?`، أولها الساعة ${String(first.due).slice(11,16)} (${first.customer})`:''}.`,`${appBase}deliveries`);
   }
-}
+  data.orders.forEach(order=>{
+    if(order.minutes_left>=0&&order.minutes_left<=30&&remember(`flex-soon-${order.id}-${order.due}`))
+      flexNotify(`موعد تسليم بعد ${order.minutes_left} دقيقة`,`${order.order_no} · ${order.customer} · ${order.status}`,order.url);
+    if(order.minutes_left<0&&order.minutes_left>-24*60&&remember(`flex-late-${order.id}-${order.due}`))
+      flexNotify('طلب تأخّر عن موعده',`${order.order_no} · ${order.customer} · كان موعده ${String(order.due).slice(11,16)}`,order.url);
+  });
+};
+checkDeliveries();
+setInterval(checkDeliveries,10*60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkDeliveries();});
 const enableNotifications=document.getElementById('enable-notifications');
 if(enableNotifications){
   if(!('Notification' in window)){enableNotifications.textContent='غير مدعوم على هذا الجهاز';enableNotifications.disabled=true}
   else if(Notification.permission==='granted')enableNotifications.textContent='التنبيهات مفعّلة';
-  enableNotifications.addEventListener('click',async()=>{const result=await Notification.requestPermission();enableNotifications.textContent=result==='granted'?'التنبيهات مفعّلة':'لم يتم السماح بالتنبيهات'});
+  enableNotifications.addEventListener('click',async()=>{const result=await Notification.requestPermission();enableNotifications.textContent=result==='granted'?'التنبيهات مفعّلة':'لم يتم السماح بالتنبيهات';if(result==='granted'){flexNotify('FLEX','التنبيهات شغّالة. رح نذكّرك بمواعيد التسليم.');checkDeliveries();}});
 }
 
 const scanForm=document.getElementById('scan-form');

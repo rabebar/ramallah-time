@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}تسليمات اليوم — FLEX{% endblock %}
+{% block content %}
+<section class="hero-row deliveries-hero"><div><span class="eyebrow">{{ current_date|date_dmy }}</span><h1>تسليمات اليوم</h1><p>{% if pending_count %}بانتظار التسليم: <b>{{ pending_count }}</b>{% else %}ما في طلبات بانتظار التسليم{% endif %}{% if delivered_count %} · <span class="ok-text">انسلّم اليوم: {{ delivered_count }}</span>{% endif %}</p></div><div class="invoice-actions"><button type="button" class="soft" id="enable-notifications" data-inline>تفعيل التنبيهات</button><button type="button" class="outline" onclick="window.print()">طباعة القائمة</button></div></section>
+<section class="panel">
+  {% if items %}
+  <div class="table-wrap"><table class="deliveries-table">
+    <thead><tr><th>الموعد</th><th>الزبون</th><th>الطلب</th><th>الحالة</th><th>الباقي</th><th class="no-print">إجراء</th></tr></thead>
+    <tbody>
+    {% for item in items %}
+      <tr class="{{ 'is-done' if item.status=='تم التسليم' else 'is-late' if item.late else '' }}">
+        <td class="due-cell"><b>{{ item.due_date[11:16] }}</b>{% if item.overdue_day %}<small class="late-text">متأخر من {{ item.due_date|date_dmy }}</small>{% elif item.late %}<small class="late-text">متأخر</small>{% elif item.status!='تم التسليم' and item.minutes_left is not none and item.minutes_left <= 60 %}<small class="soon-text">بعد {{ item.minutes_left }} د</small>{% endif %}</td>
+        <td>{{ item.customer_name }}<small><bdi class="phone-ltr">{{ item.customer_phone }}</bdi></small></td>
+        <td><a href="{{ url_for('order_detail',order_id=item.id) }}"><b>{{ item.order_no }}</b></a></td>
+        <td><span class="status {{ 'done' if item.status=='تم التسليم' else 'ready' if item.status=='جاهز' else '' }}">{{ item.status }}</span></td>
+        <td>{% if item.total-item.paid > 0.001 %}{{ (item.total-item.paid)|money }} {{ business.currency_symbol }}{% else %}—{% endif %}</td>
+        <td class="no-print"><div class="quick-actions">
+          {% if item.status not in ['جاهز','تم التسليم'] %}<form method="post" action="{{ url_for('update_status',order_id=item.id) }}"><input type="hidden" name="status" value="جاهز"><input type="hidden" name="return" value="today"><button class="soft">جاهز</button></form>{% endif %}
+          {% if item.status!='تم التسليم' %}<form method="post" action="{{ url_for('update_status',order_id=item.id) }}"><input type="hidden" name="status" value="تم التسليم"><input type="hidden" name="return" value="today"><button class="primary">تم التسليم</button></form>{% endif %}
+          {% if item.whatsapp %}<a class="whatsapp-button" href="{{ item.whatsapp }}" target="_blank" rel="noopener">واتساب: طلبك جاهز</a>{% endif %}
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="empty">ما في مواعيد تسليم اليوم.</p>
+  {% endif %}
+</section>
+{% endblock %}

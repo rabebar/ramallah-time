@@ -638,7 +638,14 @@ def enforce_business_subscription():
 def inject_business_profile():
     with db() as connection:
         profile = business_profile(connection)
+        deliveries_count = 0
+        if session.get("user_id") and current_business_id():
+            try:
+                deliveries_count = sum(1 for r in today_deliveries(connection, current_business_id()) if r["status"] != "تم التسليم")
+            except sqlite3.Error:
+                deliveries_count = 0
     return {
+        "deliveries_count": deliveries_count,
         "business": profile,
         "current_date": today(),
         "phone_prefixes": PHONE_PREFIXES,
@@ -1251,7 +1258,71 @@ def update_status(order_id):
             return "الطلب غير موجود", 404
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'status_changed',?)", (business_id, f"تغيير حالة الطلب {order_id} إلى {status}"))
     flash("تم تحديث حالة الطلب.", "success")
+    if request.form.get("return") == "today":
+        return redirect(url_for("deliveries_today"))
     return redirect(url_for("order_detail", order_id=order_id))
+
+
+def today_deliveries(connection, business_id):
+    """Orders due today plus older ones still not handed over, in delivery-time order."""
+    return connection.execute(
+        """SELECT o.id,o.order_no,o.status,o.due_date,o.total,o.paid,c.name customer_name,
+                  COALESCE(c.display_phone,'') customer_phone,
+                  CAST((julianday(o.due_date)-julianday(local_now()))*24*60 AS INTEGER) minutes_left
+           FROM orders o JOIN customers c ON c.id=o.customer_id
+           WHERE o.business_id=? AND o.due_date IS NOT NULL
+             AND (date(o.due_date)=date(local_now())
+                  OR (datetime(o.due_date)<datetime(local_now()) AND o.status!='تم التسليم'))
+           ORDER BY o.due_date, o.id""",
+        (business_id,),
+    ).fetchall()
+
+
+def whatsapp_ready_link(order, profile):
+    digits = re.sub(r"\D", "", order["customer_phone"] or "")
+    if len(digits) < 8:
+        return ""
+    remaining = max(float(order["total"] or 0) - float(order["paid"] or 0), 0)
+    text = f"مرحبا {order['customer_name'].split()[0]}، طلبك رقم {order['order_no']} جاهز للاستلام من {profile['business_name']}."
+    if remaining > 0.001:
+        text += f" المبلغ المتبقي: {money(remaining, profile['currency_decimals'])} {profile['currency_symbol']}."
+    text += " أهلا وسهلا."
+    from urllib.parse import quote
+    return f"https://wa.me/{digits}?text={quote(text)}"
+
+
+@app.get("/deliveries")
+@login_required
+def deliveries_today():
+    with db() as connection:
+        profile = business_profile(connection)
+        rows = today_deliveries(connection, current_business_id())
+    today_iso = today()
+    items = []
+    for row in rows:
+        item = dict(row)
+        item["overdue_day"] = (row["due_date"] or "")[:10] < today_iso
+        item["late"] = row["status"] != "تم التسليم" and row["minutes_left"] is not None and row["minutes_left"] < 0
+        item["whatsapp"] = whatsapp_ready_link(row, profile) if row["status"] == "جاهز" else ""
+        items.append(item)
+    pending = [i for i in items if i["status"] != "تم التسليم"]
+    return render_template("deliveries.html", items=items, pending_count=len(pending),
+                           delivered_count=len(items) - len(pending))
+
+
+@app.get("/api/deliveries")
+@login_required
+def deliveries_api():
+    with db() as connection:
+        rows = today_deliveries(connection, current_business_id())
+    pending = [dict(r) for r in rows if r["status"] != "تم التسليم"]
+    return jsonify(
+        today=today(),
+        count=len(pending),
+        orders=[{"id": r["id"], "order_no": r["order_no"], "customer": r["customer_name"], "status": r["status"],
+                 "due": r["due_date"], "minutes_left": r["minutes_left"],
+                 "url": url_for("order_detail", order_id=r["id"])} for r in pending],
+    )
 
 
 @app.post("/orders/<int:order_id>/payments")

@@ -1021,3 +1021,26 @@ dialog::backdrop {
   body.print-80 .invoice-business img, body.print-58 .invoice-business img { max-width: 28mm; }
   body.print-80 .print-delivery b, body.print-58 .print-delivery b { margin-inline-end: 6px; }
 }
+/* Today's deliveries */
+.nav-badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; margin-inline-start: 4px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 12px; font-weight: 800; line-height: 1; }
+.deliveries-hero p b { color: var(--navy); font-size: 1.15em; }
+.ok-text { color: var(--success); font-weight: 700; }
+.deliveries-table { width: 100%; }
+.deliveries-table td { vertical-align: middle; }
+.deliveries-table td small { display: block; color: var(--muted); }
+.deliveries-table .due-cell b { font-size: 20px; color: var(--navy); direction: ltr; display: inline-block; }
+.deliveries-table .late-text { color: var(--danger) !important; font-weight: 700; }
+.deliveries-table .soon-text { color: #a8780a !important; font-weight: 700; }
+.deliveries-table tr.is-late { background: rgba(217, 75, 88, .06); }
+.deliveries-table tr.is-done { opacity: .55; }
+.quick-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.quick-actions form { margin: 0; }
+.quick-actions button, .whatsapp-button { min-height: 36px; padding: 6px 12px; font-size: 14px; border-radius: 10px; }
+.whatsapp-button { display: inline-flex; align-items: center; background: #1fa855; color: #fff; text-decoration: none; font-weight: 700; }
+.whatsapp-button:hover { background: #178a45; }
+@media print {
+  .no-print, .deliveries-hero .invoice-actions { display: none !important; }
+  .deliveries-table tr.is-late { background: none; }
+}
+.deliveries-table a { color: var(--navy); text-decoration: none; }
+.deliveries-table a:hover { text-decoration: underline; }
