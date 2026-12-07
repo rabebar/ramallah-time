@@ -416,13 +416,13 @@ function setHomeVisibility(isHome) {
 
 function mainStory(item) {
   return `
-    <article class="main-story post-link" data-open-post="${item.id}" role="link" tabindex="0">
-      <img src="${item.image || fallbackImage}" alt="">
+    <article class="main-story post-link" data-open-post="${escapeHtml(item.id)}" role="link" tabindex="0">
+      <img src="${safeImageUrl(item.image, fallbackImage)}" alt="">
       <div class="story-overlay">
         <span class="story-tag">${categoryNames[item.category] || "خبر"}</span>
-        <h2>${item.title}</h2>
+        <h2>${escapeHtml(item.title)}</h2>
         ${authorBlock(item)}
-        <p>${item.summary}</p>
+        <p>${escapeHtml(item.summary)}</p>
       </div>
     </article>
   `;
@@ -430,11 +430,11 @@ function mainStory(item) {
 
 function sideStory(item) {
   return `
-    <article class="side-card post-link" data-open-post="${item.id}" role="link" tabindex="0">
-      <img src="${item.image || fallbackImage}" alt="">
+    <article class="side-card post-link" data-open-post="${escapeHtml(item.id)}" role="link" tabindex="0">
+      <img src="${safeImageUrl(item.image, fallbackImage)}" alt="">
       <div>
         <span class="story-tag">${categoryNames[item.category] || "خبر"}</span>
-        <h3>${item.title}</h3>
+        <h3>${escapeHtml(item.title)}</h3>
         ${authorBlock(item)}
         <div class="meta">${placementName(item.placement)}</div>
       </div>
@@ -451,13 +451,13 @@ function renderNewsList() {
   sectionCount.textContent = `${news.length} مادة`;
 
   list.innerHTML = news.map((item) => `
-    <article class="news-card post-link" data-open-post="${item.id}" role="link" tabindex="0">
-      <img src="${item.image || fallbackImage}" alt="">
+    <article class="news-card post-link" data-open-post="${escapeHtml(item.id)}" role="link" tabindex="0">
+      <img src="${safeImageUrl(item.image, fallbackImage)}" alt="">
       <div class="card-body">
         <span class="story-tag">${categoryNames[item.category] || "خبر"}</span>
-        <h3>${item.title}</h3>
+        <h3>${escapeHtml(item.title)}</h3>
         ${authorBlock(item)}
-        <p>${item.summary}</p>
+        <p>${escapeHtml(item.summary)}</p>
         <div class="meta">${placementName(item.placement)}</div>
       </div>
     </article>
@@ -487,15 +487,15 @@ function renderPostView(id) {
       <div class="post-actions">
         <button class="ghost" type="button" data-back-home>العودة للرئيسية</button>
         <div>
-          <button class="ghost" type="button" data-copy-link="${item.id}">نسخ الرابط</button>
+          <button class="ghost" type="button" data-copy-link="${escapeHtml(item.id)}">نسخ الرابط</button>
           <button class="primary" type="button" data-print-post>طباعة</button>
         </div>
       </div>
       <span class="story-tag">${categoryNames[item.category] || "خبر"}</span>
-      <h1>${item.title}</h1>
+      <h1>${escapeHtml(item.title)}</h1>
       ${authorBlock(item)}
-      <p class="post-summary">${item.summary}</p>
-      <img class="post-hero" src="${item.image || fallbackImage}" alt="">
+      <p class="post-summary">${escapeHtml(item.summary)}</p>
+      <img class="post-hero" src="${safeImageUrl(item.image, fallbackImage)}" alt="">
       <div class="post-body">${formatPostBody(item.body || item.summary)}</div>
     </article>
   `;
@@ -569,6 +569,16 @@ function formatPostBody(text) {
     .join("");
 }
 
+function safeImageUrl(value, fallback) {
+  const url = String(value || "").trim();
+  if (!url) return fallback;
+  // Web addresses, site paths or embedded pictures only; never "javascript:", and quotes can't break out.
+  const scheme = url.match(/^([a-z][a-z0-9+.-]*):/i);
+  if (scheme && !/^(https?|data)$/i.test(scheme[1])) return fallback;
+  if (scheme && /^data$/i.test(scheme[1]) && !/^data:image\//i.test(url)) return fallback;
+  return escapeHtml(url);
+}
+
 function escapeHtml(value) {
   return String(value || "")
     .replace(/&/g, "&amp;")
@@ -594,8 +604,8 @@ function authorBlock(item) {
 
   return `
     <div class="author-mini">
-      <img src="${authorImageFor(item)}" alt="صورة ${item.authorName || "كاتب المقال"}">
-      <span>${item.authorName || "كاتب المقال"}</span>
+      <img src="${safeImageUrl(authorImageFor(item), fallbackAuthorImage)}" alt="صورة ${escapeHtml(item.authorName || "كاتب المقال")}">
+      <span>${escapeHtml(item.authorName || "كاتب المقال")}</span>
     </div>
   `;
 }
@@ -717,13 +727,13 @@ function renderAdminNews() {
   adminList.innerHTML = news.map((item) => `
     <div class="admin-row">
       <div>
-        <strong>${item.title}</strong>
+        <strong>${escapeHtml(item.title)}</strong>
         <p>${categoryNames[item.category]} · ${placementName(item.placement)}</p>
       </div>
       <div class="row-actions">
-        <button class="ghost" type="button" data-telegram="${item.id}">إعادة النشر على تلغرام</button>
-        <button class="ghost" type="button" data-edit="${item.id}">تعديل</button>
-        <button class="danger" type="button" data-delete="${item.id}">حذف</button>
+        <button class="ghost" type="button" data-telegram="${escapeHtml(item.id)}">إعادة النشر على تلغرام</button>
+        <button class="ghost" type="button" data-edit="${escapeHtml(item.id)}">تعديل</button>
+        <button class="danger" type="button" data-delete="${escapeHtml(item.id)}">حذف</button>
       </div>
     </div>
   `).join("");
@@ -740,7 +750,7 @@ function setEditorMode(item = null) {
   if (item) {
     state.innerHTML = `
       <strong>تعديل مادة منشورة</strong>
-      <span>أنت تعدّل: ${item.title}. استخدم زر إلغاء التعديل إذا أردت نشر مادة جديدة.</span>
+      <span>أنت تعدّل: ${escapeHtml(item.title)}. استخدم زر إلغاء التعديل إذا أردت نشر مادة جديدة.</span>
     `;
     saveButton.textContent = "حفظ التعديل";
     state.classList.add("is-editing");
@@ -780,11 +790,11 @@ async function renderAdminUsers() {
     list.innerHTML = admins.map((admin) => `
       <div class="admin-row">
         <div>
-          <strong>${admin.username}</strong>
+          <strong>${escapeHtml(admin.username)}</strong>
           <p>${roleName(admin.role)} · ${admin.source === "env" ? "حساب ثابت من Render" : "حساب مضاف من اللوحة"}</p>
         </div>
         <div class="row-actions">
-          ${admin.source === "env" ? "" : `<button class="danger" type="button" data-delete-admin="${admin.username}">حذف الصلاحية</button>`}
+          ${admin.source === "env" ? "" : `<button class="danger" type="button" data-delete-admin="${escapeHtml(admin.username)}">حذف الصلاحية</button>`}
         </div>
       </div>
     `).join("");
@@ -849,7 +859,7 @@ async function renderAnalytics() {
       ? data.topPosts.map((item) => `
         <div class="analytics-row">
           <div>
-            <strong>${item.title}</strong>
+            <strong>${escapeHtml(item.title)}</strong>
             <span>${categoryNames[item.category] || "مادة منشورة"}</span>
           </div>
           <div class="analytics-count">${formatNumber(item.visits)}</div>
@@ -861,7 +871,7 @@ async function renderAnalytics() {
       ? data.categories.map((item) => `
         <div class="analytics-row">
           <div>
-            <strong>${categoryNames[item.category] || item.category || "الرئيسية"}</strong>
+            <strong>${escapeHtml(categoryNames[item.category] || item.category || "الرئيسية")}</strong>
             <span>زيارات مسجلة</span>
           </div>
           <div class="analytics-count">${formatNumber(item.visits)}</div>

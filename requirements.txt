@@ -1,10 +1,11 @@
-Flask
-psycopg2-binary
-Pillow
-Werkzeug
-gunicorn
-requests
+# Lower bounds = versions with known security fixes; upper bounds stop surprise major upgrades.
+Flask>=3.1,<4
+Werkzeug>=3.1,<4
+psycopg2-binary>=2.9,<3
+Pillow>=10.3,<14
+gunicorn>=23,<24
+requests>=2.32.4,<3
 openpyxl==3.1.5
-boto3
+boto3>=1.34,<2
 tzdata
-python-barcode
+python-barcode>=0.15,<1

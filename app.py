@@ -10,6 +10,7 @@ Plus the public homepage and the super admin panel.
 """
 
 import os
+import posixpath
 import logging
 import re
 import threading
@@ -89,13 +90,15 @@ _admin_login_attempts = defaultdict(list)
 _admin_login_attempts_lock = threading.Lock()
 
 
+ADMIN_LOGIN_GLOBAL_MAX = 40  # all addresses together, per ADMIN_LOGIN_GLOBAL_WINDOW
+ADMIN_LOGIN_GLOBAL_WINDOW = timedelta(hours=1)
+_ADMIN_GLOBAL_KEY = '__all__'
+
+
 def request_ip_address():
-    return (
-        request.headers.get('CF-Connecting-IP')
-        or request.headers.get('X-Forwarded-For', '').split(',')[0].strip()
-        or request.remote_addr
-        or 'unknown'
-    )[:100]
+    # Cloudflare (in front of Render) sets CF-Connecting-IP itself. The first X-Forwarded-For
+    # entry is whatever the visitor typed, so it is never trusted.
+    return (request.headers.get('CF-Connecting-IP') or request.remote_addr or 'unknown')[:100]
 
 
 def admin_csrf_token():
@@ -107,16 +110,19 @@ def admin_csrf_token():
 
 
 def admin_login_is_blocked(ip_address):
-    cutoff = datetime.utcnow() - ADMIN_LOGIN_WINDOW
+    now = datetime.utcnow()
     with _admin_login_attempts_lock:
-        recent = [stamp for stamp in _admin_login_attempts[ip_address] if stamp >= cutoff]
+        recent = [stamp for stamp in _admin_login_attempts[ip_address] if stamp >= now - ADMIN_LOGIN_WINDOW]
         _admin_login_attempts[ip_address] = recent
-        return len(recent) >= ADMIN_LOGIN_MAX_ATTEMPTS
+        everyone = [stamp for stamp in _admin_login_attempts[_ADMIN_GLOBAL_KEY] if stamp >= now - ADMIN_LOGIN_GLOBAL_WINDOW]
+        _admin_login_attempts[_ADMIN_GLOBAL_KEY] = everyone
+        return len(recent) >= ADMIN_LOGIN_MAX_ATTEMPTS or len(everyone) >= ADMIN_LOGIN_GLOBAL_MAX
 
 
 def record_admin_login_failure(ip_address):
     with _admin_login_attempts_lock:
         _admin_login_attempts[ip_address].append(datetime.utcnow())
+        _admin_login_attempts[_ADMIN_GLOBAL_KEY].append(datetime.utcnow())
 
 
 def clear_admin_login_failures(ip_address):
@@ -153,7 +159,8 @@ def inject_security_vars():
 
 @app.before_request
 def protect_admin_requests():
-    if request.path.startswith('/static/uploads/.flex_private/'):
+    clean_path = posixpath.normpath('/' + request.path.lstrip('/'))
+    if '.flex_private' in clean_path or clean_path.endswith(('.db', '.db-wal', '.db-shm', '.sqlite')):
         abort(404)
 
     if session.get('is_superadmin') and request.path.startswith('/superadmin'):

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import io
 import math
 import os
@@ -21,18 +23,28 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 
 BASE_DIR = Path(__file__).resolve().parent
-DEFAULT_DB_PATH = (
-    Path("/opt/render/project/src/static/uploads/.flex_private/flex.db")
-    if os.getenv("RENDER")
-    else BASE_DIR / "flex.db"
-)
+# Never inside a folder the web server publishes. On Render the persistent disk is /var/data.
+DEFAULT_DB_PATH = Path("/var/data/flex.db") if Path("/var/data").is_dir() else BASE_DIR / "flex.db"
 DB_PATH = Path(os.getenv("FLEX_DB_PATH", DEFAULT_DB_PATH))
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 app = Flask(__name__)
-app.secret_key = os.getenv("FLEX_SECRET_KEY") or os.getenv("SECRET_KEY") or "local-flex-prototype-key"
+def flex_secret_key():
+    """FLEX signs its sessions with its own key, so a FLEX cookie is never valid on the main site."""
+    if os.getenv("FLEX_SECRET_KEY"):
+        return os.getenv("FLEX_SECRET_KEY")
+    main_key = os.getenv("SECRET_KEY")
+    if main_key:
+        return hmac.new(main_key.encode(), b"flex-session-key-v1", hashlib.sha256).hexdigest()
+    if os.getenv("RENDER"):
+        raise RuntimeError("SECRET_KEY or FLEX_SECRET_KEY must be set")
+    return "local-flex-prototype-key"
+
+
+app.secret_key = flex_secret_key()
 app.config.update(
     SESSION_COOKIE_NAME="flex_session",
+    MAX_CONTENT_LENGTH=8 * 1024 * 1024,
     SESSION_COOKIE_PATH="/flex" if os.getenv("RENDER") else "/",
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
@@ -211,7 +223,10 @@ def delete_business_account(connection, business_id):
         placeholders = ",".join("?" for _ in order_ids)
         connection.execute(f"DELETE FROM order_items WHERE order_id IN ({placeholders})", order_ids)
         connection.execute(f"DELETE FROM payments WHERE order_id IN ({placeholders})", order_ids)
-    for table in ("orders", "customers", "services", "expenses", "audit_log", "cash_days", "users"):
+    phones = [row[0] for row in connection.execute("SELECT phone FROM users WHERE business_id=?", (business_id,))]
+    for phone in phones:
+        connection.execute("DELETE FROM login_failures WHERE phone=?", (phone,))
+    for table in ("business_logos", "orders", "customers", "services", "expenses", "audit_log", "cash_days", "users"):
         connection.execute(f"DELETE FROM {table} WHERE business_id=?", (business_id,))
     return connection.execute("DELETE FROM businesses WHERE id=?", (business_id,)).rowcount
 
@@ -544,14 +559,32 @@ def password_problem(password, confirmation):
 
 LOGIN_LOCK_ATTEMPTS = 8
 LOGIN_LOCK_MINUTES = 15
+IP_LOCK_ATTEMPTS = 30
+SIGNUPS_PER_IP_PER_DAY = 5
 
 
-def login_locked(connection, phone):
-    since = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=LOGIN_LOCK_MINUTES)).isoformat(timespec="seconds")
+def client_ip():
+    """The visitor's address. Render sits behind Cloudflare, which sets CF-Connecting-IP itself."""
+    return (request.headers.get("CF-Connecting-IP") or request.remote_addr or "unknown")[:64]
+
+
+def login_locked(connection, phone, limit=LOGIN_LOCK_ATTEMPTS, minutes=LOGIN_LOCK_MINUTES):
+    since = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=minutes)).isoformat(timespec="seconds")
     count = connection.execute(
         "SELECT COUNT(*) FROM login_failures WHERE phone=? AND failed_at>=?", (phone, since)
     ).fetchone()[0]
-    return count >= LOGIN_LOCK_ATTEMPTS
+    return count >= limit
+
+
+def record_attempt(connection, *keys):
+    stamp = datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
+    for key in dict.fromkeys(k for k in keys if k):
+        connection.execute("INSERT INTO login_failures(phone,failed_at) VALUES(?,?)", (key, stamp))
+
+
+def password_fingerprint(password_hash):
+    """Changes whenever the password changes, so older sessions stop working."""
+    return hmac.new(app.secret_key.encode(), (password_hash or "").encode(), hashlib.sha256).hexdigest()[:20]
 
 
 def temporary_password():
@@ -611,13 +644,49 @@ def login_required(view):
     return wrapped
 
 
+def safe_cells(values):
+    """Text that starts like a formula is stored as plain text, so Excel never runs it."""
+    return ["'" + value if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r") else value for value in values]
+
+
+@app.before_request
+def block_cross_site_posts():
+    """Refuse a form sent from another site (or another rtstudio.store sub-site) with the owner's cookie."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    source = request.headers.get("Origin") or request.headers.get("Referer")
+    if not source:
+        return None
+    from urllib.parse import urlsplit
+    if urlsplit(source).netloc.lower() != request.host.lower():
+        return ("طلب مرفوض.", 403)
+    return None
+
+
+@app.after_request
+def security_headers(response):
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
+
+
 @app.before_request
 def enforce_business_subscription():
     if not session.get("user_id"):
         return None
     business_timezone_name()
-    allowed = {"subscription", "logout", "static", "service_worker", "health"}
-    if request.endpoint in allowed:
+    if request.endpoint in {"logout", "static", "service_worker", "health"}:
+        return None
+    with db() as connection:
+        user = connection.execute("SELECT password_hash FROM users WHERE id=? AND business_id=? AND active=1",
+                                  (session.get("user_id"), current_business_id())).fetchone()
+    if not user or session.get("pw") != password_fingerprint(user["password_hash"]):
+        session.clear()
+        flash("انتهت الجلسة. سجّل الدخول من جديد.", "error")
+        return redirect(url_for("login"))
+    if request.endpoint == "subscription":
         return None
     with db() as connection:
         business = connection.execute(
@@ -673,18 +742,20 @@ def login():
 def login_post():
     raw_phone = re.sub(r"[^0-9+]", "", request.form.get("phone", ""))
     phone, _ = normalized_phone(request.form.get("phone_prefix", "00970"), raw_phone)
+    ip_key = "ip:" + client_ip()
+    locked_message = f"محاولات دخول خاطئة كثيرة. حاول مرة ثانية بعد {LOGIN_LOCK_MINUTES} دقيقة، أو تواصل مع RT Studio."
     with db() as connection:
-        if login_locked(connection, phone):
-            flash(f"محاولات دخول خاطئة كثيرة. حاول مرة ثانية بعد {LOGIN_LOCK_MINUTES} دقيقة، أو تواصل مع RT Studio.", "error")
+        if login_locked(connection, phone) or login_locked(connection, ip_key, IP_LOCK_ATTEMPTS):
+            flash(locked_message, "error")
             return redirect(url_for("login"))
         user = connection.execute("SELECT * FROM users WHERE phone=? AND active=1", (phone,)).fetchone()
         if not user:
             user = connection.execute("SELECT * FROM users WHERE phone=? AND active=1", (raw_phone,)).fetchone()
+        if user and user["phone"] != phone and login_locked(connection, user["phone"]):
+            flash(locked_message, "error")
+            return redirect(url_for("login"))
         if not user or not check_password_hash(user["password_hash"], request.form.get("password", "")):
-            connection.execute(
-                "INSERT INTO login_failures(phone,failed_at) VALUES(?,?)",
-                (phone, datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")),
-            )
+            record_attempt(connection, phone, user["phone"] if user else None, ip_key)
             connection.execute(
                 "DELETE FROM login_failures WHERE failed_at<?",
                 ((datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1)).isoformat(timespec="seconds"),),
@@ -700,6 +771,7 @@ def login_post():
     session["user_id"] = user["id"]
     session["business_id"] = user["business_id"]
     session["role"] = user["role"]
+    session["pw"] = password_fingerprint(user["password_hash"])
     with db() as connection:
         connection.execute(
             "UPDATE businesses SET last_seen=? WHERE id=?",
@@ -736,17 +808,23 @@ def register_post():
         flash(problem, "error")
         return redirect(url_for("register"))
     with db() as connection:
+        signup_key = "signup:" + client_ip()
+        if login_locked(connection, signup_key, SIGNUPS_PER_IP_PER_DAY, 24 * 60):
+            flash("تم إنشاء حسابات كثيرة من هذا الجهاز اليوم. تواصل مع RT Studio على واتساب.", "error")
+            return redirect(url_for("register"))
         if connection.execute("SELECT 1 FROM users WHERE phone=?", (phone,)).fetchone():
             flash("رقم الهاتف مسجل مسبقًا.", "error")
             return redirect(url_for("register"))
+        password_hash = generate_password_hash(password)
         business_id = connection.execute(
             "INSERT INTO businesses(name,phone,subscription_status,setup_paid,currency,timezone) VALUES(?,?,'pending',0,?,?)",
             (business_name, phone, currency, CURRENCY_TIMEZONE[currency]),
         ).lastrowid
         user_id = connection.execute(
             "INSERT INTO users(business_id,full_name,phone,password_hash) VALUES(?,?,?,?)",
-            (business_id, full_name, phone, generate_password_hash(password)),
+            (business_id, full_name, phone, password_hash),
         ).lastrowid
+        record_attempt(connection, signup_key)
         templates = connection.execute("SELECT category,name,treatment,unit,price,sort_order FROM services WHERE business_id IS NULL").fetchall()
         connection.executemany(
             "INSERT INTO services(business_id,category,name,treatment,unit,price,sort_order) VALUES(?,?,?,?,?,?,?)",
@@ -756,6 +834,7 @@ def register_post():
     session["user_id"] = user_id
     session["business_id"] = business_id
     session["role"] = "owner"
+    session["pw"] = password_fingerprint(password_hash)
     flash("تم إنشاء الحساب. يصبح البرنامج جاهزًا بعد تأكيد الاشتراك من RT Studio.", "success")
     return redirect(url_for("subscription"))
 
@@ -1489,14 +1568,15 @@ LOGO_MAX_SIDE = 600
 def clean_logo(raw):
     """Re-draw an uploaded logo as a small PNG. Anything that is not a real picture is refused."""
     from PIL import Image, ImageOps
-    Image.MAX_IMAGE_PIXELS = 40_000_000
+    Image.MAX_IMAGE_PIXELS = 25_000_000
     try:
         with Image.open(io.BytesIO(raw)) as picture:
             if picture.format not in {"PNG", "JPEG", "WEBP", "GIF"}:
                 return None
+            picture.draft("RGB", (LOGO_MAX_SIDE * 2, LOGO_MAX_SIDE * 2))
+            picture.thumbnail((LOGO_MAX_SIDE, LOGO_MAX_SIDE))
             picture = ImageOps.exif_transpose(picture)
             picture = picture.convert("RGBA")
-            picture.thumbnail((LOGO_MAX_SIDE, LOGO_MAX_SIDE))
             bounds = picture.getbbox()
             if bounds:
                 picture = picture.crop(bounds)
@@ -1570,7 +1650,9 @@ def change_password():
         if problem:
             flash(problem, "error")
             return redirect(url_for("business_settings") + "#password")
-        connection.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(new), user["id"]))
+        new_hash = generate_password_hash(new)
+        connection.execute("UPDATE users SET password_hash=? WHERE id=?", (new_hash, user["id"]))
+        session["pw"] = password_fingerprint(new_hash)
         connection.execute(
             "INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'password_changed',?)",
             (current_business_id(), "تغيير كلمة المرور"),
@@ -1648,15 +1730,15 @@ def export_report():
     order_headers = ["رقم الطلب", "التاريخ", "الزبون", "الهاتف", "الحالة", "الإجمالي", "المدفوع", "المتبقي", "موعد التسليم"]
     orders_sheet.append(order_headers)
     for row in orders:
-        orders_sheet.append([row["order_no"], datetime_dmy(row["created_at"]), row["customer_name"], row["customer_phone"], row["status"], row["total"], row["paid"], row["total"]-row["paid"], datetime_dmy(row["due_date"])])
+        orders_sheet.append(safe_cells([row["order_no"], datetime_dmy(row["created_at"]), row["customer_name"], row["customer_phone"], row["status"], row["total"], row["paid"], row["total"]-row["paid"], datetime_dmy(row["due_date"])]))
     expense_sheet = workbook.create_sheet("المصروفات")
     expense_sheet.append(["التاريخ", "التصنيف", "المبلغ", "الملاحظة"])
     for row in expenses:
-        expense_sheet.append([date_dmy(row["expense_date"]), row["category"], row["amount"], row["note"]])
+        expense_sheet.append(safe_cells([date_dmy(row["expense_date"]), row["category"], row["amount"], row["note"]]))
     payments_sheet = workbook.create_sheet("المقبوضات")
     payments_sheet.append(["التاريخ", "رقم الطلب", "الزبون", "المبلغ", "طريقة الدفع", "الملاحظة"])
     for row in payments:
-        payments_sheet.append([row["paid_at"], row["order_no"], row["customer_name"], row["amount"], row["payment_method"], row["note"]])
+        payments_sheet.append(safe_cells([row["paid_at"], row["order_no"], row["customer_name"], row["amount"], row["payment_method"], row["note"]]))
     summary_sheet = workbook.create_sheet("الملخص")
     sales = sum(row["total"] for row in orders)
     received = sum(row["amount"] for row in payments)

@@ -8,6 +8,7 @@ applications remain logically separated.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import html
 from io import BytesIO
 import json
@@ -25,6 +26,7 @@ from psycopg2.extras import RealDictCursor
 import requests
 from flask import Blueprint, Response, jsonify, request, send_from_directory
 from PIL import Image, ImageOps
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import get_db_connection
 
@@ -69,8 +71,68 @@ class MizanHostMiddleware:
         return self.app(environ, start_response)
 
 
-def _hash_password(password: str) -> str:
+def _legacy_hash(password: str) -> str:
     return hashlib.sha256(password.encode("utf-8")).hexdigest()
+
+
+def _hash_password(password: str) -> str:
+    """New and upgraded admin passwords are stored salted and slow (scrypt)."""
+    return generate_password_hash(password)
+
+
+def _password_matches(stored: str, password: str) -> bool:
+    stored = stored or ""
+    if stored.startswith(("scrypt:", "pbkdf2:")):
+        return check_password_hash(stored, password)
+    return hmac.compare_digest(stored, _legacy_hash(password))
+
+
+MIZAN_LOGIN_WINDOW = 15 * 60
+MIZAN_LOGIN_MAX_PER_IP = 8
+MIZAN_LOGIN_MAX_ALL = 60
+_mizan_login_failures: dict[str, list[float]] = {}
+_mizan_login_lock = threading.Lock()
+
+
+def _client_ip() -> str:
+    return (request.headers.get("CF-Connecting-IP") or request.remote_addr or "unknown")[:100]
+
+
+def _login_blocked() -> bool:
+    now = time.time()
+    with _mizan_login_lock:
+        for key in (_client_ip(), "__all__"):
+            _mizan_login_failures[key] = [t for t in _mizan_login_failures.get(key, []) if t > now - MIZAN_LOGIN_WINDOW]
+        return (len(_mizan_login_failures[_client_ip()]) >= MIZAN_LOGIN_MAX_PER_IP
+                or len(_mizan_login_failures["__all__"]) >= MIZAN_LOGIN_MAX_ALL)
+
+
+def _login_failed() -> None:
+    with _mizan_login_lock:
+        for key in (_client_ip(), "__all__"):
+            _mizan_login_failures.setdefault(key, []).append(time.time())
+
+
+def _find_admin(username: str, password: str) -> dict | None:
+    """The admin with this name and password, or None. Too many wrong tries block the address for a while."""
+    if not username or not password or _login_blocked():
+        return None
+    admin = next((item for item in _all_admins() if item["username"] == username), None)
+    if not admin or not _password_matches(admin["passwordHash"], password):
+        _login_failed()
+        return None
+    if admin.get("source") != "env" and not str(admin["passwordHash"]).startswith(("scrypt:", "pbkdf2:")):
+        try:
+            conn = get_db_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute("UPDATE mizan_admin_users SET password_hash=%s WHERE username=%s", (_hash_password(password), username))
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            logging.getLogger(__name__).warning("Could not upgrade Mizan admin password hash")
+    return admin
 
 
 def _now_ms() -> int:
@@ -402,7 +464,7 @@ def _all_admins() -> list[dict]:
         admins.append(
             {
                 "username": MIZAN_ADMIN_USERNAME,
-                "passwordHash": _hash_password(MIZAN_ADMIN_PASSWORD),
+                "passwordHash": _legacy_hash(MIZAN_ADMIN_PASSWORD),
                 "role": "super_admin",
                 "source": "env",
                 "createdAt": None,
@@ -432,15 +494,7 @@ def _public_admin(admin: dict) -> dict:
 def _require_admin(super_admin: bool = False) -> dict:
     username = request.headers.get("x-admin-user", "")
     password = request.headers.get("x-admin-pass", "")
-    found = next(
-        (
-            admin
-            for admin in _all_admins()
-            if admin["username"] == username
-            and admin["passwordHash"] == _hash_password(password)
-        ),
-        None,
-    )
+    found = _find_admin(username, password)
     if not found:
         return {}
     if super_admin and found["role"] != "super_admin":
@@ -768,15 +822,9 @@ def api_admin_login():
     body = _request_json()
     username = str(body.get("username") or "").strip()
     password = str(body.get("password") or "")
-    found = next(
-        (
-            admin
-            for admin in _all_admins()
-            if admin["username"] == username
-            and admin["passwordHash"] == _hash_password(password)
-        ),
-        None,
-    )
+    if _login_blocked():
+        return jsonify(error="Too many attempts, try again in 15 minutes"), 429
+    found = _find_admin(username, password)
     if not found:
         return jsonify(error="Invalid login"), 401
     return jsonify(_public_admin(found))
