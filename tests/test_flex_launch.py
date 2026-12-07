@@ -165,5 +165,45 @@ class FlexLaunchFixesTest(unittest.TestCase):
         self.assertIn("متأخر من", self.c.get("/deliveries").get_data(as_text=True))
         self.assertEqual(self.c.get("/api/deliveries").json["count"], 1)
 
+    def png(self, size=(900, 300), color=(200, 30, 30)):
+        import io
+        from PIL import Image
+        buffer = io.BytesIO()
+        Image.new("RGB", size, color).save(buffer, "PNG")
+        buffer.seek(0)
+        return buffer
+
+    def test_owner_logo_on_screen_and_invoice(self):
+        import io
+        self.register(self.c)
+        self.order(self.c)
+        self.assertEqual(self.c.get("/business-logo").status_code, 404)
+        page = self.c.get("/orders/1").get_data(as_text=True)
+        self.assertIn("flex-logo-light.png", page)
+        # not a picture: refused
+        bad = self.c.post("/settings/logo", data={"logo": (io.BytesIO(b"<svg onload=alert(1)>"), "x.svg")},
+                          content_type="multipart/form-data", follow_redirects=True).get_data(as_text=True)
+        self.assertIn("الملف مش صورة", bad)
+        self.assertEqual(self.c.get("/business-logo").status_code, 404)
+        # a real picture: stored small, shown in the top bar and on the invoice
+        self.c.post("/settings/logo", data={"logo": (self.png(), "logo.png")}, content_type="multipart/form-data")
+        logo = self.c.get("/business-logo")
+        self.assertEqual(logo.status_code, 200)
+        self.assertEqual(logo.mimetype, "image/png")
+        from PIL import Image
+        self.assertLessEqual(max(Image.open(io.BytesIO(logo.data)).size), 600)
+        page = self.c.get("/orders/1").get_data(as_text=True)
+        self.assertIn('class="is-custom" src="/business-logo?v=', page)
+        self.assertIn('class="brand-logo is-custom"', page)
+        # another laundry never sees this logo
+        other = self.m.app.test_client()
+        self.register(other, phone="599000002")
+        self.assertEqual(other.get("/business-logo").status_code, 404)
+        # delete brings FLEX back
+        self.c.post("/settings/logo/delete")
+        self.assertEqual(self.c.get("/business-logo").status_code, 404)
+        self.assertIn("flex-logo-light.png", self.c.get("/orders/1").get_data(as_text=True))
+
+
 if __name__ == "__main__":
     unittest.main()

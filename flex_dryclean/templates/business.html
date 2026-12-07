@@ -12,7 +12,15 @@
     <label>ملاحظة أسفل الفاتورة<textarea name="invoice_note" rows="3" placeholder="مثال: يرجى إبراز الفاتورة عند الاستلام">{{ profile.invoice_note }}</textarea></label>
     <button class="primary">حفظ بيانات المغسلة</button>
   </form>
-  <aside class="panel invoice-preview"><span class="eyebrow">معاينة</span><h2>{{ profile.business_name }}</h2><p><bdi class="phone-ltr">{{ profile.business_phone or 'رقم الهاتف' }}</bdi></p><p>{{ profile.business_address or 'عنوان المغسلة' }}</p><div class="preview-line"></div><img class="invoice-preview-logo" src="{{ url_for('static',filename='flex-logo-light.png') }}" alt="FLEX"></aside>
+  <aside class="panel invoice-preview"><span class="eyebrow">معاينة</span><h2>{{ profile.business_name }}</h2><p><bdi class="phone-ltr">{{ profile.business_phone or 'رقم الهاتف' }}</bdi></p><p>{{ profile.business_address or 'عنوان المغسلة' }}</p><div class="preview-line"></div>
+    <div class="logo-box" id="logo">
+      {% if profile.logo_version %}<img class="invoice-preview-logo is-custom" src="{{ url_for('business_logo', v=profile.logo_version) }}" alt="شعار {{ profile.business_name }}">{% else %}<img class="invoice-preview-logo" src="{{ url_for('static',filename='flex-logo-light.png') }}" alt="FLEX"><small>ما في شعار للمغسلة، فبيظهر شعار FLEX.</small>{% endif %}
+      <form method="post" action="{{ url_for('save_business_logo') }}" enctype="multipart/form-data" class="logo-form">
+        <label class="logo-pick">{{ 'تغيير الشعار' if profile.logo_version else 'رفع شعار المغسلة' }}<input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required onchange="this.form.submit()"></label>
+      </form>
+      <small>PNG أو JPG لحد 5 ميغا. الأفضل خلفية بيضاء أو شفافة. بيظهر فوق بالبرنامج وعلى الفاتورة.</small>
+      {% if profile.logo_version %}<form method="post" action="{{ url_for('delete_business_logo') }}"><button class="link-button" type="submit">حذف الشعار</button></form>{% endif %}
+    </div></aside>
 </section>
 <section class="panel printer-setup" id="printer-setup"><div><span class="eyebrow">الطباعة</span><h2>إعداد الطابعة</h2><p>مرة وحدة على كل كمبيوتر، والمتصفح بيتذكر اختيارك.</p></div><ol class="printer-steps">
   <li><b>اختار الطابعة</b> افتح أي طلب واكبس «طباعة»، ومن خانة الطابعة (Destination) اختار طابعة الإيصالات. للتجربة بدون طابعة اختار «Save as PDF».</li>

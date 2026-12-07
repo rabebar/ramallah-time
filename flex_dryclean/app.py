@@ -338,6 +338,12 @@ def init_db():
         summary TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+    CREATE TABLE IF NOT EXISTS business_logos (
+        business_id INTEGER PRIMARY KEY,
+        image BLOB NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY(business_id) REFERENCES businesses(id)
+    );
     CREATE TABLE IF NOT EXISTS login_failures (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         phone TEXT NOT NULL,
@@ -589,6 +595,9 @@ def business_profile(connection):
         profile = {"business_name": row["name"], "business_phone": row["phone"] or "", "business_address": row["address"] or "",
                    "invoice_note": row["invoice_note"] or "", "printer_type": row["printer_type"] if row["printer_type"] in PRINTER_TYPES else "a4"}
         profile.update(currency_info(row["currency"]))
+        logo = connection.execute("SELECT updated_at FROM business_logos WHERE business_id=?", (business_id,)).fetchone()
+        profile["logo_version"] = re.sub(r"\D", "", logo["updated_at"]) if logo else ""
+    profile.setdefault("logo_version", "")
     g.currency_decimals = profile["currency_decimals"]
     return profile
 
@@ -1471,6 +1480,80 @@ def save_business_settings():
             )
     flash("تم حفظ بيانات المغسلة وستظهر على الفواتير.", "success")
     return redirect(url_for("business_settings"))
+
+
+LOGO_MAX_BYTES = 5 * 1024 * 1024
+LOGO_MAX_SIDE = 600
+
+
+def clean_logo(raw):
+    """Re-draw an uploaded logo as a small PNG. Anything that is not a real picture is refused."""
+    from PIL import Image, ImageOps
+    Image.MAX_IMAGE_PIXELS = 40_000_000
+    try:
+        with Image.open(io.BytesIO(raw)) as picture:
+            if picture.format not in {"PNG", "JPEG", "WEBP", "GIF"}:
+                return None
+            picture = ImageOps.exif_transpose(picture)
+            picture = picture.convert("RGBA")
+            picture.thumbnail((LOGO_MAX_SIDE, LOGO_MAX_SIDE))
+            bounds = picture.getbbox()
+            if bounds:
+                picture = picture.crop(bounds)
+            output = io.BytesIO()
+            picture.save(output, "PNG", optimize=True)
+            return output.getvalue()
+    except Exception:
+        return None
+
+
+@app.post("/settings/logo")
+@login_required
+def save_business_logo():
+    upload = request.files.get("logo")
+    raw = upload.read(LOGO_MAX_BYTES + 1) if upload else b""
+    if not raw:
+        flash("اختر صورة الشعار أولاً.", "error")
+        return redirect(url_for("business_settings") + "#logo")
+    if len(raw) > LOGO_MAX_BYTES:
+        flash("صورة الشعار كبيرة. الحد الأقصى 5 ميغا.", "error")
+        return redirect(url_for("business_settings") + "#logo")
+    image = clean_logo(raw)
+    if not image:
+        flash("الملف مش صورة. ارفع الشعار بصيغة PNG أو JPG.", "error")
+        return redirect(url_for("business_settings") + "#logo")
+    with db() as connection:
+        connection.execute(
+            "INSERT INTO business_logos(business_id,image,updated_at) VALUES(?,?,?) "
+            "ON CONFLICT(business_id) DO UPDATE SET image=excluded.image,updated_at=excluded.updated_at",
+            (current_business_id(), image, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")),
+        )
+        connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'logo_updated','تحديث شعار المغسلة')",
+                           (current_business_id(),))
+    flash("تم حفظ الشعار، وصار يظهر بالبرنامج وعلى الفواتير.", "success")
+    return redirect(url_for("business_settings") + "#logo")
+
+
+@app.post("/settings/logo/delete")
+@login_required
+def delete_business_logo():
+    with db() as connection:
+        connection.execute("DELETE FROM business_logos WHERE business_id=?", (current_business_id(),))
+    flash("تم حذف الشعار ورجع شعار FLEX.", "success")
+    return redirect(url_for("business_settings") + "#logo")
+
+
+@app.get("/business-logo")
+@login_required
+def business_logo():
+    with db() as connection:
+        row = connection.execute("SELECT image FROM business_logos WHERE business_id=?", (current_business_id(),)).fetchone()
+    if not row:
+        return ("", 404)
+    response = send_file(io.BytesIO(row["image"]), mimetype="image/png", max_age=31536000)
+    response.headers["Cache-Control"] = "private, max-age=31536000, immutable"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.post("/settings/password")

@@ -1057,3 +1057,6 @@ dialog::backdrop {
 .topbar nav a { white-space: nowrap; }
 @media (max-width: 1440px) and (min-width: 701px) { .top-date { display: none; } }
 @media (max-width: 1220px) and (min-width: 701px) { .brand-text b { max-width: 120px; } }
+@media print {
+  body.print-80 .invoice-business img.is-custom, body.print-58 .invoice-business img.is-custom { width: auto; height: auto; max-width: 40mm; max-height: 18mm; object-fit: contain; }
+}
