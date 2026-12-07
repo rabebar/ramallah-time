@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='business.css') }}">
-  {% if business.printer_type in ['80','58'] %}<style>@page { size: auto; margin: 2mm; } @media print { html { width: auto; } body { width: {{ business.printer_type|int - 4 }}mm; margin: 0 auto 0 0; } }</style>{% endif %}
+  {% if business.printer_type in ['80','58'] %}<style>@page { size: auto; margin: 2mm; } @media print { html { width: auto; } body { width: {{ '72' if business.printer_type == '80' else '48' }}mm; margin: 0 auto 0 0; } }</style>{% endif %}
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
   <meta name="theme-color" content="#269fc2">
   <link rel="icon" href="{{ url_for('static', filename='flex-app-icon.png') }}" type="image/png">

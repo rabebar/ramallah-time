@@ -727,6 +727,10 @@ dialog::backdrop {
     width: 100%;
     background: #fff;
   }
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   .topbar,
   .toast,
   .hero-row button,
@@ -1044,3 +1048,7 @@ dialog::backdrop {
 }
 .deliveries-table a { color: var(--navy); text-decoration: none; }
 .deliveries-table a:hover { text-decoration: underline; }
+.printer-setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 28px; align-items: start; margin-top: 22px; }
+.printer-steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 12px; line-height: 1.7; }
+.printer-steps b { display: block; color: var(--navy, #123e56); }
+@media (max-width: 760px) { .printer-setup { grid-template-columns: minmax(0, 1fr); } }

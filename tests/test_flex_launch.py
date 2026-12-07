@@ -133,7 +133,7 @@ class FlexLaunchFixesTest(unittest.TestCase):
         page = self.c.get("/orders/1").get_data(as_text=True)
         self.assertIn('class="print-80"', page)
         self.assertIn("@page { size: auto", page)
-        self.assertIn("width: 76mm", page)
+        self.assertIn("width: 72mm", page)
         self.c.post("/settings/business", data={"business_name": "مغسلة", "currency": "ILS", "printer_type": "laser9000"})
         with self.m.db() as k:
             self.assertEqual(k.execute("SELECT printer_type FROM businesses").fetchone()[0], "a4")
