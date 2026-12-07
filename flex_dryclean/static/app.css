@@ -1052,3 +1052,8 @@ dialog::backdrop {
 .printer-steps { margin: 0; padding-inline-start: 22px; display: grid; gap: 12px; line-height: 1.7; }
 .printer-steps b { display: block; color: var(--navy, #123e56); }
 @media (max-width: 760px) { .printer-setup { grid-template-columns: minmax(0, 1fr); } }
+/* keep the laundry name readable when the menu is long */
+.brand { flex-shrink: 0; }
+.topbar nav a { white-space: nowrap; }
+@media (max-width: 1440px) and (min-width: 701px) { .top-date { display: none; } }
+@media (max-width: 1220px) and (min-width: 701px) { .brand-text b { max-width: 120px; } }
