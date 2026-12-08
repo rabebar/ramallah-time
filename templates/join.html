@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png">
 <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
 <meta property="og:image" content="https://www.rtstudio.store/static/brand/rt-logo.png">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=Baloo+Bhaijaan+2:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/brand/brand.css">
 <style>
 :root {
@@ -138,11 +138,35 @@ h1 .accent { background: linear-gradient(135deg, var(--blue), var(--green)); -we
 .service-choice-head p { color: var(--text-muted); font-size: 14px; }
 .service-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .service-choice-card { --card-accent: var(--blue); position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 28px; border-radius: 20px; background: #fff; border: 1px solid #E2E8F0; border-top: 4px solid var(--card-accent); box-shadow: 0 12px 32px rgba(15,27,61,.06); }
-.service-choice-card.flex-product { --card-accent: #168EB4; }
-.service-choice-card.kids-product { --card-accent: #F59E0B; }
-.service-choice-card.custom { --card-accent: #0F1B3D; }
-.service-choice-card.health { --card-accent: #16A34A; }
-.service-choice-card .service-icon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; margin-bottom: 16px; background: var(--card-accent); color: #fff; font-size: 20px; font-weight: 800; }
+.service-choice-card .service-icon { width: 56px; height: 56px; display: block; border-radius: 15px; margin-bottom: 16px; box-shadow: 0 6px 16px rgba(15,27,61,.14); }
+/* FLEX — ألوان شعار فليكس */
+.service-choice-card.flex-product { --card-accent: #1E9BEF; background: linear-gradient(160deg,#EAF6FE 0%,#FFFFFF 55%); border-color: #C9E6FA; }
+.service-choice-card.flex-product .product-label { background: #DCEFFD; color: #0B2A6F; }
+.service-choice-card.flex-product .service-choice-action { background: #0B2A6F; }
+.service-choice-card.flex-product .service-choice-action:hover { background: #1565C0; }
+/* عالم الأطفال — ألوان عالم الأطفال */
+.service-choice-card.kids-product { --card-accent: #FBBF24; background: radial-gradient(circle at 20% 20%, rgba(255,255,255,.75) 0 2px, transparent 3px) 0 0/24px 24px, linear-gradient(180deg,#E0F2FE 0%,#FEF9C3 100%); border: 3px solid #fff; border-top: 4px solid #FBBF24; box-shadow: 0 10px 0 -4px #FBBF24, 0 16px 34px rgba(99,102,241,.18); }
+.service-choice-card.kids-product h3 { font-family: 'Baloo Bhaijaan 2', 'Cairo', sans-serif; font-size: 27px; font-weight: 800; color: #1E1B4B; }
+.service-choice-card.kids-product p { color: #475569; }
+.service-choice-card.kids-product .product-label { background: #fff; color: #BE185D; box-shadow: 0 2px 0 #FBCFE8; }
+.service-choice-card.kids-product .product-price strong { background: #FDE047; padding: 0 12px; border-radius: 999px; box-shadow: 0 3px 0 #EAB308; font-size: 20px; }
+.service-choice-card.kids-product .service-choice-action { background: #FB7185; border-radius: 999px; box-shadow: 0 4px 0 #E11D48; font-family: 'Baloo Bhaijaan 2', 'Cairo', sans-serif; font-size: 16px; }
+.service-choice-card.kids-product .service-choice-action:hover { background: #F43F5E; }
+/* تصميم المواقع — هوية RT الداكنة */
+.service-choice-card.custom { --card-accent: #14B8A6; background: linear-gradient(150deg,#0F1B3D 0%,#16295A 100%); border-color: #0F1B3D; }
+.service-choice-card.custom h3, .service-choice-card.custom .product-price { color: #fff; }
+.service-choice-card.custom p { color: #CBD5E1; }
+.service-choice-card.custom .product-price span { color: #94A3B8; }
+.service-choice-card.custom .product-label { background: rgba(20,184,166,.16); color: #5EEAD4; }
+.service-choice-card.custom .service-icon { box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+.service-choice-card.custom .service-choice-action { background: #14B8A6; color: #0F1B3D; }
+.service-choice-card.custom .service-choice-action:hover { background: #2DD4BF; }
+.service-choice-card.custom .product-link { color: #E2E8F0; }
+/* سجل السكر — أخضر التطبيق */
+.service-choice-card.health { --card-accent: #176B56; background: linear-gradient(160deg,#ECF7F3 0%,#FFFFFF 60%); border-color: #CBE7DC; }
+.service-choice-card.health .product-label { background: #D5EFE5; color: #176B56; }
+.service-choice-card.health .service-choice-action { background: #176B56; }
+.service-choice-card.health .service-choice-action:hover { background: #12584A; }
 .service-choice-card h3 { font-size: 21px; margin-bottom: 9px; color: var(--text-dark); }
 .service-choice-card p { color: #4B5563; font-size: 14px; line-height: 1.8; }
 .product-label { align-self: flex-start; display: inline-flex; margin-bottom: 14px; padding: 5px 11px; border-radius: 999px; background: #F1F5F9; color: #334155; font-size: 12px; font-weight: 700; }
@@ -469,7 +493,7 @@ body.ltr .wa-float { left: auto; right: 24px; }
  <div class="service-choice-grid">
   <article class="service-choice-card flex-product">
    <span class="product-label" data-ar="إدارة المغاسل" data-en="Laundry Management">إدارة المغاسل</span>
-   <div class="service-icon">F</div>
+   <img class="service-icon" src="/flex/static/flex-app-icon-192.png" alt="" width="56" height="56">
    <h3 data-ar="FLEX للمغاسل والدراي كلين" data-en="FLEX for Laundry and Dry Cleaning">FLEX للمغاسل والدراي كلين</h3>
    <p data-ar="نظام لإدارة الزبائن والطلبات والأسعار والفواتير ومواعيد التسليم والدفعات والمصروفات اليومية." data-en="Manage customers, orders, pricing, invoices, delivery dates, payments, and daily expenses.">نظام لإدارة الزبائن والطلبات والأسعار والفواتير ومواعيد التسليم والدفعات والمصروفات اليومية.</p>
    <div class="product-price"><strong>46$</strong><span data-ar="لثلاثة أشهر · تأسيس 61$ مرة واحدة" data-en="for 3 months · $61 one-time setup">لثلاثة أشهر · تأسيس 61$ مرة واحدة</span></div>
@@ -480,7 +504,7 @@ body.ltr .wa-float { left: auto; right: 24px; }
   </article>
   <article class="service-choice-card kids-product">
    <span class="product-label" data-ar="للأطفال" data-en="For Kids">للأطفال</span>
-   <div class="service-icon">K</div>
+   <img class="service-icon" src="/static/brand/products/kids-world.svg" alt="" width="56" height="56">
    <h3 data-ar="عالم الأطفال" data-en="Kids World">عالم الأطفال</h3>
    <p data-ar="سلسلة كتب وتطبيقات تعليمية للأطفال العرب في كل مكان: العربية، البرمجة، العلوم والرياضيات بطريقة ممتعة." data-en="Educational books and apps for Arab children everywhere: Arabic, coding, science and math, the fun way.">سلسلة كتب وتطبيقات تعليمية للأطفال العرب في كل مكان: العربية، البرمجة، العلوم والرياضيات بطريقة ممتعة.</p>
    <div class="product-price"><strong>PDF</strong><span data-ar="كتب تصلك عبر واتساب · تطبيقات قريباً" data-en="books via WhatsApp · apps coming soon">كتب تصلك عبر واتساب · تطبيقات قريباً</span></div>
@@ -490,7 +514,7 @@ body.ltr .wa-float { left: auto; right: 24px; }
   </article>
   <article class="service-choice-card custom">
    <span class="product-label" data-ar="خدمة حسب الطلب" data-en="Custom Service">خدمة حسب الطلب</span>
-   <div class="service-icon">W</div>
+   <img class="service-icon" src="/static/brand/products/custom-web.svg" alt="" width="56" height="56">
    <h3 data-ar="تصميم موقع خاص" data-en="Custom Website Design">تصميم موقع خاص</h3>
    <p data-ar="تصميم وبرمجة موقع أو نظام ويب يعكس هوية مشروعك، مع خيارات الاستضافة والصيانة وإدارة المحتوى." data-en="Design and development of a website or web system tailored to your brand, with hosting and content-management options.">تصميم وبرمجة موقع أو نظام ويب يعكس هوية مشروعك، مع خيارات الاستضافة والصيانة وإدارة المحتوى.</p>
    <div class="product-price"><strong>300$</strong><span data-ar="يبدأ من · مرة واحدة" data-en="starting from · one-time">يبدأ من · مرة واحدة</span></div>
@@ -501,7 +525,7 @@ body.ltr .wa-float { left: auto; right: 24px; }
   </article>
   <article class="service-choice-card health">
    <span class="product-label" data-ar="تطبيق صحي" data-en="Health App">تطبيق صحي</span>
-   <div class="service-icon">S</div>
+   <img class="service-icon" src="/static/brand/products/sugar-log.svg" alt="" width="56" height="56">
    <h3 data-ar="سجل السكر" data-en="Blood Sugar Log">سجل السكر</h3>
    <p data-ar="تطبيق يحفظ مستويات السكر اليومية، يسهّل تسجيل الوجبات والقراءات، ويمنحك تنبيهات وتقريرًا سهل المتابعة." data-en="An app that saves your daily sugar levels, makes it easy to log meals and readings, and gives you reminders and a simple follow-up report.">تطبيق يحفظ مستويات السكر اليومية، يسهّل تسجيل الوجبات والقراءات، ويمنحك تنبيهات وتقريرًا سهل المتابعة.</p>
    <div class="product-price"><strong data-ar="مجاني" data-en="Free">مجاني</strong><span data-ar="تطبيق أندرويد · APK مباشر" data-en="Android app · direct APK">تطبيق أندرويد · APK مباشر</span></div>
