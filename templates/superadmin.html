@@ -501,8 +501,8 @@
                     <i data-lucide="mouse-pointer-click"></i>
                 </div>
                 <div>
-                    <h2>زيارات الصفحة الرئيسية</h2>
-                    <p>عدد زوار الصفحة الرئيسية لـ RT Studio</p>
+                    <h2>زيارات الموقع</h2>
+                    <p>زوار الصفحة الرئيسية وصفحات المنتجات في RT Studio</p>
                 </div>
             </div>
 
@@ -530,6 +530,20 @@
                             {% if source.source == 'home' %}الصفحة الرئيسية /{% else %}رابط /join{% endif %}
                         </span>
                         <span class="join-source-value">{{ source.visits }} زيارة</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% if page_visit_stats %}
+                <div style="font-weight:800;color:var(--navy);margin:26px 0 4px;">زيارات صفحات المنتجات</div>
+                <p style="color:var(--text-muted);margin:0 0 12px;font-size:.9rem;">كم واحد فتح صفحة كل منتج (بدون محركات البحث والبرامج الآلية). العدّ بلّش من يوم إضافة هالقسم.</p>
+                <div class="join-source-list">
+                    {% for page in page_visit_stats %}
+                    <div class="join-source-card" style="flex-direction:column;align-items:stretch;gap:6px;">
+                        <span class="join-source-name">{{ page.label }}</span>
+                        <span class="join-source-value">{{ page.total }} زيارة</span>
+                        <small style="color:var(--text-muted);">اليوم {{ page.today }} · آخر 7 أيام {{ page.week }} · الأسبوع اللي قبله {{ page.prev_week }}</small>
                     </div>
                     {% endfor %}
                 </div>

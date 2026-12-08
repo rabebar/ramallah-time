@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, abort, jsonify
 
-from database import get_db_connection, get_join_visit_stats
+from database import get_db_connection, get_join_visit_stats, get_page_visit_stats
 
 stats_bp = Blueprint('stats_api', __name__)
 
@@ -81,7 +81,8 @@ def _visits_prev_week():
         conn = get_db_connection()
         cur = conn.cursor()
         cur.execute("""SELECT COUNT(*) AS n FROM join_page_visits
-                       WHERE visited_at >= NOW() - INTERVAL '14 days' AND visited_at < NOW() - INTERVAL '7 days'""")
+                       WHERE COALESCE(source, 'join') IN ('home', 'join')
+                         AND visited_at >= NOW() - INTERVAL '14 days' AND visited_at < NOW() - INTERVAL '7 days'""")
         return _num((cur.fetchone() or {}).get('n'))
     except Exception as e:
         logging.error(f"stats api prev week error: {e}")
@@ -120,6 +121,8 @@ def read_only_stats(token):
         'site_visits': {'total': visits.get('total', 0), 'today': visits.get('today', 0),
                         'week': visits.get('week', 0), 'prev_week': _visits_prev_week(),
                         'sources': [{'source': s['source'], 'visits': s['visits']} for s in visits.get('sources', [])]},
+        'page_visits': [{k: p[k] for k in ('key', 'total', 'today', 'week', 'prev_week')}
+                        for p in get_page_visit_stats()],
         'kids_world': _kids_numbers(),
         'hurufi_apk_github_downloads': apk_github,
         'flex': _flex_numbers(),

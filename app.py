@@ -250,12 +250,16 @@ def render_public_product(product, lang):
 @app.route('/products/flex', defaults={'lang': 'ar'})
 @app.route('/en/products/flex', defaults={'lang': 'en'})
 def flex_product(lang):
+    from database import record_join_visit
+    record_join_visit('flex')
     return render_public_product('flex', lang)
 
 
 @app.route('/services/custom-websites', defaults={'lang': 'ar'})
 @app.route('/en/services/custom-websites', defaults={'lang': 'en'})
 def custom_websites_product(lang):
+    from database import record_join_visit
+    record_join_visit('websites')
     return render_public_product('custom', lang)
 
 
@@ -267,8 +271,9 @@ def super_admin():
     if not session.get('is_superadmin'):
         return redirect(url_for('super_admin_login'))
 
-    from database import get_join_visit_stats, get_app_setting
+    from database import get_join_visit_stats, get_app_setting, get_page_visit_stats
     join_visit_stats = get_join_visit_stats()
+    page_visit_stats = get_page_visit_stats()
     admin_password_changed_at = None
     admin_password_changed_raw = get_app_setting(ADMIN_PASSWORD_CHANGED_AT_SETTING, '')
     if admin_password_changed_raw:
@@ -287,6 +292,7 @@ def super_admin():
 
     return render_template('superadmin.html',
                            join_visit_stats=join_visit_stats,
+                           page_visit_stats=page_visit_stats,
                            flex_accounts=flex_accounts,
                            payment_settings=get_payment_settings(),
                            admin_password_changed_at=admin_password_changed_at,

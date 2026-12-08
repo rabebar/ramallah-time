@@ -133,7 +133,25 @@ def set_app_setting(setting_key, setting_value):
         cursor.close()
         conn.close()
 
+_BOT_MARKERS = ('bot', 'crawl', 'spider', 'slurp', 'preview', 'facebookexternalhit',
+                'headless', 'python-requests', 'curl', 'wget', 'monitor', 'uptime')
+
+
+def _is_bot_request():
+    """يتجاهل زيارات محركات البحث وبرامج الفحص الآلي حتى تبقى الأرقام لناس حقيقيين."""
+    try:
+        from flask import request, has_request_context
+        if not has_request_context():
+            return False
+        ua = (request.headers.get('User-Agent') or '').lower()
+        return (not ua) or any(m in ua for m in _BOT_MARKERS)
+    except Exception:
+        return False
+
+
 def record_join_visit(source='join'):
+    if _is_bot_request():
+        return
     conn = None
     try:
         conn = get_db_connection()
@@ -146,20 +164,24 @@ def record_join_visit(source='join'):
         if conn:
             conn.close()
 
+_HOME_FILTER = "COALESCE(source, 'join') IN ('home', 'join')"
+
+
 def get_join_visit_stats():
     conn = None
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) as total FROM join_page_visits")
+        cursor.execute(f"SELECT COUNT(*) as total FROM join_page_visits WHERE {_HOME_FILTER}")
         total = cursor.fetchone()['total']
-        cursor.execute("SELECT COUNT(*) as today FROM join_page_visits WHERE visited_at::date = CURRENT_DATE")
+        cursor.execute(f"SELECT COUNT(*) as today FROM join_page_visits WHERE {_HOME_FILTER} AND visited_at::date = CURRENT_DATE")
         today = cursor.fetchone()['today']
-        cursor.execute("SELECT COUNT(*) as week FROM join_page_visits WHERE visited_at >= NOW() - INTERVAL '7 days'")
+        cursor.execute(f"SELECT COUNT(*) as week FROM join_page_visits WHERE {_HOME_FILTER} AND visited_at >= NOW() - INTERVAL '7 days'")
         week = cursor.fetchone()['week']
-        cursor.execute("""
+        cursor.execute(f"""
             SELECT COALESCE(source, 'join') as source, COUNT(*) as visits
             FROM join_page_visits
+            WHERE {_HOME_FILTER}
             GROUP BY COALESCE(source, 'join')
             ORDER BY visits DESC
         """)
@@ -173,3 +195,45 @@ def get_join_visit_stats():
             conn.close()
 
 init_db()
+
+
+# صفحات المنتجات اللي بنعدّ زياراتها (المفتاح = source بجدول join_page_visits)
+PRODUCT_PAGES = (
+    ('flex', 'صفحة FLEX'),
+    ('kids', 'صفحة عالم الأطفال'),
+    ('websites', 'صفحة تصميم المواقع'),
+)
+
+
+def get_page_visit_stats():
+    """زيارات كل صفحة منتج: الإجمالي، اليوم، آخر 7 أيام، والأسبوع اللي قبله."""
+    empty = [{'key': k, 'label': label, 'total': 0, 'today': 0, 'week': 0, 'prev_week': 0}
+             for k, label in PRODUCT_PAGES]
+    conn = None
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT source,
+                   COUNT(*) AS total,
+                   COUNT(*) FILTER (WHERE visited_at::date = CURRENT_DATE) AS today,
+                   COUNT(*) FILTER (WHERE visited_at >= NOW() - INTERVAL '7 days') AS week,
+                   COUNT(*) FILTER (WHERE visited_at >= NOW() - INTERVAL '14 days'
+                                      AND visited_at < NOW() - INTERVAL '7 days') AS prev_week
+            FROM join_page_visits
+            WHERE source = ANY(%s)
+            GROUP BY source
+        """, ([k for k, _ in PRODUCT_PAGES],))
+        rows = {r['source']: r for r in cursor.fetchall()}
+        for item in empty:
+            r = rows.get(item['key'])
+            if r:
+                for f in ('total', 'today', 'week', 'prev_week'):
+                    item[f] = int(r[f] or 0)
+        return empty
+    except Exception as e:
+        print(f"Page visit stats error: {e}")
+        return empty
+    finally:
+        if conn:
+            conn.close()

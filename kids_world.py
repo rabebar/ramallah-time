@@ -472,6 +472,8 @@ def send_link(order_id):
 # ---------------------------------------------------------------------------
 @kids_bp.get('/kids-world')
 def kids_world_page():
+    from database import record_join_visit
+    record_join_visit('kids')
     conn = get_db_connection()
     cur = conn.cursor()
     try:
