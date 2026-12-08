@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>تسجيل الدخول | RT Studio</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png">
+    <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
+    <link rel="stylesheet" href="/static/brand/brand.css">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
@@ -53,6 +56,7 @@
             box-shadow: 0 8px 20px rgba(184, 151, 74, 0.3);
         }
 
+        .logo-img { display: block; width: 64px; height: 64px; margin: 0 auto 25px; border-radius: 16px; box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 8px 20px rgba(0,0,0,.3); }
         h2 { font-weight: 700; margin-bottom: 8px; font-size: 26px; color: var(--white); }
         p { color: rgba(255, 255, 255, 0.6); font-size: 15px; margin-bottom: 35px; }
 
@@ -98,7 +102,7 @@
 </head>
 <body>
     <div class="login-card">
-        <div class="logo-box">RT</div>
+        <img class="logo-img" src="/static/brand/rt-icon.png" alt="RT Studio" width="64" height="64">
         <h2>دخول الإدارة</h2>
         <p>مرحباً بك في لوحة التحكم العليا</p>
         

@@ -1,0 +1,14 @@
+/* RT Studio — الهوية الموحدة (الشعار في الهيدر والفوتر)
+   الألوان: كحلي #0F1B3D · تركوازي #14B8A6 */
+:root { --rt-navy: #0F1B3D; --rt-teal: #14B8A6; --rt-teal-dark: #0F766E; --rt-slate: #475569; }
+.rt-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--rt-navy); direction: ltr; }
+.rt-brand img { width: 38px; height: 38px; border-radius: 10px; display: block; flex-shrink: 0; }
+.rt-brand-text { display: flex; flex-direction: column; line-height: 1.15; text-align: left; }
+.rt-brand-name { font-family: 'Space Grotesk', 'Inter', sans-serif; font-size: 19px; font-weight: 700; letter-spacing: -0.3px; color: var(--rt-navy); }
+.rt-brand-tag { font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 500; color: var(--rt-slate); letter-spacing: .1px; white-space: nowrap; }
+.rt-footer-logo { display: block; width: 230px; max-width: 70%; height: auto; margin: 0 auto 12px; }
+@media (max-width: 560px) {
+  .rt-brand img { width: 34px; height: 34px; }
+  .rt-brand-name { font-size: 17px; }
+  .rt-brand-tag { display: none; }
+}
