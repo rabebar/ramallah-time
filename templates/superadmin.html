@@ -623,14 +623,14 @@
                 • <b>رسوم التأسيس 61$:</b> للوكيل 20$ مقطوعة، <b>ولك 41$</b>.<br>
                 • <b>كل اشتراك أو تجديد:</b> للوكيل 35%، <b>ولك 65%</b> — 3 أشهر 46$ (له 16.10$ · لك 29.90$)، 6 أشهر 91$ (له 31.85$ · لك 59.15$)، سنة 152$ (له 53.20$ · لك 98.80$).<br>
                 • <b>مثال مغسلة جديدة بسنة:</b> تدفع 213$ ← للوكيل 73.20$، ولك 139.80$.<br>
-                • حسب العقد الوكيل يستلم المبلغ من المغسلة، <b>يخصم عمولته ويحوّل لك حصتك</b>. إذا حوّل لك المبلغ كامل، تصير عمولته «مستحقة له عليك» حتى تسويها.
+                • حسب العقد الوكيل يستلم المبلغ من المغسلة، <b>يخصم عمولته ويحوّل لك حصتك</b>. أنت لا تحوّل للوكيل شيئاً. إذا فعّلت على صورة حوالة قبل وصول المبلغ، تظهر حصتك «بانتظار الوصول» حتى تكبس «وصل المبلغ».
             </div>
             {% if flex_agents %}
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:6px">
                 <div class="stat-card" style="padding:12px;border:1px solid var(--border,#e2e8f0);border-radius:12px"><small style="color:var(--text-muted)">دفعته المغاسل (كل الوكلاء)</small><div style="font-size:20px;font-weight:700">{{ '%.2f'|format(agents_totals.paid) }}$</div></div>
                 <div class="stat-card" style="padding:12px;border:1px solid #BBF7D0;background:#F0FDF4;border-radius:12px"><small style="color:var(--text-muted)">حصتك</small><div style="font-size:20px;font-weight:700;color:#15803D">{{ '%.2f'|format(agents_totals.mine) }}$</div></div>
                 <div class="stat-card" style="padding:12px;border:1px solid var(--border,#e2e8f0);border-radius:12px"><small style="color:var(--text-muted)">عمولات الوكلاء</small><div style="font-size:20px;font-weight:700">{{ '%.2f'|format(agents_totals.agent) }}$</div></div>
-                <div class="stat-card" style="padding:12px;border:1px solid #FDE68A;background:#FFFBEB;border-radius:12px"><small style="color:var(--text-muted)">عليك للوكلاء (لم تُسوَّ)</small><div style="font-size:20px;font-weight:700;color:#B45309">{{ '%.2f'|format(agents_totals.due) }}$</div></div>
+                <div class="stat-card" style="padding:12px;border:1px solid #FDE68A;background:#FFFBEB;border-radius:12px"><small style="color:var(--text-muted)">على الوكلاء لك (لم يصل بعد)</small><div style="font-size:20px;font-weight:700;color:#B45309">{{ '%.2f'|format(agents_totals.owed) }}$</div></div>
             </div>
             {% endif %}
 
@@ -646,7 +646,6 @@
                     <div class="row-actions">
                         <a class="btn-sm btn-approve" href="{{ a.wa_hello }}" target="_blank" rel="noopener">واتساب</a>
                         <a class="btn-sm" href="{{ a.wa_statement }}" target="_blank" rel="noopener">إرسال كشف العمولة</a>
-                        {% if a.due %}<form method="POST" action="/superadmin/agents/{{ a.id }}" onsubmit="return confirm('سجّل أنك حوّلت للوكيل عمولته المستحقة ({{ '%.2f'|format(a.due) }}$)؟')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="settle"><button class="btn-sm">حوّلت له عمولته</button></form>{% endif %}
                         <form method="POST" action="/superadmin/agents/{{ a.id }}" onsubmit="return confirm('{{ 'إيقاف' if a.active else 'إعادة تفعيل' }} هذا الوكيل؟')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="toggle"><button class="btn-sm btn-reject">{{ 'إيقاف' if a.active else 'إعادة تفعيل' }}</button></form>
                     </div>
                 </div>
@@ -654,7 +653,7 @@
                     <span>دفعته مغاسله: <b>{{ '%.2f'|format(a.total_paid) }}$</b></span>
                     <span style="color:#15803D">حصتك: <b>{{ '%.2f'|format(a.total_mine) }}$</b></span>
                     <span>عمولته: <b>{{ '%.2f'|format(a.total_agent) }}$</b></span>
-                    <span style="color:#B45309">عليك له: <b>{{ '%.2f'|format(a.due) }}$</b></span>
+                    <span style="color:#B45309">عليه لك (لم يصل): <b>{{ '%.2f'|format(a.owed) }}$</b></span>
                 </div>
                 <table style="margin-top:10px">
                     <thead><tr><th>مغاسله</th><th>الحالة</th><th>ينتهي</th><th></th></tr></thead>
@@ -677,7 +676,7 @@
                 {% if a.payments %}
                 <details style="margin-top:10px"><summary style="cursor:pointer"><b>سجل الدفعات ({{ a.payments|length }})</b></summary>
                 <table style="margin-top:6px">
-                    <thead><tr><th>التاريخ</th><th>البيان</th><th>دفعت المغسلة</th><th>حصتك</th><th>عمولة الوكيل</th><th>العمولة</th></tr></thead>
+                    <thead><tr><th>التاريخ</th><th>البيان</th><th>دفعت المغسلة</th><th>حصتك</th><th>عمولة الوكيل</th><th>وصول حصتك</th></tr></thead>
                     <tbody>
                     {% for p in a.payments %}
                     <tr>
@@ -686,7 +685,7 @@
                         <td>{{ '%.2f'|format(p.paid_amount) }}$</td>
                         <td style="color:#15803D"><b>{{ '%.2f'|format(p.mine) }}$</b></td>
                         <td>{{ '%.2f'|format(p.commission) }}$</td>
-                        <td>{% if p.agent_kept %}خصمها الوكيل{% elif p.settled %}سوّيتها له{% else %}<span style="color:#B45309">عليك له</span>{% endif %}</td>
+                        <td>{% if p.settled %}وصلت ✓{% else %}<form method="POST" action="/superadmin/agents/{{ a.id }}" onsubmit="return confirm('وصلتك حصتك من هذه الدفعة ({{ '%.2f'|format(p.mine) }}$)؟')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="received"><input type="hidden" name="payment_id" value="{{ p.id }}"><span style="color:#B45309">بانتظار الوصول</span> <button class="btn-sm btn-approve">وصل المبلغ</button></form>{% endif %}</td>
                     </tr>
                     {% endfor %}
                     </tbody>
@@ -699,7 +698,7 @@
                     <select name="business_id">{% for acc in agent_laundry_choices if acc.agent_id in (none, a.id) %}<option value="{{ acc.id }}">{{ acc.name }}{% if acc.agent_id is none %} (غير مربوطة){% endif %}</option>{% endfor %}</select>
                     <select name="kind"><option value="new">مغسلة جديدة (تأسيس + اشتراك)</option><option value="renew">تجديد</option></select>
                     <select name="months">{% for m,p in agent_plans.items() %}<option value="{{ m }}">{{ 'سنة' if m == 12 else m ~ ' أشهر' }} · {{ p|int }}$</option>{% endfor %}</select>
-                    <select name="received"><option value="net">وصلتني حصتي (الوكيل خصم عمولته)</option><option value="full">وصلني المبلغ كامل (عمولته عليّ)</option></select>
+                    <select name="received"><option value="arrived">وصلتني حصتي</option><option value="pending">عندي صورة الحوالة فقط — المبلغ لسا ما وصل</option></select>
                     <button class="btn-sm btn-approve">تفعيل وتسجيل الدفعة</button>
                 </form>
                 {% endif %}

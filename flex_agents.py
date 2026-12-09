@@ -99,8 +99,7 @@ def superadmin_context():
             """SELECT a.*,
                  (SELECT COALESCE(SUM(paid_amount),0) FROM agent_commissions m WHERE m.agent_id=a.id) total_paid,
                  (SELECT COALESCE(SUM(commission),0) FROM agent_commissions m WHERE m.agent_id=a.id) total_agent,
-                 (SELECT COALESCE(SUM(commission),0) FROM agent_commissions m WHERE m.agent_id=a.id AND m.settled=0) due,
-                 (SELECT COALESCE(SUM(commission),0) FROM agent_commissions m WHERE m.agent_id=a.id AND m.settled=1) settled
+                 (SELECT COALESCE(SUM(paid_amount-commission),0) FROM agent_commissions m WHERE m.agent_id=a.id AND m.settled=0) owed
                FROM agents a ORDER BY a.active DESC, a.created_at DESC""").fetchall()]
         payments = [dict(r) for r in c.execute(
             """SELECT m.*, b.name laundry FROM agent_commissions m LEFT JOIN businesses b ON b.id=m.business_id
@@ -140,13 +139,13 @@ def superadmin_context():
         a['wa_statement'] = wa_link(a['phone'],
             f"مرحباً {a['full_name']}، كشف حسابك في FLEX: مجموع ما دفعته المغاسل عن طريقك {a['total_paid']:.2f}$، "
             f"عمولتك منها {a['total_agent']:.2f}$ (20$ من كل تأسيس + 35% من كل اشتراك وتجديد)، "
-            f"وحصة RT Studio {a['total_mine']:.2f}$. عمولة مستحقة لك علينا: {a['due']:.2f}$. "
+            f"وحصة RT Studio {a['total_mine']:.2f}$. " + (f"المتبقي عليك تحويله لنا: {a['owed']:.2f}$. " if a['owed'] else "لا يوجد مبالغ متبقية عليك. ") +
             f"عدد المغاسل المسجلة عن طريقك: {len(a['laundries'])}. — RT Studio")
     totals = {
         'paid': round(sum(a['total_paid'] for a in agents), 2),
         'agent': round(sum(a['total_agent'] for a in agents), 2),
         'mine': round(sum(a['total_mine'] for a in agents), 2),
-        'due': round(sum(a['due'] for a in agents), 2),
+        'owed': round(sum(a['owed'] for a in agents), 2),
     }
     return {'flex_agents': agents, 'agents_totals': totals, 'agent_countries': COUNTRIES, 'agent_plans': PLANS,
             'agent_laundry_choices': laundries, 'agents_renew_soon': renew_soon_total}
@@ -190,10 +189,14 @@ def admin_agent_action(agent_id):
         agent = c.execute("SELECT * FROM agents WHERE id=?", (agent_id,)).fetchone()
         if not agent:
             abort(404)
-        if action == 'settle':
-            c.execute("UPDATE agent_commissions SET settled=1,settled_at=CURRENT_TIMESTAMP WHERE agent_id=? AND settled=0",
-                      (agent_id,))
-            flash(f"تم تسجيل تسوية عمولات {agent['full_name']}.", 'success')
+        if action == 'received':
+            try:
+                payment_id = int(request.form.get('payment_id', '0'))
+            except ValueError:
+                payment_id = 0
+            c.execute("UPDATE agent_commissions SET settled=1,settled_at=CURRENT_TIMESTAMP WHERE id=? AND agent_id=?",
+                      (payment_id, agent_id))
+            flash('تم تسجيل وصول حصتك من هذه الدفعة.', 'success')
         elif action == 'toggle':
             c.execute("UPDATE agents SET active=1-active WHERE id=?", (agent_id,))
             flash('تم تغيير حالة الوكيل.', 'success')
@@ -223,17 +226,18 @@ def admin_agent_action(agent_id):
                     f"{months} أشهر · {account['name']}"
             commission = payment_commission(kind, months)
             amount = payment_amount(kind, months)
-            # 'net': the agent kept his commission and sent RT Studio its share (the contract default).
-            # 'full': the agent sent the whole amount, so RT Studio owes him the commission.
-            agent_kept = 0 if request.form.get('received') == 'full' else 1
+            # The agent always collects from the laundry, keeps his commission and transfers
+            # RT Studio its share. 'settled' = RT Studio's share has arrived. Activation may
+            # happen on a transfer-receipt photo before the money lands ('pending').
+            arrived = 0 if request.form.get('received') == 'pending' else 1
             c.execute("""INSERT INTO agent_commissions(agent_id,business_id,description,paid_amount,commission,agent_kept,settled,settled_at)
-                         VALUES(?,?,?,?,?,?,?,CASE WHEN ?=1 THEN CURRENT_TIMESTAMP END)""",
-                      (agent_id, business_id, label, amount, commission, agent_kept, agent_kept, agent_kept))
+                         VALUES(?,?,?,?,?,1,?,CASE WHEN ?=1 THEN CURRENT_TIMESTAMP END)""",
+                      (agent_id, business_id, label, amount, commission, arrived, arrived))
             mine = round(amount - commission, 2)
-            if agent_kept:
-                note = f"المفروض يوصلك {mine:.2f}$ (حصتك)، والوكيل خصم عمولته {commission:.2f}$."
+            if arrived:
+                note = f"حصتك {mine:.2f}$ وصلت، والوكيل خصم عمولته {commission:.2f}$."
             else:
-                note = f"وصلك المبلغ كامل {amount:.2f}$، وصار للوكيل عليك عمولة {commission:.2f}$."
+                note = f"حصتك {mine:.2f}$ بانتظار وصول الحوالة — اكبس «وصل المبلغ» لما توصل."
             flash(f"تم تفعيل «{account['name']}» حتى {new_end:%d/%m/%Y}. {note}", 'success')
         elif action == 'unlink':
             try:

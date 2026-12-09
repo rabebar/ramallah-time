@@ -56,7 +56,7 @@ class FlexAgentsTest(unittest.TestCase):
             aid = c.execute("SELECT id FROM agents").fetchone()[0]
             self.assertEqual(c.execute("SELECT COUNT(*) FROM agents").fetchone()[0], 1)
 
-        admin.post(f"/superadmin/agents/{aid}", data={"_csrf_token": "tok", "action": "payment", "business_id": str(bid), "kind": "new", "months": "6", "received": "full"})
+        admin.post(f"/superadmin/agents/{aid}", data={"_csrf_token": "tok", "action": "payment", "business_id": str(bid), "kind": "new", "months": "6", "received": "pending"})
         admin.post(f"/superadmin/agents/{aid}", data={"_csrf_token": "tok", "action": "payment", "business_id": str(bid), "kind": "renew", "months": "3"})
         with self.flex.db() as c:
             b = c.execute("SELECT * FROM businesses WHERE id=?", (bid,)).fetchone()
@@ -73,14 +73,14 @@ class FlexAgentsTest(unittest.TestCase):
             ctx = __import__("flex_agents").superadmin_context()
         agent = ctx["flex_agents"][0]
         self.assertIn("wa.me/963900000001", agent["wa_statement"])
-        self.assertAlmostEqual(agent["due"], 51.85)
+        self.assertAlmostEqual(agent["owed"], 152 - 51.85)
         self.assertAlmostEqual(agent["total_paid"], 152 + 46)
         self.assertAlmostEqual(agent["total_mine"], 152 + 46 - 51.85 - 16.1)
 
-        admin.post(f"/superadmin/agents/{aid}", data={"_csrf_token": "tok", "action": "settle"})
+        pid = agent["payments"][-1]["id"]
+        admin.post(f"/superadmin/agents/{aid}", data={"_csrf_token": "tok", "action": "received", "payment_id": str(pid)})
         with self.flex.db() as c:
             self.assertEqual(c.execute("SELECT COUNT(*) FROM agent_commissions WHERE settled=0").fetchone()[0], 0)
-
 
 if __name__ == "__main__":
     unittest.main()
