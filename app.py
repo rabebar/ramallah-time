@@ -34,6 +34,8 @@ register_mizan(app)
 
 import kids_world
 app.register_blueprint(kids_world.kids_bp)
+import flex_agents
+app.register_blueprint(flex_agents.agents_bp)
 import stats_api  # صفحة الإحصائيات للقراءة فقط: /stats/<STATS_TOKEN>
 app.register_blueprint(stats_api.stats_bp)
 
@@ -297,6 +299,7 @@ def super_admin():
                            payment_settings=get_payment_settings(),
                            admin_password_changed_at=admin_password_changed_at,
                            **kids_world.superadmin_context(),
+                           **flex_agents.superadmin_context(),
                            now=datetime.utcnow())
 
 

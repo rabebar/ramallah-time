@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><title>لوحة الوكيل | FLEX</title>{% include '_agents_head.html' %}</head>
+<body>
+<div class="top"><div style="display:flex;align-items:center;gap:12px"><img src="/static/brand/rt-logo-white.png" alt="RT Studio"><div><b>لوحة وكيل FLEX</b><br><small>{{ agent.full_name }} · {{ agent.country }}</small></div></div>
+<form method="post" action="{{ url_for('flex_agents.agent_logout') }}"><input type="hidden" name="_csrf_token" value="{{ csrf }}"><button class="btn btn-ghost">خروج</button></form></div>
+<div class="wrap">
+{% for cat,msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+<div class="stats">
+  <div class="stat"><span>مغاسلي</span><b>{{ laundries|length }}</b></div>
+  <div class="stat"><span>فعّالة</span><b>{{ laundries|selectattr('subscription_status','equalto','active')|list|length }}</b></div>
+  <div class="stat"><span>عمولتي المستحقة</span><b>{{ '%.2f'|format(total - settled) }}$</b></div>
+  <div class="stat"><span>عمولات تمت تسويتها</span><b>{{ '%.2f'|format(settled) }}$</b></div>
+</div>
+<div class="rule">التفعيل والتجديد يتمّان من RT Studio فقط، بعد استلام المبلغ أو صورة الحوالة. عمولتك: {{ setup_commission|int }}$ من رسوم التأسيس + {{ rate }}% من كل اشتراك وتجديد.</div>
+<br>
+<div class="card"><h2>مغاسلي</h2>
+<table><tr><th>المغسلة</th><th>الحالة</th><th>ينتهي الاشتراك</th></tr>
+{% for l in laundries %}<tr><td><b>{{ l.name }}</b><div class="muted" dir="ltr" style="text-align:right">{{ l.phone or '' }}</div></td>
+<td>{% if l.subscription_status=='active' and (l.days_left is none or l.days_left>14) %}<span class="badge b-ok">فعّال</span>
+{% elif l.subscription_status=='active' %}<span class="badge b-warn">يحتاج تجديد خلال {{ l.days_left }} يوم</span>
+{% else %}<span class="badge b-bad">{{ {'expired':'منتهي','suspended':'موقوف','pending':'بانتظار التفعيل'}.get(l.subscription_status, l.subscription_status) }}</span>{% endif %}</td>
+<td>{% if l.subscription_end %}{{ l.subscription_end[8:10] }}/{{ l.subscription_end[5:7] }}/{{ l.subscription_end[:4] }}{% else %}—{% endif %}</td></tr>
+{% else %}<tr><td colspan="3" class="muted">لا توجد مغاسل بعد. أول مغسلة تُضاف هنا بعد موافقة RT Studio على طلبها.</td></tr>{% endfor %}
+</table></div>
+
+<div class="card"><h2>طلب تفعيل أو تجديد</h2>
+<form method="post" action="{{ url_for('flex_agents.agent_new_request') }}" enctype="multipart/form-data">
+<input type="hidden" name="_csrf_token" value="{{ csrf }}">
+<div class="grid2">
+<div><label>نوع الطلب</label><select name="kind" id="kind" onchange="toggleKind()"><option value="new">مغسلة جديدة (تأسيس + اشتراك)</option><option value="renew">تجديد مغسلة من مغاسلي</option></select></div>
+<div><label>الباقة</label><select name="months" id="months" onchange="price()">{% for m,p in plans.items() %}<option value="{{ m }}" data-p="{{ p }}">{{ 'سنة' if m==12 else m ~ ' أشهر' }} · {{ p|int }}$</option>{% endfor %}</select></div>
+</div>
+<div id="newBox" class="grid2">
+<div><label>اسم المغسلة</label><input name="laundry_name"></div>
+<div><label>رقم الهاتف الذي سجّلت به المغسلة في FLEX (مع مفتاح الدولة)</label><input name="laundry_phone" dir="ltr" placeholder="9639xxxxxxxx"></div>
+</div>
+<div id="renewBox" style="display:none"><label>المغسلة</label><select name="business_id">{% for l in laundries %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}</select></div>
+<div class="grid2">
+<div><label>صورة الحوالة (إجباري)</label><input type="file" name="receipt" accept="image/*,application/pdf" required></div>
+<div><label>ملاحظة (اختياري)</label><input name="note" maxlength="500"></div>
+</div>
+<p class="muted" id="total"></p>
+<button class="btn">إرسال الطلب</button>
+</form>
+<p class="muted">قبل طلب مغسلة جديدة: تسجّل المغسلة حسابها من <b dir="ltr">rtstudio.store/flex/register</b>.</p></div>
+
+<div class="card"><h2>طلباتي</h2>
+<table><tr><th>#</th><th>المغسلة</th><th>الطلب</th><th>المبلغ</th><th>الحالة</th></tr>
+{% for r in requests %}<tr><td>{{ r.id }}</td><td>{{ r.laundry or '—' }}</td><td>{{ 'جديدة' if r.kind=='new' else 'تجديد' }} · {{ r.months }} أشهر</td><td>{{ '%.2f'|format(r.amount) }}$</td>
+<td>{% if r.status=='approved' %}<span class="badge b-ok">تم التفعيل</span>{% elif r.status=='pending' %}<span class="badge b-warn">بانتظار RT Studio</span>{% else %}<span class="badge b-bad">مرفوض</span>{% if r.admin_note %}<div class="muted">{{ r.admin_note }}</div>{% endif %}{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">لا توجد طلبات بعد.</td></tr>{% endfor %}</table></div>
+
+<div class="card"><h2>كشف العمولات</h2>
+<table><tr><th>التاريخ</th><th>البيان</th><th>المدفوع</th><th>عمولتي</th><th>الحالة</th></tr>
+{% for c in commissions %}<tr><td>{{ c.created_at[8:10] }}/{{ c.created_at[5:7] }}/{{ c.created_at[:4] }}</td><td>{{ c.description }}</td><td>{{ '%.2f'|format(c.paid_amount) }}$</td><td><b>{{ '%.2f'|format(c.commission) }}$</b></td><td>{{ 'تمت التسوية' if c.settled else 'مستحقة' }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">لا توجد عمولات بعد.</td></tr>{% endfor %}</table></div>
+
+<details class="card"><summary><b>تغيير كلمة المرور</b></summary>
+<form method="post" action="{{ url_for('flex_agents.agent_change_password') }}"><input type="hidden" name="_csrf_token" value="{{ csrf }}">
+<label>الحالية</label><input type="password" name="current" required><label>الجديدة (8 أحرف على الأقل)</label><input type="password" name="new" required><label>تأكيد الجديدة</label><input type="password" name="confirm" required><br><br><button class="btn">حفظ</button></form></details>
+</div>
+<script>
+const setup={{ setup_price }},sc={{ setup_commission }},rate={{ rate }}/100;
+function toggleKind(){const n=document.getElementById('kind').value==='new';document.getElementById('newBox').style.display=n?'':'none';document.getElementById('renewBox').style.display=n?'none':'';price()}
+function price(){const o=document.getElementById('months').selectedOptions[0],p=+o.dataset.p,n=document.getElementById('kind').value==='new';const t=p+(n?setup:0),c=p*rate+(n?sc:0);document.getElementById('total').textContent=`المبلغ المطلوب من المغسلة: ${t.toFixed(2)}$ · عمولتك: ${c.toFixed(2)}$`}
+price();
+</script>
+</body></html>
