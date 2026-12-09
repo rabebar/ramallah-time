@@ -1,7 +1,5 @@
 import importlib
-import io
 import os
-import re
 import sys
 import tempfile
 import unittest
@@ -40,64 +38,41 @@ class FlexAgentsTest(unittest.TestCase):
             s["superadmin_session_version"] = 1
         return client
 
-    def csrf(self, client, path):
-        html = client.get(path).get_data(as_text=True)
-        return re.search(r'name="_csrf_token" value="([^"]+)"', html).group(1)
-
-    def test_full_agent_flow(self):
-        # a laundry registers itself (pending)
+    def test_admin_only_flow(self):
         with self.flex.db() as c:
             bid = c.execute("INSERT INTO businesses(name,phone,subscription_status,setup_paid) VALUES('مغسلة التل','+963951000111','pending',0)").lastrowid
-            c.execute("INSERT INTO users(business_id,full_name,phone,password_hash) VALUES(?,?,?,?)", (bid, 'صاحب', '+963951000111', 'x'))
+
+        # no public agent pages at all
+        public = self.m.app.test_client()
+        self.assertEqual(public.get("/agents").status_code, 404)
+        self.assertEqual(public.get("/agents/login").status_code, 404)
+        self.assertEqual(public.post("/superadmin/agents", data={"full_name": "x"}).status_code, 403)
 
         admin = self.admin()
-        r = admin.post("/superadmin/agents", data={"_csrf_token": "tok", "full_name": "وكيل سوريا", "phone": "00963900000001", "country": "سوريا", "id_number": "123"})
-        self.assertEqual(r.status_code, 302)
-        with admin.session_transaction() as s:
-            msg = s["_flashes"][-1][1]
-        password = msg.rsplit(": ", 1)[1]
-
-        # agent cannot reach portal without login; wrong password fails
-        agent = self.m.app.test_client()
-        self.assertIn("/agents/login", agent.get("/agents").headers["Location"])
-        tok = self.csrf(agent, "/agents/login")
-        agent.post("/agents/login", data={"_csrf_token": tok, "phone": "963900000001", "password": "wrong"})
-        self.assertIn("/agents/login", agent.get("/agents").headers["Location"])
-        agent.post("/agents/login", data={"_csrf_token": tok, "phone": "963900000001", "password": password})
-        page = agent.get("/agents")
-        self.assertEqual(page.status_code, 200)
-
-        # request without receipt is refused; with receipt goes pending
-        tok = self.csrf(agent, "/agents")
-        agent.post("/agents/requests", data={"_csrf_token": tok, "kind": "new", "months": "6", "laundry_name": "مغسلة التل", "laundry_phone": "963951000111"})
-        agent.post("/agents/requests", data={"_csrf_token": tok, "kind": "new", "months": "6", "laundry_name": "مغسلة التل", "laundry_phone": "963951000111",
-                                             "receipt": (io.BytesIO(b"\x89PNGfake"), "r.png", "image/png")}, content_type="multipart/form-data")
+        admin.post("/superadmin/agents", data={"_csrf_token": "tok", "full_name": "وكيل سوريا", "phone": "00963900000001", "country": "سوريا", "id_number": "123"})
+        # admin request without CSRF is refused
+        self.assertEqual(admin.post("/superadmin/agents", data={"full_name": "y", "phone": "1234567890", "country": "سوريا"}).status_code, 403)
         with self.flex.db() as c:
-            reqs = c.execute("SELECT * FROM agent_requests").fetchall()
-            self.assertEqual(len(reqs), 1)
-            self.assertEqual(reqs[0]["status"], "pending")
-            self.assertEqual(reqs[0]["amount"], 152.0)
-            # nothing activated by the agent
-            self.assertEqual(c.execute("SELECT subscription_status FROM businesses WHERE id=?", (bid,)).fetchone()[0], "pending")
+            aid = c.execute("SELECT id FROM agents").fetchone()[0]
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM agents").fetchone()[0], 1)
 
-        # agent cannot open admin endpoints
-        self.assertEqual(agent.post(f"/superadmin/agent-requests/{reqs[0]['id']}", data={"action": "approve"}).status_code, 403)
-        self.assertEqual(agent.get(f"/superadmin/agent-requests/{reqs[0]['id']}/receipt").status_code, 403)
-
-        # admin sees receipt and approves
-        self.assertEqual(admin.get(f"/superadmin/agent-requests/{reqs[0]['id']}/receipt").data, b"\x89PNGfake")
-        admin.post(f"/superadmin/agent-requests/{reqs[0]['id']}", data={"_csrf_token": "tok", "action": "approve"})
+        admin.post(f"/superadmin/agents/{aid}", data={"_csrf_token": "tok", "action": "payment", "business_id": str(bid), "kind": "new", "months": "6"})
         with self.flex.db() as c:
             b = c.execute("SELECT * FROM businesses WHERE id=?", (bid,)).fetchone()
             self.assertEqual(b["subscription_status"], "active")
-            com = c.execute("SELECT commission FROM agent_commissions").fetchone()[0]
-            self.assertAlmostEqual(com, 20 + 91 * 0.35)
-        page = agent.get("/agents").get_data(as_text=True)
-        self.assertIn("مغسلة التل", page)
-        self.assertIn("51.85$", page)
+            self.assertEqual(b["agent_id"], aid)
+            self.assertAlmostEqual(c.execute("SELECT commission FROM agent_commissions").fetchone()[0], 20 + 91 * 0.35)
 
-        # settle
-        aid = b["agent_id"]
+        with admin.session_transaction():
+            pass
+        import flask
+        with self.m.app.test_request_context():
+            flask.session["is_superadmin"] = True
+            ctx = __import__("flex_agents").superadmin_context()
+        agent = ctx["flex_agents"][0]
+        self.assertIn("wa.me/963900000001", agent["wa_statement"])
+        self.assertAlmostEqual(agent["due"], 51.85)
+
         admin.post(f"/superadmin/agents/{aid}", data={"_csrf_token": "tok", "action": "settle"})
         with self.flex.db() as c:
             self.assertEqual(c.execute("SELECT settled FROM agent_commissions").fetchone()[0], 1)

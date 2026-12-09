@@ -422,7 +422,7 @@
             <a href="#flex-agents" class="nav-item" data-panel-link="agents">
                 <i data-lucide="handshake"></i>
                 <span>وكلاء FLEX</span>
-                {% if agent_requests %}<b class="nav-count">{{ agent_requests|length }}</b>{% endif %}
+                {% if agents_renew_soon %}<b class="nav-count">{{ agents_renew_soon }}</b>{% endif %}
             </a>
             <a href="#site-visits" class="nav-item" data-panel-link="visits">
                 <i data-lucide="mouse-pointer-click"></i>
@@ -617,67 +617,67 @@
 
         <section class="table-container admin-panel" data-admin-panel="agents" id="flex-agents">
             <div class="table-title">وكلاء FLEX</div>
-            <div class="logs-toolbar"><p>عمولة الوكيل: 20$ من التأسيس + 35% من كل اشتراك وتجديد. الوكيل لا يفعّل شيئاً — الموافقة هنا هي التفعيل.</p><a class="logs-copy" href="/agents/login" target="_blank">صفحة دخول الوكلاء</a></div>
+            <div class="logs-toolbar"><p>للإدارة فقط — الوكلاء ليس لهم أي دخول للموقع. عمولة الوكيل: 20$ من التأسيس + 35% من كل اشتراك وتجديد. سجّل الدفعة هنا فقط بعد وصول المبلغ أو صورة الحوالة.{% if agents_renew_soon %} · <strong>{{ agents_renew_soon }} مغسلة تحتاج تجديد</strong>{% endif %}</p></div>
 
-            <h3 style="margin:14px 0 8px">طلبات بانتظار قرارك</h3>
-            <table>
-                <thead><tr><th>#</th><th>الوكيل</th><th>المغسلة</th><th>الطلب</th><th>المبلغ / العمولة</th><th>الحوالة</th><th>القرار</th></tr></thead>
-                <tbody>
-                {% for r in agent_requests %}
-                <tr>
-                    <td>{{ r.id }}</td>
-                    <td><strong>{{ r.agent_name }}</strong><small style="display:block;color:var(--text-muted);">{{ r.country }}</small></td>
-                    <td>{% if r.kind == 'new' %}<strong>{{ r.laundry_name }}</strong><small style="display:block;color:var(--text-muted);direction:ltr;text-align:right;">+{{ r.laundry_phone }}</small>{% else %}<strong>{{ r.business_name }}</strong>{% endif %}{% if r.note %}<small style="display:block;color:var(--text-muted);">{{ r.note }}</small>{% endif %}</td>
-                    <td>{{ 'جديدة + تأسيس' if r.kind == 'new' else 'تجديد' }} · {{ r.months }} أشهر</td>
-                    <td>{{ '%.2f'|format(r.amount) }}$<small style="display:block;color:var(--text-muted);">للوكيل {{ '%.2f'|format(r.commission) }}$</small></td>
-                    <td><a class="btn-sm" href="/superadmin/agent-requests/{{ r.id }}/receipt" target="_blank">عرض الحوالة</a></td>
-                    <td><div class="row-actions">
-                        <form method="POST" action="/superadmin/agent-requests/{{ r.id }}" onsubmit="return confirm('تأكدت من وصول المبلغ؟ سيتم تفعيل المغسلة وتسجيل عمولة الوكيل.')">
-                            <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="approve">
-                            <button class="btn-sm btn-approve">تفعيل</button></form>
-                        <form method="POST" action="/superadmin/agent-requests/{{ r.id }}">
-                            <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="reject">
-                            <input name="admin_note" placeholder="سبب الرفض" style="width:120px">
-                            <button class="btn-sm btn-reject">رفض</button></form>
-                    </div></td>
-                </tr>
-                {% else %}
-                <tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted);">لا توجد طلبات جديدة.</td></tr>
-                {% endfor %}
-                </tbody>
-            </table>
-
-            <h3 style="margin:22px 0 8px">الوكلاء</h3>
-            <table>
-                <thead><tr><th>الوكيل</th><th>الدولة</th><th>المغاسل</th><th>عمولة مستحقة</th><th>تمت تسويتها</th><th>الإجراءات</th></tr></thead>
-                <tbody>
-                {% for a in flex_agents %}
-                <tr>
-                    <td><strong>{{ a.full_name }}</strong><small style="display:block;color:var(--text-muted);direction:ltr;text-align:right;">+{{ a.phone }}</small>{% if a.id_number %}<small style="display:block;color:var(--text-muted);">هوية: {{ a.id_number }}</small>{% endif %}{% if not a.active %}<span class="badge badge-pending">موقوف</span>{% endif %}</td>
-                    <td>{{ a.country }}</td><td>{{ a.laundries }}</td>
-                    <td><strong>{{ '%.2f'|format(a.due) }}$</strong></td><td>{{ '%.2f'|format(a.settled) }}$</td>
-                    <td><div class="row-actions">
-                        {% if a.due %}<form method="POST" action="/superadmin/agents/{{ a.id }}" onsubmit="return confirm('تسجيل أن عمولات هذا الوكيل المستحقة تمت تسويتها؟')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="settle"><button class="btn-sm btn-approve">تمت التسوية</button></form>{% endif %}
-                        <form method="POST" action="/superadmin/agents/{{ a.id }}"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="link">
-                            <select name="business_id">{% for acc in flex_accounts %}<option value="{{ acc.id }}">{{ acc.name }}</option>{% endfor %}</select><button class="btn-sm">ربط مغسلة</button></form>
-                        <form method="POST" action="/superadmin/agents/{{ a.id }}" onsubmit="return confirm('إنشاء كلمة مرور مؤقتة جديدة للوكيل؟')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="reset_password"><button class="btn-sm">كلمة مرور مؤقتة</button></form>
-                        <form method="POST" action="/superadmin/agents/{{ a.id }}"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="toggle"><button class="btn-sm btn-reject">{{ 'إيقاف' if a.active else 'إعادة تفعيل' }}</button></form>
-                    </div></td>
-                </tr>
-                {% else %}
-                <tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">لا يوجد وكلاء بعد.</td></tr>
-                {% endfor %}
-                </tbody>
-            </table>
+            {% for a in flex_agents %}
+            <div style="border:1px solid var(--border,#e2e8f0);border-radius:14px;padding:14px;margin:12px 0;{% if not a.active %}opacity:.6;{% endif %}">
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+                    <div>
+                        <strong style="font-size:16px">{{ a.full_name }}</strong> · {{ a.country }}{% if not a.active %} <span class="badge badge-pending">موقوف</span>{% endif %}
+                        <small style="display:block;color:var(--text-muted);direction:ltr;text-align:right;">+{{ a.phone }}</small>
+                        {% if a.id_number %}<small style="display:block;color:var(--text-muted);">هوية/إقامة: {{ a.id_number }}</small>{% endif %}
+                        {% if a.note %}<small style="display:block;color:var(--text-muted);">{{ a.note }}</small>{% endif %}
+                    </div>
+                    <div style="text-align:center"><small style="color:var(--text-muted)">مستحق له</small><div style="font-size:20px;font-weight:700">{{ '%.2f'|format(a.due) }}$</div><small style="color:var(--text-muted)">سُوّي {{ '%.2f'|format(a.settled) }}$</small></div>
+                    <div class="row-actions">
+                        <a class="btn-sm btn-approve" href="{{ a.wa_hello }}" target="_blank" rel="noopener">واتساب</a>
+                        <a class="btn-sm" href="{{ a.wa_statement }}" target="_blank" rel="noopener">إرسال كشف العمولة</a>
+                        {% if a.due %}<form method="POST" action="/superadmin/agents/{{ a.id }}" onsubmit="return confirm('تسجيل أن عمولات هذا الوكيل المستحقة ({{ '%.2f'|format(a.due) }}$) تمت تسويتها؟')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="settle"><button class="btn-sm">تمت التسوية</button></form>{% endif %}
+                        <form method="POST" action="/superadmin/agents/{{ a.id }}" onsubmit="return confirm('{{ 'إيقاف' if a.active else 'إعادة تفعيل' }} هذا الوكيل؟')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="toggle"><button class="btn-sm btn-reject">{{ 'إيقاف' if a.active else 'إعادة تفعيل' }}</button></form>
+                    </div>
+                </div>
+                <table style="margin-top:10px">
+                    <thead><tr><th>مغاسله</th><th>الحالة</th><th>ينتهي</th><th></th></tr></thead>
+                    <tbody>
+                    {% for l in a.laundries %}
+                    <tr>
+                        <td><strong>{{ l.name }}</strong></td>
+                        <td>{% if not l.renew_soon %}<span class="badge badge-active">فعّال</span>{% elif l.subscription_status == 'active' %}<span class="badge badge-pending">ينتهي خلال {{ l.days_left }} يوم</span>{% else %}<span class="badge badge-pending">{{ {'expired':'منتهي','suspended':'موقوف','pending':'بانتظار التفعيل'}.get(l.subscription_status, l.subscription_status) }}</span>{% endif %}</td>
+                        <td>{% if l.subscription_end %}{{ l.subscription_end[8:10] }}/{{ l.subscription_end[5:7] }}/{{ l.subscription_end[:4] }}{% else %}—{% endif %}</td>
+                        <td><div class="row-actions">
+                            {% if l.wa_renew %}<a class="btn-sm btn-approve" href="{{ l.wa_renew }}" target="_blank" rel="noopener">تذكير الوكيل بالتجديد</a>{% endif %}
+                            <form method="POST" action="/superadmin/agents/{{ a.id }}" onsubmit="return confirm('فك ربط هذه المغسلة عن الوكيل؟')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="unlink"><input type="hidden" name="business_id" value="{{ l.id }}"><button class="btn-sm">فك الربط</button></form>
+                        </div></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" style="color:var(--text-muted)">لا توجد مغاسل لهذا الوكيل بعد.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                {% if a.active %}
+                <form method="POST" action="/superadmin/agents/{{ a.id }}" class="row-actions" style="flex-wrap:wrap;gap:8px;margin-top:10px" onsubmit="return confirm('تأكدت من وصول المبلغ أو صورة الحوالة؟ سيتم تفعيل المغسلة وتسجيل عمولة الوكيل.')">
+                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="payment">
+                    <strong style="align-self:center">تسجيل دفعة وصلت عن طريقه:</strong>
+                    <select name="business_id">{% for acc in agent_laundry_choices if acc.agent_id in (none, a.id) %}<option value="{{ acc.id }}">{{ acc.name }}{% if acc.agent_id is none %} (غير مربوطة){% endif %}</option>{% endfor %}</select>
+                    <select name="kind"><option value="new">مغسلة جديدة (تأسيس + اشتراك)</option><option value="renew">تجديد</option></select>
+                    <select name="months">{% for m,p in agent_plans.items() %}<option value="{{ m }}">{{ 'سنة' if m == 12 else m ~ ' أشهر' }} · {{ p|int }}$</option>{% endfor %}</select>
+                    <button class="btn-sm btn-approve">تفعيل وتسجيل العمولة</button>
+                </form>
+                {% endif %}
+            </div>
+            {% else %}
+            <p style="text-align:center;padding:24px;color:var(--text-muted);">لا يوجد وكلاء بعد.</p>
+            {% endfor %}
 
             <h3 style="margin:22px 0 8px">إضافة وكيل (بعد توقيع العقد واستلام الهوية/الإقامة)</h3>
             <form method="POST" action="/superadmin/agents" class="row-actions" style="flex-wrap:wrap;gap:8px">
                 <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                 <input name="full_name" placeholder="الاسم الرباعي" style="min-width:190px" required>
-                <input name="phone" placeholder="الهاتف مع مفتاح الدولة 9639..." style="min-width:190px" dir="ltr" required>
+                <input name="phone" placeholder="واتساب مع مفتاح الدولة 9639..." dir="ltr" style="min-width:190px" required>
                 <select name="country">{% for c in agent_countries %}<option>{{ c }}</option>{% endfor %}</select>
-                <input name="id_number" placeholder="رقم الهوية / الإقامة" style="min-width:190px">
-                <button class="btn-sm btn-approve">إنشاء حساب الوكيل</button>
+                <input name="id_number" placeholder="رقم الهوية / الإقامة" style="min-width:170px">
+                <input name="note" placeholder="ملاحظة (مثلاً: يحوّل عبر وكيل الأردن)" style="min-width:240px">
+                <button class="btn-sm btn-approve">إضافة الوكيل</button>
             </form>
         </section>
 
