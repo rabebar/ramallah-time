@@ -56,12 +56,14 @@ class FlexAgentsTest(unittest.TestCase):
             aid = c.execute("SELECT id FROM agents").fetchone()[0]
             self.assertEqual(c.execute("SELECT COUNT(*) FROM agents").fetchone()[0], 1)
 
-        admin.post(f"/superadmin/agents/{aid}", data={"_csrf_token": "tok", "action": "payment", "business_id": str(bid), "kind": "new", "months": "6"})
+        admin.post(f"/superadmin/agents/{aid}", data={"_csrf_token": "tok", "action": "payment", "business_id": str(bid), "kind": "new", "months": "6", "received": "full"})
+        admin.post(f"/superadmin/agents/{aid}", data={"_csrf_token": "tok", "action": "payment", "business_id": str(bid), "kind": "renew", "months": "3"})
         with self.flex.db() as c:
             b = c.execute("SELECT * FROM businesses WHERE id=?", (bid,)).fetchone()
             self.assertEqual(b["subscription_status"], "active")
             self.assertEqual(b["agent_id"], aid)
-            self.assertAlmostEqual(c.execute("SELECT commission FROM agent_commissions").fetchone()[0], 20 + 91 * 0.35)
+            rows = c.execute("SELECT commission,settled FROM agent_commissions ORDER BY id").fetchall()
+            self.assertAlmostEqual(rows[0][0], 20 + 91 * 0.35); self.assertEqual(rows[0][1], 0); self.assertEqual(rows[1][1], 1)
 
         with admin.session_transaction():
             pass
@@ -72,10 +74,12 @@ class FlexAgentsTest(unittest.TestCase):
         agent = ctx["flex_agents"][0]
         self.assertIn("wa.me/963900000001", agent["wa_statement"])
         self.assertAlmostEqual(agent["due"], 51.85)
+        self.assertAlmostEqual(agent["total_paid"], 152 + 46)
+        self.assertAlmostEqual(agent["total_mine"], 152 + 46 - 51.85 - 16.1)
 
         admin.post(f"/superadmin/agents/{aid}", data={"_csrf_token": "tok", "action": "settle"})
         with self.flex.db() as c:
-            self.assertEqual(c.execute("SELECT settled FROM agent_commissions").fetchone()[0], 1)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM agent_commissions WHERE settled=0").fetchone()[0], 0)
 
 
 if __name__ == "__main__":

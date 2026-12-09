@@ -48,11 +48,15 @@ def ensure_tables():
             description TEXT NOT NULL,
             paid_amount REAL NOT NULL,
             commission REAL NOT NULL,
+            agent_kept INTEGER NOT NULL DEFAULT 1,
             settled INTEGER NOT NULL DEFAULT 0,
             settled_at TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         """)
+        mcols = {r['name'] for r in c.execute("PRAGMA table_info(agent_commissions)").fetchall()}
+        if 'agent_kept' not in mcols:
+            c.execute("ALTER TABLE agent_commissions ADD COLUMN agent_kept INTEGER NOT NULL DEFAULT 1")
         cols = {r['name'] for r in c.execute("PRAGMA table_info(businesses)").fetchall()}
         if 'agent_id' not in cols:
             c.execute("ALTER TABLE businesses ADD COLUMN agent_id INTEGER")
@@ -93,13 +97,22 @@ def superadmin_context():
     with flex_db() as c:
         agents = [dict(r) for r in c.execute(
             """SELECT a.*,
+                 (SELECT COALESCE(SUM(paid_amount),0) FROM agent_commissions m WHERE m.agent_id=a.id) total_paid,
+                 (SELECT COALESCE(SUM(commission),0) FROM agent_commissions m WHERE m.agent_id=a.id) total_agent,
                  (SELECT COALESCE(SUM(commission),0) FROM agent_commissions m WHERE m.agent_id=a.id AND m.settled=0) due,
                  (SELECT COALESCE(SUM(commission),0) FROM agent_commissions m WHERE m.agent_id=a.id AND m.settled=1) settled
                FROM agents a ORDER BY a.active DESC, a.created_at DESC""").fetchall()]
+        payments = [dict(r) for r in c.execute(
+            """SELECT m.*, b.name laundry FROM agent_commissions m LEFT JOIN businesses b ON b.id=m.business_id
+               ORDER BY m.id DESC""").fetchall()]
         laundries = [dict(r) for r in c.execute(
             "SELECT id,name,agent_id,subscription_status,subscription_end FROM businesses ORDER BY name").fetchall()]
     renew_soon_total = 0
     for a in agents:
+        a['total_mine'] = round(a['total_paid'] - a['total_agent'], 2)
+        a['payments'] = [p for p in payments if p['agent_id'] == a['id']][:30]
+        for p in a['payments']:
+            p['mine'] = round(p['paid_amount'] - p['commission'], 2)
         a['laundries'] = []
         for l in laundries:
             if l['agent_id'] != a['id']:
@@ -125,9 +138,17 @@ def superadmin_context():
             a['laundries'].append(l)
         a['wa_hello'] = wa_link(a['phone'], f"مرحباً {a['full_name']}، معك RT Studio بخصوص وكالة FLEX.")
         a['wa_statement'] = wa_link(a['phone'],
-            f"مرحباً {a['full_name']}، كشف عمولتك في FLEX: المستحق حالياً {a['due']:.2f}$، "
-            f"وما تمت تسويته {a['settled']:.2f}$. عدد المغاسل المسجلة عن طريقك: {len(a['laundries'])}. — RT Studio")
-    return {'flex_agents': agents, 'agent_countries': COUNTRIES, 'agent_plans': PLANS,
+            f"مرحباً {a['full_name']}، كشف حسابك في FLEX: مجموع ما دفعته المغاسل عن طريقك {a['total_paid']:.2f}$، "
+            f"عمولتك منها {a['total_agent']:.2f}$ (20$ من كل تأسيس + 35% من كل اشتراك وتجديد)، "
+            f"وحصة RT Studio {a['total_mine']:.2f}$. عمولة مستحقة لك علينا: {a['due']:.2f}$. "
+            f"عدد المغاسل المسجلة عن طريقك: {len(a['laundries'])}. — RT Studio")
+    totals = {
+        'paid': round(sum(a['total_paid'] for a in agents), 2),
+        'agent': round(sum(a['total_agent'] for a in agents), 2),
+        'mine': round(sum(a['total_mine'] for a in agents), 2),
+        'due': round(sum(a['due'] for a in agents), 2),
+    }
+    return {'flex_agents': agents, 'agents_totals': totals, 'agent_countries': COUNTRIES, 'agent_plans': PLANS,
             'agent_laundry_choices': laundries, 'agents_renew_soon': renew_soon_total}
 
 
@@ -201,10 +222,19 @@ def admin_agent_action(agent_id):
             label = ('مغسلة جديدة: تأسيس + ' if kind == 'new' else 'تجديد: ') + \
                     f"{months} أشهر · {account['name']}"
             commission = payment_commission(kind, months)
-            c.execute("""INSERT INTO agent_commissions(agent_id,business_id,description,paid_amount,commission)
-                         VALUES(?,?,?,?,?)""",
-                      (agent_id, business_id, label, payment_amount(kind, months), commission))
-            flash(f"تم تفعيل «{account['name']}» حتى {new_end:%d/%m/%Y}، وسُجّلت للوكيل عمولة {commission:.2f}$.", 'success')
+            amount = payment_amount(kind, months)
+            # 'net': the agent kept his commission and sent RT Studio its share (the contract default).
+            # 'full': the agent sent the whole amount, so RT Studio owes him the commission.
+            agent_kept = 0 if request.form.get('received') == 'full' else 1
+            c.execute("""INSERT INTO agent_commissions(agent_id,business_id,description,paid_amount,commission,agent_kept,settled,settled_at)
+                         VALUES(?,?,?,?,?,?,?,CASE WHEN ?=1 THEN CURRENT_TIMESTAMP END)""",
+                      (agent_id, business_id, label, amount, commission, agent_kept, agent_kept, agent_kept))
+            mine = round(amount - commission, 2)
+            if agent_kept:
+                note = f"المفروض يوصلك {mine:.2f}$ (حصتك)، والوكيل خصم عمولته {commission:.2f}$."
+            else:
+                note = f"وصلك المبلغ كامل {amount:.2f}$، وصار للوكيل عليك عمولة {commission:.2f}$."
+            flash(f"تم تفعيل «{account['name']}» حتى {new_end:%d/%m/%Y}. {note}", 'success')
         elif action == 'unlink':
             try:
                 business_id = int(request.form.get('business_id', '0'))
