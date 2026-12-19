@@ -9,9 +9,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='business.css') }}">
-  {# Phones only (small touch screen). Laptops never match, so nothing below changes for them. #}
+  {# Phones only (small touch screen). Laptops never match it. #}
   <link rel="stylesheet" href="{{ url_for('static', filename='mobile.css') }}" media="screen and (max-width: 700px) and (pointer: coarse)">
-  <script>if(matchMedia('(max-width: 700px) and (pointer: coarse)').matches)document.documentElement.classList.add('m')</script>
+  {# Every other screen: the same clear style for laptops. Screen only, so printed invoices keep their own look. #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='desktop.css') }}" media="screen">
+  <script>document.documentElement.classList.add(matchMedia('(max-width: 700px) and (pointer: coarse)').matches?'m':'d')</script>
   {% if business.printer_type in ['80','58'] %}<style>@page { size: auto; margin: 2mm; } @media print { html { width: auto; } body { width: {{ '72' if business.printer_type == '80' else '48' }}mm; margin: 0 auto 0 0; } }</style>{% endif %}
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
   <meta name="theme-color" content="#269fc2">
@@ -39,6 +41,7 @@
   </main>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
   <script src="{{ url_for('static', filename='mobile.js') }}" data-page="{{ request.endpoint }}" data-new-customer="{{ url_for('customers', new=1) }}"></script>
+  <script src="{{ url_for('static', filename='desktop.js') }}" data-page="{{ request.endpoint }}" data-new-customer="{{ url_for('customers', new=1) }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

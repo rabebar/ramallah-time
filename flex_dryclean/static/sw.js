@@ -1,5 +1,5 @@
-const CACHE='flex-shell-v40';
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(['./static/app.css','./static/business.css','./static/app.js','./static/mobile.css','./static/mobile.js']))));
+const CACHE='flex-shell-v41';
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(['./static/app.css','./static/business.css','./static/app.js','./static/mobile.css','./static/mobile.js','./static/desktop.css','./static/desktop.js']))));
 self.addEventListener('activate',event=>event.waitUntil(Promise.all([caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))),self.clients.claim()])));
 self.addEventListener('fetch',event=>{if(event.request.method==='GET'&&new URL(event.request.url).origin===location.origin){event.respondWith(fetch(event.request).catch(()=>caches.match(event.request)))}});
 self.addEventListener('notificationclick',event=>{
