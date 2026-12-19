@@ -566,7 +566,7 @@
                 <tbody>
                 {% for account in flex_accounts %}
                     <tr>
-                        <td><strong>{{ account.name }}</strong><small style="display:block;color:var(--text-muted);">{{ account.phone or '—' }}</small><small style="display:block;color:var(--text-muted);">{{ 'تم دفع التأسيس' if account.setup_paid else 'رسوم التأسيس 61$ مطلوبة' }}</small></td>
+                        <td><strong>{{ account.name }}</strong><small style="display:block;color:var(--text-muted);">{{ account.phone or '—' }}</small><small style="display:block;color:var(--text-muted);">{{ 'تم دفع التأسيس' if account.setup_paid else 'رسوم التأسيس 61$ مطلوبة' }}{% if account.trial_started_at and not account.setup_paid %} · تجربة مجانية{% endif %}</small></td>
                         <td><strong>{{ account.owner_name or '—' }}</strong><small style="display:block;color:var(--text-muted);">{{ account.login_phone or '' }}</small></td>
                         <td>
                             {% if account.subscription_status == 'active' %}<span class="badge badge-active">نشط</span>
@@ -588,6 +588,13 @@
                                     </select>
                                     <button class="btn-sm btn-approve">{% if account.subscription_status == 'pending' %}تفعيل بعد الدفع{% else %}تجديد{% endif %}</button>
                                 </form>
+                                {% if not account.setup_paid and not account.trial_started_at %}
+                                <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('بدء تجربة مجانية 30 يوم لهذه المغسلة؟')">
+                                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                                    <input type="hidden" name="action" value="trial">
+                                    <button class="btn-sm">تجربة شهر مجاناً</button>
+                                </form>
+                                {% endif %}
                                 <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('إنشاء كلمة مرور مؤقتة جديدة لهذه المغسلة؟ كلمة المرور الحالية لن تعمل بعدها.')">
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                                     <input type="hidden" name="action" value="reset_password">

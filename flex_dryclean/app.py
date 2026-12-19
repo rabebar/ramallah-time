@@ -223,6 +223,7 @@ def delete_business_account(connection, business_id):
         placeholders = ",".join("?" for _ in order_ids)
         connection.execute(f"DELETE FROM order_items WHERE order_id IN ({placeholders})", order_ids)
         connection.execute(f"DELETE FROM payments WHERE order_id IN ({placeholders})", order_ids)
+        connection.execute(f"DELETE FROM order_deliveries WHERE order_id IN ({placeholders})", order_ids)
     phones = [row[0] for row in connection.execute("SELECT phone FROM users WHERE business_id=?", (business_id,))]
     for phone in phones:
         connection.execute("DELETE FROM login_failures WHERE phone=?", (phone,))
@@ -322,6 +323,19 @@ def init_db():
         item_note TEXT,
         FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS order_deliveries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        business_id INTEGER NOT NULL,
+        order_id INTEGER NOT NULL,
+        batch INTEGER NOT NULL,
+        order_item_id INTEGER NOT NULL,
+        service_name TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        delivered_at TEXT NOT NULL,
+        FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS order_deliveries_order ON order_deliveries(order_id);
     CREATE TABLE IF NOT EXISTS expenses (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         expense_date TEXT NOT NULL,
@@ -407,6 +421,14 @@ def init_db():
             columns = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
             if "business_id" not in columns:
                 connection.execute(f"ALTER TABLE {table} ADD COLUMN business_id INTEGER")
+        item_columns = {row[1] for row in connection.execute("PRAGMA table_info(order_items)")}
+        if "delivered_qty" not in item_columns:
+            connection.execute("ALTER TABLE order_items ADD COLUMN delivered_qty REAL NOT NULL DEFAULT 0")
+        # Orders handed over before partial delivery existed were handed over in full.
+        if run_once(connection, "delivered_qty_backfill_v1"):
+            connection.execute("UPDATE order_items SET delivered_qty=quantity WHERE order_id IN (SELECT id FROM orders WHERE status='تم التسليم')")
+        if "trial_started_at" not in business_columns:
+            connection.execute("ALTER TABLE businesses ADD COLUMN trial_started_at TEXT")
         customer_columns = {row[1] for row in connection.execute("PRAGMA table_info(customers)")}
         if "display_phone" not in customer_columns:
             connection.execute("ALTER TABLE customers ADD COLUMN display_phone TEXT")
@@ -494,6 +516,11 @@ def money(value, decimals=None):
     if decimals is None:
         decimals = g.get("currency_decimals", CURRENCIES[DEFAULT_CURRENCY]["decimals"]) if has_app_context() else 2
     return f"{float(value or 0):,.{int(decimals)}f}"
+
+
+def qty(value):
+    """Quantity without a pointless .0 (5 pieces, 2.5 kilos)."""
+    return f"{float(value or 0):.3f}".rstrip("0").rstrip(".")
 
 
 def date_dmy(value):
@@ -609,6 +636,7 @@ def reset_owner_password(connection, business_id):
 
 
 app.jinja_env.filters["money"] = money
+app.jinja_env.filters["qty"] = qty
 app.jinja_env.filters["barcode"] = barcode_svg
 app.jinja_env.filters["date_dmy"] = date_dmy
 app.jinja_env.filters["datetime_dmy"] = datetime_dmy
@@ -1231,10 +1259,135 @@ def order_detail(order_id):
             """SELECT o.*,c.name customer_name,COALESCE(c.display_phone,c.phone) customer_phone
                FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=? AND o.business_id=?""", (order_id, current_business_id())
         ).fetchone()
-        items = connection.execute("SELECT * FROM order_items WHERE order_id=?", (order_id,)).fetchall()
-    if not order:
-        return "الطلب غير موجود", 404
-    return render_template("order.html", order=order, items=items)
+        if not order:
+            return "الطلب غير موجود", 404
+        items = connection.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
+        history = connection.execute("SELECT * FROM order_deliveries WHERE order_id=? ORDER BY batch DESC,id", (order_id,)).fetchall()
+        profile = business_profile(connection)
+    batches = []
+    for row in history:
+        if not batches or batches[-1]["batch"] != row["batch"]:
+            batches.append({"batch": row["batch"], "delivered_at": row["delivered_at"], "lines": []})
+        batches[-1]["lines"].append(row)
+    remaining = remaining_items(items)
+    delivered_total = sum(item["delivered_qty"] for item in items)
+    partly = delivered_total > QTY_EPS and bool(remaining)
+    return render_template("order.html", order=order, items=items, batches=batches, remaining=remaining, partly=partly,
+                           delivered_total=qty(delivered_total),
+                           whatsapp_remaining=whatsapp_remaining_link(order, remaining, profile) if partly else "")
+
+
+QTY_EPS = 0.0005
+PARTIAL_STATUS = "تسليم جزئي"
+
+
+def remaining_items(items):
+    """Lines that still have something in the shop: (item, quantity left)."""
+    return [(item, item["quantity"] - item["delivered_qty"]) for item in items
+            if item["quantity"] - item["delivered_qty"] > QTY_EPS]
+
+
+def hand_over(connection, business_id, order_id, lines):
+    """Record one handover of [(item, quantity)]; everything gone closes the order."""
+    stamp = local_stamp()
+    batch = connection.execute("SELECT COALESCE(MAX(batch),0)+1 FROM order_deliveries WHERE order_id=?", (order_id,)).fetchone()[0]
+    for item, quantity in lines:
+        connection.execute("UPDATE order_items SET delivered_qty=MIN(quantity,ROUND(delivered_qty+?,3)) WHERE id=?", (quantity, item["id"]))
+        connection.execute(
+            """INSERT INTO order_deliveries(business_id,order_id,batch,order_item_id,service_name,unit,quantity,delivered_at)
+               VALUES(?,?,?,?,?,?,?,?)""",
+            (business_id, order_id, batch, item["id"], item["service_name"], item["unit"], quantity, stamp))
+    left = remaining_items(connection.execute("SELECT * FROM order_items WHERE order_id=?", (order_id,)).fetchall())
+    if left:
+        connection.execute("UPDATE orders SET status=?,delivered_at=NULL WHERE id=?", (PARTIAL_STATUS, order_id))
+    else:
+        connection.execute("UPDATE orders SET status='تم التسليم',delivered_at=? WHERE id=?", (stamp, order_id))
+    return left
+
+
+def undo_last_batch(connection, order_id):
+    """Take back the latest handover. False when there is none, or its pieces already came back."""
+    rows = connection.execute(
+        """SELECT d.*,i.delivered_qty FROM order_deliveries d LEFT JOIN order_items i ON i.id=d.order_item_id AND i.order_id=d.order_id
+           WHERE d.order_id=? AND d.batch=(SELECT MAX(batch) FROM order_deliveries WHERE order_id=?)""", (order_id, order_id)).fetchall()
+    if not rows or any(row["delivered_qty"] is None or row["delivered_qty"] + QTY_EPS < row["quantity"] for row in rows):
+        return False
+    for row in rows:
+        connection.execute("UPDATE order_items SET delivered_qty=MAX(0,ROUND(delivered_qty-?,3)) WHERE id=?", (row["quantity"], row["order_item_id"]))
+    connection.execute("DELETE FROM order_deliveries WHERE order_id=? AND batch=?", (order_id, rows[0]["batch"]))
+    return True
+
+
+def whatsapp_remaining_link(order, remaining, profile):
+    digits = re.sub(r"\D", "", order["customer_phone"] or "")
+    if len(digits) < 8 or not remaining:
+        return ""
+    listing = "، ".join(f"{item['service_name']} ({qty(left)} {item['unit']})" for item, left in remaining)
+    text = f"مرحبا {order['customer_name'].split()[0]}، سلّمناك جزء من طلبك رقم {order['order_no']}. الباقي عند {profile['business_name']}: {listing}."
+    balance = max(float(order["total"] or 0) - float(order["paid"] or 0), 0)
+    if balance > 0.001:
+        text += f" المبلغ المتبقي: {money(balance, profile['currency_decimals'])} {profile['currency_symbol']}."
+    from urllib.parse import quote
+    return f"https://wa.me/{digits}?text={quote(text + ' أهلا وسهلا.')}"
+
+
+@app.post("/orders/<int:order_id>/deliver")
+@login_required
+def deliver_items(order_id):
+    business_id = current_business_id()
+    back = redirect(url_for("order_detail", order_id=order_id))
+    with db() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        order = connection.execute("SELECT * FROM orders WHERE id=? AND business_id=?", (order_id, business_id)).fetchone()
+        if not order:
+            return "الطلب غير موجود", 404
+        items = connection.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
+        # A double click or a stale page must not hand the same pieces over twice.
+        if request.form.get("seen_delivered") != qty(sum(item["delivered_qty"] for item in items)):
+            flash("تغيّر الطلب من وقت ما فتحت الصفحة. راجع القطع الباقية وحاول مرة ثانية.", "error")
+            return back
+        lines = []
+        for item, left in remaining_items(items):
+            # One ticked box per piece (a single box for a weight or a length); no box ticked means nothing handed over.
+            ticked = [form_number("", None, source=value) for value in request.form.getlist(f"deliver_{item['id']}")]
+            amount = None if any(value is None or value < 0 for value in ticked) else sum(ticked)
+            if amount is None or amount < 0 or amount > left + QTY_EPS or (item["unit"] == "قطعة" and amount != int(amount)):
+                flash(f"الكمية غير صحيحة في «{item['service_name']}». الباقي {qty(left)} {item['unit']}.", "error")
+                return back
+            amount = round(min(amount, left), 3)
+            if amount > 0:
+                lines.append((item, amount))
+        if not lines:
+            flash("علّم على قطعة واحدة على الأقل استلمها الزبون.", "error")
+            return back
+        left = hand_over(connection, business_id, order_id, lines)
+        listing = "، ".join(f"{qty(amount)} {item['unit']} {item['service_name']}" for item, amount in lines)
+        connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'items_delivered',?)",
+                           (business_id, f"تسليم من الطلب {order['order_no']}: {listing}"))
+    flash("تم تسجيل التسليم الجزئي، والباقي محفوظ على الطلب." if left else "تسلّمت كل القطع، وتم إغلاق الطلب.", "success")
+    return back
+
+
+@app.post("/orders/<int:order_id>/deliver/undo")
+@login_required
+def undo_delivery(order_id):
+    business_id = current_business_id()
+    back = redirect(url_for("order_detail", order_id=order_id))
+    with db() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        order = connection.execute("SELECT * FROM orders WHERE id=? AND business_id=?", (order_id, business_id)).fetchone()
+        if not order:
+            return "الطلب غير موجود", 404
+        last = connection.execute("SELECT MAX(batch) FROM order_deliveries WHERE order_id=?", (order_id,)).fetchone()[0]
+        if request.form.get("batch") != str(last) or not undo_last_batch(connection, order_id):
+            flash("لا يمكن التراجع عن هذا التسليم.", "error")
+            return back
+        still = connection.execute("SELECT COALESCE(SUM(delivered_qty),0) FROM order_items WHERE order_id=?", (order_id,)).fetchone()[0]
+        connection.execute("UPDATE orders SET status=?,delivered_at=NULL WHERE id=?", (PARTIAL_STATUS if still > QTY_EPS else "جاهز", order_id))
+        connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'delivery_undone',?)",
+                           (business_id, f"تراجع عن آخر تسليم في الطلب {order['order_no']}"))
+    flash("تم التراجع عن آخر تسليم ورجعت القطع على الطلب.", "success")
+    return back
 
 
 @app.post("/orders/<int:order_id>/edit")
@@ -1246,6 +1399,7 @@ def edit_order(order_id):
     units = request.form.getlist("unit[]")
     prices = request.form.getlist("unit_price[]")
     notes = request.form.getlist("item_note[]")
+    item_ids = request.form.getlist("item_id[]")
     prepared = []
     for index, raw_name in enumerate(names):
         name = raw_name.strip()
@@ -1263,7 +1417,8 @@ def edit_order(order_id):
         if unit == "قطعة":
             quantity = float(max(int(round(quantity)), 1))
         note = (notes[index] if index < len(notes) else "").strip()
-        prepared.append((name, quantity, unit, unit_price, quantity * unit_price, note))
+        raw_id = item_ids[index] if len(item_ids) == len(names) else ""
+        prepared.append((name, quantity, unit, unit_price, quantity * unit_price, note, int(raw_id) if raw_id.isdecimal() else None))
     if not prepared:
         flash("يجب أن تحتوي الفاتورة على بند واحد على الأقل.", "error")
         return redirect(url_for("order_detail", order_id=order_id))
@@ -1280,18 +1435,35 @@ def edit_order(order_id):
         flash("تحقق من يوم وشهر وسنة ووقت التسليم.", "error")
         return redirect(url_for("order_detail", order_id=order_id))
     with db() as connection:
+        connection.execute("BEGIN IMMEDIATE")
         order = connection.execute("SELECT * FROM orders WHERE id=? AND business_id=?", (order_id, business_id)).fetchone()
         if not order:
             return "الطلب غير موجود", 404
         if total < order["paid"]:
             flash("لا يمكن جعل إجمالي الفاتورة أقل من المبلغ المقبوض. عدّل الدفعات أولاً.", "error")
             return redirect(url_for("order_detail", order_id=order_id))
+        # Lines keep their identity, so what was already handed over stays recorded.
+        old_items = {row["id"]: row for row in connection.execute("SELECT * FROM order_items WHERE order_id=?", (order_id,))}
+        closed = order["status"] == "تم التسليم"
+        kept, rows = set(), []
+        for name, quantity, unit, price, line_total, note, item_id in prepared:
+            old = old_items.get(item_id) if item_id not in kept else None
+            delivered = quantity if closed else old["delivered_qty"] if old else 0
+            if old:
+                kept.add(item_id)
+                if not closed and delivered > QTY_EPS and (quantity + QTY_EPS < delivered or unit != old["unit"]):
+                    flash(f"تسلّم الزبون {qty(delivered)} {old['unit']} من «{old['service_name']}»، فلا يمكن جعل الكمية أقل منها أو تغيير الوحدة.", "error")
+                    return redirect(url_for("order_detail", order_id=order_id))
+            rows.append((old["id"] if old else None, order_id, old["service_id"] if old else None, name, quantity, unit, price, line_total, note, delivered))
+        if not closed and any(old["delivered_qty"] > QTY_EPS for item_id, old in old_items.items() if item_id not in kept):
+            flash("لا يمكن حذف بند تسلّم الزبون منه قطع. تراجع عن التسليم أولاً.", "error")
+            return redirect(url_for("order_detail", order_id=order_id))
         connection.execute("DELETE FROM order_items WHERE order_id=?", (order_id,))
         connection.executemany(
-            """INSERT INTO order_items(order_id,service_name,quantity,unit,unit_price,line_total,item_note)
-               VALUES(?,?,?,?,?,?,?)""",
-            [(order_id, name, quantity, unit, price, line_total, note) for name, quantity, unit, price, line_total, note in prepared],
-        )
+            """INSERT INTO order_items(id,order_id,service_id,service_name,quantity,unit,unit_price,line_total,item_note,delivered_qty)
+               VALUES(?,?,?,?,?,?,?,?,?,?)""", rows)
+        if not closed and all(row[4] - row[9] <= QTY_EPS for row in rows):
+            connection.execute("UPDATE orders SET status='تم التسليم',delivered_at=? WHERE id=?", (local_stamp(), order_id))
         connection.execute(
             "UPDATE orders SET due_date=?,discount=?,subtotal=?,total=?,notes=? WHERE id=?",
             (due_date, discount, subtotal, total, request.form.get("notes", "").strip(), order_id),
@@ -1340,10 +1512,21 @@ def update_status(order_id):
     if status not in {"مستلم", "قيد التنظيف", "جاهز", "تم التسليم", "إعادة تنظيف"}:
         return "حالة غير صحيحة", 400
     with db() as connection:
-        delivered = local_now().isoformat(timespec="seconds") if status == "تم التسليم" else None
-        changed = connection.execute("UPDATE orders SET status=?,delivered_at=COALESCE(?,delivered_at) WHERE id=? AND business_id=?", (status, delivered, order_id, business_id)).rowcount
-        if not changed:
+        connection.execute("BEGIN IMMEDIATE")
+        order = connection.execute("SELECT status FROM orders WHERE id=? AND business_id=?", (order_id, business_id)).fetchone()
+        if not order:
             return "الطلب غير موجود", 404
+        if status == "تم التسليم":
+            left = remaining_items(connection.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (order_id,)).fetchall())
+            if left:
+                hand_over(connection, business_id, order_id, left)
+        elif order["status"] == "تم التسليم":
+            # Closed by mistake: take back the last handover only. Back for re-cleaning: all pieces are in the shop again.
+            if status == "إعادة تنظيف" or not undo_last_batch(connection, order_id):
+                connection.execute("UPDATE order_items SET delivered_qty=0 WHERE order_id=?", (order_id,))
+        connection.execute(
+            "UPDATE orders SET status=?,delivered_at=CASE WHEN ?='تم التسليم' THEN COALESCE(delivered_at,local_now()) END WHERE id=?",
+            (status, status, order_id))
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'status_changed',?)", (business_id, f"تغيير حالة الطلب {order_id} إلى {status}"))
     flash("تم تحديث حالة الطلب.", "success")
     if request.form.get("return") == "today":
@@ -1356,12 +1539,16 @@ def today_deliveries(connection, business_id):
     return connection.execute(
         """SELECT o.id,o.order_no,o.status,o.due_date,o.total,o.paid,c.name customer_name,
                   COALESCE(c.display_phone,'') customer_phone,
+                  (SELECT GROUP_CONCAT(i.service_name || ' × ' || ROUND(i.quantity-i.delivered_qty,3),'|') FROM order_items i
+                   WHERE i.order_id=o.id AND i.quantity-i.delivered_qty>0.0005
+                     AND EXISTS(SELECT 1 FROM order_items d WHERE d.order_id=o.id AND d.delivered_qty>0.0005)) left_text,
                   CAST((julianday(o.due_date)-julianday(local_now()))*24*60 AS INTEGER) minutes_left
            FROM orders o JOIN customers c ON c.id=o.customer_id
-           WHERE o.business_id=? AND o.due_date IS NOT NULL
+           WHERE o.business_id=?
              AND (date(o.due_date)=date(local_now())
-                  OR (datetime(o.due_date)<datetime(local_now()) AND o.status!='تم التسليم'))
-           ORDER BY o.due_date, o.id""",
+                  OR (datetime(o.due_date)<datetime(local_now()) AND o.status!='تم التسليم')
+                  OR (o.due_date IS NULL AND o.status='تسليم جزئي'))
+           ORDER BY o.due_date IS NULL, o.due_date, o.id""",
         (business_id,),
     ).fetchall()
 
@@ -1371,7 +1558,8 @@ def whatsapp_ready_link(order, profile):
     if len(digits) < 8:
         return ""
     remaining = max(float(order["total"] or 0) - float(order["paid"] or 0), 0)
-    text = f"مرحبا {order['customer_name'].split()[0]}، طلبك رقم {order['order_no']} جاهز للاستلام من {profile['business_name']}."
+    what = "باقي طلبك" if order["left_text"] else "طلبك"
+    text = f"مرحبا {order['customer_name'].split()[0]}، {what} رقم {order['order_no']} جاهز للاستلام من {profile['business_name']}."
     if remaining > 0.001:
         text += f" المبلغ المتبقي: {money(remaining, profile['currency_decimals'])} {profile['currency_symbol']}."
     text += " أهلا وسهلا."
@@ -1389,7 +1577,8 @@ def deliveries_today():
     items = []
     for row in rows:
         item = dict(row)
-        item["overdue_day"] = (row["due_date"] or "")[:10] < today_iso
+        item["overdue_day"] = bool(row["due_date"]) and row["due_date"][:10] < today_iso
+        item["left_lines"] = [re.sub(r"\.0$", "", line) for line in (row["left_text"] or "").split("|") if line]
         item["late"] = row["status"] != "تم التسليم" and row["minutes_left"] is not None and row["minutes_left"] < 0
         item["whatsapp"] = whatsapp_ready_link(row, profile) if row["status"] == "جاهز" else ""
         items.append(item)
@@ -1403,7 +1592,7 @@ def deliveries_today():
 def deliveries_api():
     with db() as connection:
         rows = today_deliveries(connection, current_business_id())
-    pending = [dict(r) for r in rows if r["status"] != "تم التسليم"]
+    pending = [dict(r) for r in rows if r["status"] != "تم التسليم" and r["due_date"]]
     return jsonify(
         today=today(),
         count=len(pending),
@@ -1711,7 +1900,9 @@ def export_report():
     end = request.args.get("end", start)
     with db() as connection:
         orders = connection.execute(
-            """SELECT o.*,c.name customer_name,COALESCE(c.display_phone,c.phone) customer_phone
+            """SELECT o.*,c.name customer_name,COALESCE(c.display_phone,c.phone) customer_phone,
+                      (SELECT GROUP_CONCAT(i.service_name || ' × ' || ROUND(i.quantity-i.delivered_qty,3),'، ') FROM order_items i
+                       WHERE i.order_id=o.id AND i.quantity-i.delivered_qty>0.0005) left_text
                FROM orders o JOIN customers c ON c.id=o.customer_id
                WHERE o.business_id=? AND date(o.created_at) BETWEEN ? AND ? ORDER BY o.id""", (business_id, start, end)
         ).fetchall()
@@ -1727,10 +1918,10 @@ def export_report():
     workbook = Workbook()
     orders_sheet = workbook.active
     orders_sheet.title = "الطلبات"
-    order_headers = ["رقم الطلب", "التاريخ", "الزبون", "الهاتف", "الحالة", "الإجمالي", "المدفوع", "المتبقي", "موعد التسليم"]
+    order_headers = ["رقم الطلب", "التاريخ", "الزبون", "الهاتف", "الحالة", "الإجمالي", "المدفوع", "المتبقي", "موعد التسليم", "قطع لم تُسلَّم"]
     orders_sheet.append(order_headers)
     for row in orders:
-        orders_sheet.append(safe_cells([row["order_no"], datetime_dmy(row["created_at"]), row["customer_name"], row["customer_phone"], row["status"], row["total"], row["paid"], row["total"]-row["paid"], datetime_dmy(row["due_date"])]))
+        orders_sheet.append(safe_cells([row["order_no"], datetime_dmy(row["created_at"]), row["customer_name"], row["customer_phone"], row["status"], row["total"], row["paid"], row["total"]-row["paid"], datetime_dmy(row["due_date"]), re.sub(r"\.0(?=،|$)", "", row["left_text"] or "")]))
     expense_sheet = workbook.create_sheet("المصروفات")
     expense_sheet.append(["التاريخ", "التصنيف", "المبلغ", "الملاحظة"])
     for row in expenses:

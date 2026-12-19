@@ -38,6 +38,28 @@ class FlexAgentsTest(unittest.TestCase):
             s["superadmin_session_version"] = 1
         return client
 
+    def test_one_free_trial_month(self):
+        with self.flex.db() as c:
+            bid = c.execute("INSERT INTO businesses(name,phone,subscription_status,setup_paid) VALUES('مغسلة تجربة','+963951000222','pending',0)").lastrowid
+        url = f"/superadmin/flex/accounts/{bid}/subscription"
+        self.assertEqual(self.m.app.test_client().post(url, data={"action": "trial"}).status_code, 403)
+        admin = self.admin()
+
+        def account():
+            with self.flex.db() as c:
+                return dict(c.execute("SELECT * FROM businesses WHERE id=?", (bid,)).fetchone())
+        admin.post(url, data={"_csrf_token": "tok", "action": "trial"})
+        first = account()
+        days = (__import__("datetime").datetime.fromisoformat(first["subscription_end"]) - __import__("datetime").datetime.now()).total_seconds() / 86400
+        self.assertAlmostEqual(days, 30, delta=0.1)
+        self.assertEqual((first["subscription_status"], first["setup_paid"]), ("active", 0))
+        with self.flex.db() as c:
+            c.execute("UPDATE businesses SET subscription_status='expired',subscription_end='2020-01-01T00:00' WHERE id=?", (bid,))
+        admin.post(url, data={"_csrf_token": "tok", "action": "trial"})
+        self.assertEqual(account()["subscription_status"], "expired")
+        admin.post(url, data={"_csrf_token": "tok", "action": "activate", "months": "3"})
+        self.assertEqual((account()["subscription_status"], account()["setup_paid"]), ("active", 1))
+
     def test_admin_only_flow(self):
         with self.flex.db() as c:
             bid = c.execute("INSERT INTO businesses(name,phone,subscription_status,setup_paid) VALUES('مغسلة التل','+963951000111','pending',0)").lastrowid

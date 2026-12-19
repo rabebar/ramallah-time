@@ -1060,3 +1060,26 @@ dialog::backdrop {
 @media print {
   body.print-80 .invoice-business img.is-custom, body.print-58 .invoice-business img.is-custom { width: auto; height: auto; max-width: 40mm; max-height: 18mm; object-fit: contain; }
 }
+
+/* Partial delivery */
+.status.partial { background: #ece8fb; color: #5b45b0; }
+.piece-state { display: block; font-size: 12px; color: #5f7480; }
+.piece-state.left { color: #b4491c; font-weight: 700; }
+.piece-state.ok { color: #0b8e75; font-weight: 700; }
+.deliver-list { display: grid; gap: 10px; margin: 14px 0; }
+.modal-card .deliver-row { display: grid; gap: 10px; margin: 0; padding: 12px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.deliver-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.deliver-head small { display: block; color: #5f7480; font-weight: 500; }
+.deliver-head button { min-height: 36px; padding: 6px 14px; font-size: 14px; }
+.piece-boxes { display: flex; flex-wrap: wrap; gap: 8px; }
+.modal-card .piece-box, .order-detail .piece-box { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.piece-box input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; flex: none; box-shadow: none; accent-color: #0b8e75; }
+.piece-box input[type="number"] { width: 90px; text-align: center; }
+.piece-box:has(input[type="checkbox"]:checked) { background: #e1f7f1; border-color: #0b8e75; color: #0b6e5b; }
+.piece-box.gone { opacity: .65; cursor: default; }
+.delivery-log { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.delivery-log li { display: grid; gap: 3px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.delivery-log form { margin-top: 6px; }
+@media print { .piece-state { color: #000 !important; } }
+.quick-actions a.soft { font-size: 13px; padding: 8px 12px; text-decoration: none; white-space: nowrap; }

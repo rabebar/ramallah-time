@@ -5,20 +5,26 @@
   <div class="subscription-card">
     <img src="{{ url_for('static',filename='flex-logo-light.png') }}" alt="FLEX">
     {% if subscription.subscription_status == 'active' %}
-      <span class="subscription-state active">الاشتراك فعّال</span>
+      <span class="subscription-state active">{{ 'تجربة مجانية' if subscription.trial_started_at and not subscription.setup_paid else 'الاشتراك فعّال' }}</span>
       <h1>برنامج FLEX جاهز للعمل</h1>
       <p>يمكنك الآن إدارة الزبائن والطلبات والفواتير من حساب المغسلة.</p>
       {% if subscription.subscription_end %}<div class="subscription-date">صالح حتى {{ subscription.subscription_end|date_dmy }}</div>{% endif %}
       <a class="primary" href="{{ url_for('dashboard') }}">الدخول إلى البرنامج</a>
-    {% elif subscription.subscription_status == 'expired' %}
+    {% elif subscription.subscription_status == 'expired' and (subscription.setup_paid or not subscription.trial_started_at) %}
       <span class="subscription-state expired">انتهى الاشتراك</span>
       <h1>جدّد الاشتراك للعودة إلى العمل</h1>
       <p>بيانات المغسلة محفوظة، ويعود البرنامج للعمل فور تأكيد التجديد.</p>
       <a class="primary" href="https://wa.me/970592776784?text=مرحبًا،%20أرغب%20بتجديد%20اشتراك%20FLEX" target="_blank" rel="noopener">طلب التجديد عبر واتساب</a>
     {% else %}
+      {% if subscription.subscription_status == 'expired' %}
+      <span class="subscription-state expired">انتهت التجربة المجانية</span>
+      <h1>اشترك وكمّل شغلك من مكانه</h1>
+      <p>زبائنك وطلباتك محفوظة، ويعود البرنامج للعمل فور تفعيل الاشتراك.</p>
+      {% else %}
       <span class="subscription-state pending">بانتظار التفعيل</span>
       <h1>حساب المغسلة تم إنشاؤه</h1>
       <p>بعد إتمام الدفع، يراجع RT Studio الطلب ويمنح الحساب إذن تشغيل FLEX.</p>
+      {% endif %}
       <div class="subscription-plans">
         <div><b>3 أشهر</b><span>46$</span><small>الإجمالي أول مرة 107$</small></div>
         <div><b>6 أشهر</b><span>91$</span><small>الإجمالي أول مرة 152$</small></div>

@@ -334,6 +334,17 @@ def super_admin_update_flex_subscription(business_id):
                 "UPDATE businesses SET subscription_status='suspended' WHERE id=?", (business_id,)
             )
             flash(f"تم إيقاف تشغيل FLEX لمغسلة {account['name']}.", 'success')
+        elif action == 'trial':
+            started = flex_connection.execute(
+                """UPDATE businesses SET subscription_status='active',subscription_end=?,trial_started_at=?
+                   WHERE id=? AND setup_paid=0 AND trial_started_at IS NULL""",
+                ((datetime.now() + timedelta(days=30)).isoformat(timespec='minutes'),
+                 datetime.now().isoformat(timespec='minutes'), business_id),
+            ).rowcount
+            if started:
+                flash(f"بدأت تجربة FLEX المجانية لمغسلة {account['name']} لمدة 30 يوم.", 'success')
+            else:
+                flash('هذه المغسلة مشتركة أو أخذت التجربة المجانية من قبل.', 'error')
         else:
             base = datetime.now()
             if account['subscription_end']:
