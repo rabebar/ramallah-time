@@ -76,7 +76,10 @@ app.config.update(
 
 # FLEX runs as an isolated application under the same Render service.
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
-from flex_dryclean.app import app as flex_app, db as flex_db, delete_business_account, reset_owner_password
+from flex_dryclean.app import (
+    CURRENCIES as FLEX_CURRENCIES, PHONE_PREFIXES as FLEX_PHONE_PREFIXES, app as flex_app, create_business_account,
+    db as flex_db, delete_business_account, normalized_phone, reset_owner_password, temporary_password,
+)
 app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/flex": flex_app})
 
 MASTER_PASSWORD = required_runtime_secret('MASTER_PASSWORD')
@@ -296,11 +299,49 @@ def super_admin():
                            join_visit_stats=join_visit_stats,
                            page_visit_stats=page_visit_stats,
                            flex_accounts=flex_accounts,
+                           flex_currencies=FLEX_CURRENCIES,
+                           flex_phone_prefixes=FLEX_PHONE_PREFIXES,
+                           flex_new_account=session.pop('flex_new_account', None),
                            payment_settings=get_payment_settings(),
                            admin_password_changed_at=admin_password_changed_at,
                            **kids_world.superadmin_context(),
                            **flex_agents.superadmin_context(),
                            now=datetime.utcnow())
+
+
+@app.post('/superadmin/flex/accounts')
+def super_admin_create_flex_account():
+    if not session.get('is_superadmin'):
+        return redirect(url_for('super_admin_login'))
+    back = redirect(url_for('super_admin') + '#flex-management')
+    name = ' '.join(request.form.get('business_name', '').split())[:120]
+    owner = ' '.join(request.form.get('full_name', '').split())[:120]
+    phone, local_phone = normalized_phone(request.form.get('phone_prefix'), request.form.get('phone', ''))
+    currency = request.form.get('currency')
+    if not name or not owner or not 8 <= len(local_phone) <= 12 or currency not in FLEX_CURRENCIES:
+        flash('أكمل البيانات: اسم المغسلة واسم صاحبها ورقم هاتف صحيح بدون مقدمة الدولة.', 'error')
+        return back
+    trial = request.form.get('start') == 'trial'
+    prefix = phone[1:-len(local_phone)]
+    password = temporary_password()
+    with flex_db() as flex_connection:
+        flex_connection.execute('BEGIN IMMEDIATE')
+        if flex_connection.execute('SELECT 1 FROM users WHERE phone=?', (phone,)).fetchone():
+            flash('رقم الهاتف مسجل لحساب FLEX موجود. ابحث عنه في الجدول.', 'error')
+            return back
+        business_id, _ = create_business_account(flex_connection, name, owner, phone, currency, generate_password_hash(password))
+        if trial:
+            now = datetime.now()
+            flex_connection.execute(
+                "UPDATE businesses SET subscription_status='active',subscription_end=?,trial_started_at=? WHERE id=?",
+                ((now + timedelta(days=30)).isoformat(timespec='minutes'), now.isoformat(timespec='minutes'), business_id))
+    text = (f"مرحبا {owner}، حساب «{name}» على برنامج FLEX صار جاهز.\n"
+            + ('معك شهر تجربة مجاني كامل وبدون أي التزام.\n' if trial else 'بيتفعّل البرنامج بعد إتمام الاشتراك.\n')
+            + f"رابط الدخول: https://rtstudio.store/flex/login\nاختار المقدمة: 00{prefix}\nرقم الهاتف: {local_phone}\nكلمة المرور المؤقتة: {password}\n"
+            + 'غيّر كلمة المرور أول ما تدخل، من صفحة «بيانات المغسلة».')
+    # Shown once on the next page, then gone.
+    session['flex_new_account'] = {'name': name, 'phone': phone, 'password': password, 'trial': trial, 'text': text}
+    return back
 
 
 @app.post('/superadmin/flex/accounts/<int:business_id>/subscription')

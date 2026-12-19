@@ -264,6 +264,14 @@
         .table-title { font-size: 20px; font-weight: 700; margin-bottom: 24px; color: var(--navy); }
         .table-container + .table-container { margin-top: 32px; }
         table { width: 100%; border-collapse: collapse; text-align: right; }
+        .flex-create { border: 1px solid var(--border); border-radius: 14px; margin: 0 0 18px; }
+        .flex-create summary { cursor: pointer; padding: 14px 16px; font-weight: 800; color: var(--navy); }
+        .flex-create form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; padding: 0 16px 16px; }
+        .flex-create label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
+        .flex-create input, .flex-create select { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 1px solid #dbe2ea; border-radius: 10px; font: inherit; font-size: 16px; background: #fff; }
+        .flex-create button { min-height: 44px; font-size: 15px; }
+        .flex-created { border: 1px solid #BBF7D0; background: #F0FDF4; border-radius: 14px; padding: 14px 16px; margin: 0 0 16px; line-height: 1.8; }
+        .flex-created p { margin: 2px 0 8px; }
         .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
         .row-actions form { display: inline-flex; align-items: center; gap: 5px; }
         .row-actions input { width: 58px; padding: 7px; border: 1px solid #dbe2ea; border-radius: 8px; }
@@ -561,6 +569,27 @@
                 <p>رسوم التأسيس 61$ مرة واحدة · 3 أشهر 46$ · 6 أشهر 91$ · سنة 152$. فعّل الحساب بعد التحقق من الدفع.</p>
                 <a class="logs-copy" href="/products/flex" target="_blank">فتح صفحة المنتج</a>
             </div>
+            {% if flex_new_account %}
+            <div class="flex-created" role="status">
+                <strong>تم إنشاء حساب «{{ flex_new_account.name }}»{{ ' وبدأ شهر التجربة' if flex_new_account.trial else '، وهو بانتظار الدفع والتفعيل' }}</strong>
+                <p>رقم الدخول: <bdi dir="ltr">{{ flex_new_account.phone }}</bdi> · كلمة المرور المؤقتة: <bdi dir="ltr"><b>{{ flex_new_account.password }}</b></bdi></p>
+                <p>كلمة المرور تظهر هنا مرة واحدة فقط. ابعتها للزبون هلأ.</p>
+                <a class="btn-sm btn-approve" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener noreferrer" href="https://wa.me/{{ flex_new_account.phone|replace('+','') }}?text={{ flex_new_account.text|urlencode }}">إرسال البيانات عبر واتساب</a>
+            </div>
+            {% endif %}
+            <details class="flex-create">
+                <summary>+ إنشاء حساب لمغسلة</summary>
+                <form method="POST" action="/superadmin/flex/accounts">
+                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                    <label>اسم المغسلة<input name="business_name" maxlength="120" required></label>
+                    <label>اسم صاحب المغسلة<input name="full_name" maxlength="120" required></label>
+                    <label>الدولة<select name="phone_prefix">{% for code, country in flex_phone_prefixes %}<option value="{{ code }}">{{ country }} (+{{ code }})</option>{% endfor %}</select></label>
+                    <label>رقم الهاتف<input name="phone" inputmode="tel" dir="ltr" placeholder="0599123456" required></label>
+                    <label>العملة<select name="currency">{% for code, info in flex_currencies.items() %}<option value="{{ code }}">{{ info.name }} ({{ info.symbol }})</option>{% endfor %}</select></label>
+                    <label>التفعيل<select name="start"><option value="trial">تجربة شهر مجاناً</option><option value="pending">بانتظار الدفع</option></select></label>
+                    <button class="btn-sm btn-approve">إنشاء الحساب</button>
+                </form>
+            </details>
             <table>
                 <thead><tr><th>المغسلة</th><th>صاحب الحساب</th><th>الحالة</th><th>انتهاء الاشتراك</th><th>آخر دخول</th><th>الإجراءات</th></tr></thead>
                 <tbody>

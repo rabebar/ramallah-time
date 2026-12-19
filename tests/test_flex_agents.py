@@ -60,6 +60,31 @@ class FlexAgentsTest(unittest.TestCase):
         admin.post(url, data={"_csrf_token": "tok", "action": "activate", "months": "3"})
         self.assertEqual((account()["subscription_status"], account()["setup_paid"]), ("active", 1))
 
+    def test_admin_creates_a_laundry_account(self):
+        url = "/superadmin/flex/accounts"
+        data = {"_csrf_token": "tok", "business_name": "مغسلة الياسمين", "full_name": "أبو أحمد", "phone_prefix": "962",
+                "phone": "0791234567", "currency": "JOD", "start": "trial"}
+        self.assertEqual(self.m.app.test_client().post(url, data=data).status_code, 403)
+        admin = self.admin()
+        self.assertEqual(admin.post(url, data={**data, "_csrf_token": "bad"}).status_code, 403)
+        admin.post(url, data={**data, "phone": "12"})
+        admin.post(url, data=data)
+        with admin.session_transaction() as s:
+            created = dict(s["flex_new_account"])
+        admin.post(url, data={**data, "business_name": "مكرر"})  # same phone
+        with self.flex.db() as c:
+            rows = c.execute("SELECT b.* FROM businesses b JOIN users u ON u.business_id=b.id WHERE u.phone='+962791234567'").fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual((rows[0]["subscription_status"], rows[0]["setup_paid"], rows[0]["currency"], rows[0]["timezone"]), ("active", 0, "JOD", "Asia/Amman"))
+            self.assertGreater(c.execute("SELECT COUNT(*) FROM services WHERE business_id=?", (rows[0]["id"],)).fetchone()[0], 50)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM businesses WHERE name='مكرر'").fetchone()[0], 0)
+        self.assertIn(created["password"], created["text"])
+        self.assertIn("00962\nرقم الهاتف: 791234567\n", created["text"])
+        for typed in ("791234567", "0791234567"):
+            laundry = self.flex.app.test_client()
+            self.assertTrue(laundry.post("/login", data={"phone_prefix": "00962", "phone": typed, "password": created["password"]}).headers["Location"].endswith("/"), typed)
+            self.assertEqual(laundry.get("/").status_code, 200)
+
     def test_admin_only_flow(self):
         with self.flex.db() as c:
             bid = c.execute("INSERT INTO businesses(name,phone,subscription_status,setup_paid) VALUES('مغسلة التل','+963951000111','pending',0)").lastrowid

@@ -635,6 +635,22 @@ def reset_owner_password(connection, business_id):
     return password
 
 
+def create_business_account(connection, business_name, full_name, phone, currency, password_hash):
+    """A new laundry with its owner and the ready price list, waiting for activation."""
+    business_id = connection.execute(
+        "INSERT INTO businesses(name,phone,subscription_status,setup_paid,currency,timezone) VALUES(?,?,'pending',0,?,?)",
+        (business_name, phone, currency, CURRENCY_TIMEZONE[currency]),
+    ).lastrowid
+    user_id = connection.execute(
+        "INSERT INTO users(business_id,full_name,phone,password_hash) VALUES(?,?,?,?)",
+        (business_id, full_name, phone, password_hash),
+    ).lastrowid
+    connection.execute(
+        """INSERT INTO services(business_id,category,name,treatment,unit,price,sort_order)
+           SELECT ?,category,name,treatment,unit,price,sort_order FROM services WHERE business_id IS NULL""", (business_id,))
+    return business_id, user_id
+
+
 app.jinja_env.filters["money"] = money
 app.jinja_env.filters["qty"] = qty
 app.jinja_env.filters["barcode"] = barcode_svg
@@ -844,20 +860,8 @@ def register_post():
             flash("رقم الهاتف مسجل مسبقًا.", "error")
             return redirect(url_for("register"))
         password_hash = generate_password_hash(password)
-        business_id = connection.execute(
-            "INSERT INTO businesses(name,phone,subscription_status,setup_paid,currency,timezone) VALUES(?,?,'pending',0,?,?)",
-            (business_name, phone, currency, CURRENCY_TIMEZONE[currency]),
-        ).lastrowid
-        user_id = connection.execute(
-            "INSERT INTO users(business_id,full_name,phone,password_hash) VALUES(?,?,?,?)",
-            (business_id, full_name, phone, password_hash),
-        ).lastrowid
+        business_id, user_id = create_business_account(connection, business_name, full_name, phone, currency, password_hash)
         record_attempt(connection, signup_key)
-        templates = connection.execute("SELECT category,name,treatment,unit,price,sort_order FROM services WHERE business_id IS NULL").fetchall()
-        connection.executemany(
-            "INSERT INTO services(business_id,category,name,treatment,unit,price,sort_order) VALUES(?,?,?,?,?,?,?)",
-            [(business_id, row["category"], row["name"], row["treatment"], row["unit"], row["price"], row["sort_order"]) for row in templates],
-        )
     session.clear()
     session["user_id"] = user_id
     session["business_id"] = business_id
