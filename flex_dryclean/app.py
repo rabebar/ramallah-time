@@ -1899,6 +1899,46 @@ def edit_service(service_id):
     return redirect(url_for("service_settings"))
 
 
+@app.post("/settings/services/delete")
+@login_required
+def delete_services():
+    """Remove one or more lines from this laundry's price list. Orders keep their own copy of name and price."""
+    business_id = current_business_id()
+    ids = sorted({int(value) for value in request.form.getlist("service_id") if value.isdecimal() and len(value) < 16})
+    if not ids:
+        flash("اختر خدمة واحدة على الأقل للحذف.", "error")
+        return redirect(url_for("service_settings"))
+    removed = []
+    with db() as connection:
+        for service_id in ids:
+            row = connection.execute("SELECT name,treatment FROM services WHERE id=? AND business_id=?", (service_id, business_id)).fetchone()
+            if row:
+                connection.execute("DELETE FROM services WHERE id=? AND business_id=?", (service_id, business_id))
+                removed.append(f"{row['name']} ({row['treatment']})")
+        if not removed:
+            return "الخدمة غير موجودة", 404
+        connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'services_deleted',?)",
+                           (business_id, "حذف من قائمة الأسعار: " + "، ".join(removed)))
+    flash(f"تم حذف «{removed[0]}» من القائمة." if len(removed) == 1 else f"تم حذف {len(removed)} خدمات من القائمة.", "success")
+    return redirect(url_for("service_settings"))
+
+
+@app.post("/settings/services/restore")
+@login_required
+def restore_services():
+    """Bring back ready-made services that are missing. Existing lines and their prices are not touched."""
+    business_id = current_business_id()
+    with db() as connection:
+        added = connection.execute(
+            """INSERT INTO services(business_id,category,name,treatment,unit,price,sort_order)
+               SELECT ?,s.category,s.name,s.treatment,s.unit,s.price,s.sort_order FROM services s
+               WHERE s.business_id IS NULL AND s.active=1 AND NOT EXISTS(
+                   SELECT 1 FROM services mine WHERE mine.business_id=? AND mine.name=s.name AND mine.treatment=s.treatment)""",
+            (business_id, business_id)).rowcount
+    flash(f"رجعت {added} خدمات من القائمة الجاهزة. راجع أسعارها." if added else "القائمة الجاهزة كلها موجودة عندك.", "success")
+    return redirect(url_for("service_settings"))
+
+
 @app.get("/reports/export.xlsx")
 @login_required
 def export_report():

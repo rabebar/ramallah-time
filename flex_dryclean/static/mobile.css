@@ -350,3 +350,26 @@
 .m #cart:has(.cart-line) { border: 0; padding: 0; background: transparent; }
 .m .reminder-item b, .m .reminder-item strong { font-size: 18px; }
 .m .reminder-item small, .m .reminder-item span { font-size: 15px; }
+
+/* price list: deleting */
+.m .m-price-tools[hidden] { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.m .m-price-tools button[hidden] { display: block; min-height: 58px; padding: 6px 8px; border-radius: 14px; background: #fff; font: 800 16px Tajawal, Arial, sans-serif; border: 2.5px solid var(--frame); color: var(--frame); }
+.m .m-price-tools .m-many[hidden], .m [data-service-row] .m-remove[hidden] { border-color: #b3261e; color: #b3261e; }
+.m [data-service-row] td:last-of-type { grid-column: 1 / -1; }
+.m [data-service-row] td:nth-of-type(7) { grid-column: 1 / -1; display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+.m [data-service-row] td:nth-of-type(7)::before { display: none !important; }
+.m [data-service-row] .m-remove[hidden] { display: block; min-height: 54px; border: 2.5px solid #b3261e; border-radius: 12px; background: #fff; font: 800 18px Tajawal, Arial, sans-serif; }
+.m [data-service-row] td.m-pick-cell { display: none !important; }
+.m .m-picking [data-service-row] td { display: none !important; }
+.m .m-picking [data-service-row] td.m-pick-cell { display: block !important; }
+.m .m-picking [data-service-row]:not(.m-off):not([hidden]) { display: block; padding: 0; margin-bottom: 10px; }
+.m .m-pick-cell::before { display: none !important; }
+.m .m-pick-row[hidden] { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; min-height: 64px; padding: 8px 14px; box-sizing: border-box; font-size: 18px; }
+.m .m-pick-row input[type="checkbox"] { width: 32px; height: 32px; margin: 0; accent-color: #b3261e; }
+.m .m-picking .m-price-tools, .m .m-picking .m-bar, .m .m-picking .hero-row { display: none; }
+.m .m-picking .m-delete-bar[hidden] { position: fixed; inset: auto 0 0 0; z-index: 31; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 3px solid #b3261e; }
+.m .m-delete-bar[hidden] { display: none; }
+.m .m-delete-bar button[hidden] { display: block; border-radius: 14px; border: 2.5px solid var(--frame); background: #fff; color: var(--frame); font: 800 17px Tajawal, Arial, sans-serif; }
+.m .m-delete-bar .m-go[hidden] { grid-column: 1 / -1; min-height: 60px; background: #b3261e; border-color: #7d1a14; color: #fff; font-size: 20px; }
+.m .m-delete-bar .m-go:disabled { background: #f3e3e2; color: #7d1a14; }
+.m body.m-picking { padding-bottom: 170px; }
