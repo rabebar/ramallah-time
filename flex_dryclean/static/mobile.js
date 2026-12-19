@@ -68,6 +68,9 @@ if(document.documentElement.classList.contains('m'))(()=>{
     $('.shell .hero-row').before(home);
     if(reminders)home.after(reminders);
     (reminders||home).after(foot);
+    const back=make('a','back-link m-back','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>رجوع');back.href=links.home;
+    home.before(back);
+    back.addEventListener('click',event=>{if(location.hash&&!location.search){event.preventDefault();location.hash=''}});
     const show=()=>{document.body.classList.toggle('m-orders',location.hash==='#orders'||new URLSearchParams(location.search).has('q'));scrollTo(0,0)};
     show();window.addEventListener('hashchange',show);
   }
@@ -84,6 +87,15 @@ if(document.documentElement.classList.contains('m'))(()=>{
     };
     sync();window.addEventListener('hashchange',sync);
   }
+
+  // ---- the phone's own back button closes an open window first, instead of leaving the page and losing what was typed
+  const windows=$$('dialog');
+  const watcher=new MutationObserver(changes=>changes.forEach(({target})=>{
+    if(target.open&&!history.state?.flexWindow)history.pushState({flexWindow:true},'');
+    else if(!target.open&&history.state?.flexWindow&&!windows.some(other=>other.open))history.back();
+  }));
+  windows.forEach(node=>{watcher.observe(node,{attributes:true,attributeFilter:['open']});if(node.open)history.pushState({flexWindow:true},'')});
+  window.addEventListener('popstate',()=>{if(!history.state?.flexWindow)windows.forEach(node=>{if(node.open)node.close()})});
 
   // ---- tables become cards: every cell knows its column name
   $$('.table-wrap table,.invoice-items-table').forEach(table=>{

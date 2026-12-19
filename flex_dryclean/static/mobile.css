@@ -373,3 +373,9 @@
 .m .m-delete-bar .m-go[hidden] { grid-column: 1 / -1; min-height: 60px; background: #b3261e; border-color: #7d1a14; color: #fff; font-size: 20px; }
 .m .m-delete-bar .m-go:disabled { background: #f3e3e2; color: #7d1a14; }
 .m body.m-picking { padding-bottom: 170px; }
+
+/* back, delete customer */
+.m .back-link { min-height: 54px; box-sizing: border-box; font-size: 19px; }
+.m .m-back[hidden] { display: none; }
+.m body.m-orders .m-back[hidden] { display: inline-flex; }
+.m .delete-customer button { width: 100%; min-height: 58px; font-size: 19px; }

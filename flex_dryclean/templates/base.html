@@ -34,6 +34,8 @@
     <div class="top-date">{{ selected_date|date_dmy if selected_date else '' }}</div>
   </header>
   <main class="shell">
+    {% set back_to = {'order_detail': url_for('dashboard'), 'customer_detail': url_for('customers'), 'customers': url_for('dashboard'), 'deliveries_today': url_for('dashboard'), 'service_settings': url_for('dashboard'), 'cash_accounts': url_for('dashboard'), 'business_settings': url_for('dashboard')}.get(request.endpoint) %}
+    {% if back_to and session.get('user_id') %}<a class="back-link" href="{{ back_to }}" data-page="{{ request.endpoint }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>رجوع</a>{% endif %}
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category,message in messages %}<div class="toast {{ category }}">{{ message }}</div>{% endfor %}
     {% endwith %}

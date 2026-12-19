@@ -434,6 +434,8 @@ def init_db():
             connection.execute("ALTER TABLE customers ADD COLUMN display_phone TEXT")
         if "address" not in customer_columns:
             connection.execute("ALTER TABLE customers ADD COLUMN address TEXT")
+        if "deleted_at" not in customer_columns:  # set = removed from the directory, kept for old orders and accounts
+            connection.execute("ALTER TABLE customers ADD COLUMN deleted_at TEXT")
         service_columns = {row[1] for row in connection.execute("PRAGMA table_info(services)")}
         if "treatment" not in service_columns:
             connection.execute("ALTER TABLE services ADD COLUMN treatment TEXT NOT NULL DEFAULT 'حسب الوصف'")
@@ -899,7 +901,7 @@ def dashboard():
             "SELECT * FROM services WHERE business_id=? AND active=1 ORDER BY category,sort_order,id", (business_id,)
         ).fetchall()
         selected_customer = connection.execute(
-            "SELECT id,name,COALESCE(display_phone,'') phone,address FROM customers WHERE id=? AND business_id=?",
+            "SELECT id,name,COALESCE(display_phone,'') phone,address FROM customers WHERE id=? AND business_id=? AND deleted_at IS NULL",
             (selected_customer_id, business_id),
         ).fetchone() if selected_customer_id else None
         params = [business_id]
@@ -1081,7 +1083,7 @@ def create_order():
     with db() as connection:
         customer_key = f"{business_id}:{phone}"
         customer = connection.execute(
-            "SELECT id,name,COALESCE(display_phone,'') phone FROM customers WHERE business_id=? AND id=?",
+            "SELECT id,name,COALESCE(display_phone,'') phone FROM customers WHERE business_id=? AND id=? AND deleted_at IS NULL",
             (business_id, selected_customer_id),
         ).fetchone()
         if not customer:
@@ -1179,7 +1181,7 @@ def customer_lookup():
                       SUM(CASE WHEN o.id IS NOT NULL AND o.status!='تم التسليم' THEN 1 ELSE 0 END) open_count,
                       MAX(o.created_at) last_order_at
                FROM customers c LEFT JOIN orders o ON o.customer_id=c.id AND o.business_id=c.business_id
-               WHERE c.business_id=? AND (c.name LIKE ? OR COALESCE(c.display_phone,'') LIKE ?)
+               WHERE c.business_id=? AND c.deleted_at IS NULL AND (c.name LIKE ? OR COALESCE(c.display_phone,'') LIKE ?)
                GROUP BY c.id,c.name,c.display_phone
                ORDER BY open_count DESC,last_order_at DESC LIMIT 10""",
             (business_id, term, phone_term),
@@ -1208,7 +1210,7 @@ def customers():
             """SELECT c.id,c.name,COALESCE(c.display_phone,'') phone,COALESCE(c.address,'') address,
                       COUNT(o.id) order_count,MAX(o.created_at) last_order_at
                FROM customers c LEFT JOIN orders o ON o.customer_id=c.id AND o.business_id=c.business_id
-               WHERE c.business_id=? GROUP BY c.id ORDER BY c.name""",
+               WHERE c.business_id=? AND c.deleted_at IS NULL GROUP BY c.id ORDER BY c.name""",
             (current_business_id(),),
         ).fetchall()
     return render_template("customers.html", customers=rows)
@@ -1227,7 +1229,12 @@ def create_customer():
     business_id = current_business_id()
     customer_key = f"{business_id}:{phone}"
     with db() as connection:
-        if connection.execute("SELECT 1 FROM customers WHERE business_id=? AND phone=?", (business_id, customer_key)).fetchone():
+        known = connection.execute("SELECT id,deleted_at FROM customers WHERE business_id=? AND phone=?", (business_id, customer_key)).fetchone()
+        if known and known["deleted_at"]:
+            connection.execute("UPDATE customers SET deleted_at=NULL,name=?,address=? WHERE id=?", (name, address, known["id"]))
+            flash("هذا الزبون كان محذوفاً، ورجع ملفه مع طلباته القديمة.", "success")
+            return redirect(url_for("customer_detail", customer_id=known["id"]))
+        if known:
             flash("رقم الهاتف مسجل لزبون سابق.", "error")
             return redirect(url_for("customers"))
         customer_id = connection.execute(
@@ -1243,7 +1250,7 @@ def create_customer():
 def customer_detail(customer_id):
     with db() as connection:
         customer = connection.execute(
-            "SELECT id,name,COALESCE(display_phone,'') phone,COALESCE(address,'') address FROM customers WHERE id=? AND business_id=?",
+            "SELECT id,name,COALESCE(display_phone,'') phone,COALESCE(address,'') address FROM customers WHERE id=? AND business_id=? AND deleted_at IS NULL",
             (customer_id, current_business_id()),
         ).fetchone()
         if not customer:
@@ -1252,7 +1259,34 @@ def customer_detail(customer_id):
             "SELECT * FROM orders WHERE customer_id=? AND business_id=? ORDER BY id DESC",
             (customer_id, current_business_id()),
         ).fetchall()
-    return render_template("customer.html", customer=customer, orders=orders)
+    debt = sum(max(order["total"] - order["paid"], 0) for order in orders)
+    return render_template("customer.html", customer=customer, orders=orders, debt=debt if debt > 0.001 else 0)
+
+
+@app.post("/customers/<int:customer_id>/delete")
+@login_required
+def delete_customer(customer_id):
+    """Remove a customer from the directory. With past orders the file is only hidden, so invoices and accounts stay right."""
+    business_id = current_business_id()
+    with db() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        customer = connection.execute(
+            "SELECT id,name FROM customers WHERE id=? AND business_id=? AND deleted_at IS NULL", (customer_id, business_id)).fetchone()
+        if not customer:
+            return "الزبون غير موجود", 404
+        total, waiting = connection.execute(
+            "SELECT COUNT(*),COALESCE(SUM(status!='تم التسليم'),0) FROM orders WHERE customer_id=?", (customer_id,)).fetchone()
+        if waiting:
+            flash(f"لا يمكن حذف {customer['name']} الآن: عنده {waiting} طلب لم يُسلَّم بعد. سلّم الطلبات أولاً ثم احذفه.", "error")
+            return redirect(url_for("customer_detail", customer_id=customer_id))
+        if total:
+            connection.execute("UPDATE customers SET deleted_at=local_now() WHERE id=?", (customer_id,))
+        else:
+            connection.execute("DELETE FROM customers WHERE id=?", (customer_id,))
+        connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'customer_deleted',?)",
+                           (business_id, f"حذف الزبون {customer['name']}"))
+    flash(f"تم حذف {customer['name']} من قائمة الزبائن." + (" طلباته القديمة محفوظة في الحسابات." if total else ""), "success")
+    return redirect(url_for("customers"))
 
 
 @app.get("/orders/<int:order_id>")

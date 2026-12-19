@@ -1083,3 +1083,13 @@ dialog::backdrop {
 .delivery-log form { margin-top: 6px; }
 @media print { .piece-state { color: #000 !important; } }
 .quick-actions a.soft { font-size: 13px; padding: 8px 12px; text-decoration: none; white-space: nowrap; }
+
+/* back, delete customer */
+.back-link { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px; padding: 8px 18px 8px 22px; border: 2.5px solid #0d3a52; border-radius: 12px; background: #fff; color: #0d3a52; font: 800 17px Tajawal, Arial, sans-serif; text-decoration: none; box-shadow: 0 3px 0 rgba(13, 58, 82, .25); }
+.back-link:hover { background: #e3f1f7; }
+.back-link:active { transform: translateY(2px); box-shadow: none; }
+.back-link svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.delete-customer { margin-top: 22px; }
+.delete-customer button { min-height: 50px; padding: 10px 26px; border: 2.5px solid #b3261e; border-radius: 12px; background: #fff; color: #b3261e; font: 800 17px Tajawal, Arial, sans-serif; cursor: pointer; }
+.delete-customer button:hover { background: #fdeceb; }
+@media print { .back-link, .delete-customer { display: none !important; } }

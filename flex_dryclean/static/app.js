@@ -350,3 +350,12 @@ document.querySelectorAll('[data-tick-all]').forEach(button=>button.addEventList
   const tick=boxes.some(box=>!box.checked);
   boxes.forEach(box=>{box.checked=tick});
 }));
+
+// "Back" from an order returns to the list it was opened from (today's deliveries, a customer's file, the orders).
+(()=>{
+  const back=document.querySelector('.back-link');
+  const store=value=>{try{if(value===undefined)return sessionStorage.getItem('flex-back')||'';sessionStorage.setItem('flex-back',value)}catch{return ''}};
+  const here=location.pathname+location.search+location.hash;
+  if(back?.dataset.page==='order_detail'){const from=store();if(from.startsWith('/')&&!from.startsWith('//'))back.setAttribute('href',from)}
+  else if(document.body.dataset.signedIn){store(new URLSearchParams(location.search).has('new_order')?location.pathname:here);window.addEventListener('hashchange',()=>store(location.pathname+location.search+location.hash))}
+})();
