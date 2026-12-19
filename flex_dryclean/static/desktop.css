@@ -17,7 +17,7 @@
 .d .logout-form button, .d .install-flex-button { border: 2px solid var(--frame); background: #fff; color: var(--frame); font-weight: 800; border-radius: 11px; padding: 8px 13px; }
 
 /* home windows */
-.d .d-home[hidden] { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.d .d-home[hidden] { display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 12px; margin-bottom: 22px; }
 .d-tile { position: relative; display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 138px; padding: 14px 8px; border: 3px solid var(--frame); border-radius: 18px; background: #fff; color: var(--frame); text-decoration: none; text-align: center; box-shadow: 0 5px 0 rgba(13, 58, 82, .22); }
 .d-tile svg { width: 58px; height: 58px; padding: 12px; box-sizing: border-box; border-radius: 15px; background: var(--k, #0b6484); color: #fff; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .d-tile b { font-size: 19px; font-weight: 800; line-height: 1.2; }
@@ -149,3 +149,4 @@
 .d #cart:has(.cart-line) { border: 0; padding: 0; background: transparent; }
 .d .cart-line > span:first-child > * { margin-inline-start: 10px; }
 .d .cart-line > span:first-child > :first-child { margin-inline-start: 0; }
+@media (max-width: 1250px) { .d-tile b { font-size: 17px; } }
