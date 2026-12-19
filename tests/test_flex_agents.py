@@ -38,6 +38,42 @@ class FlexAgentsTest(unittest.TestCase):
             s["superadmin_session_version"] = 1
         return client
 
+    def test_demo_data_comes_and_goes_without_touching_real_data(self):
+        from datetime import datetime
+        from flex_dryclean.demo_data import fill_demo
+        with self.flex.db() as c:
+            bid, _ = self.flex.create_business_account(c, "مغسلة عرض", "مالك", "+965500000077", "KWD", "x")
+            real = c.execute("INSERT INTO customers(business_id,name,phone,display_phone) VALUES(?,'زبون حقيقي','r1','+965511')", (bid,)).lastrowid
+            oid = c.execute("INSERT INTO orders(business_id,customer_id,order_no,total,paid) VALUES(?,?,'REAL-1',9,9)", (bid, real)).lastrowid
+            c.execute("INSERT INTO order_items(order_id,service_name,quantity,unit,unit_price,line_total) VALUES(?,'قميص',1,'قطعة',9,9)", (oid,))
+            c.execute("INSERT INTO payments(business_id,order_id,amount) VALUES(?,?,9)", (bid, oid))
+            c.execute("INSERT INTO expenses(business_id,expense_date,category,amount,note) VALUES(?,'2026-01-01','أخرى',1,'حقيقي')", (bid,))
+        tables = ("customers", "orders", "order_items", "payments", "order_deliveries", "expenses", "services", "businesses")
+
+        def snapshot():
+            with self.flex.db() as c:
+                return {t: [tuple(r) for r in c.execute(f"SELECT * FROM {t} ORDER BY id")] for t in tables}
+        before = snapshot()
+        url = f"/superadmin/flex/accounts/{bid}/subscription"
+        self.assertEqual(self.m.app.test_client().post(url, data={"action": "demo_fill"}).status_code, 403)
+        admin = self.admin()
+        for _ in range(2):  # pressing twice refreshes, never doubles
+            admin.post(url, data={"_csrf_token": "tok", "action": "demo_fill"})
+            with self.flex.db() as c:
+                self.assertEqual(c.execute("SELECT COUNT(*) FROM customers WHERE business_id=?", (bid,)).fetchone()[0], 9)
+                self.assertEqual(c.execute("SELECT COUNT(*) FROM orders WHERE business_id=?", (bid,)).fetchone()[0], 11)
+        admin.post(url, data={"_csrf_token": "tok", "action": "demo_clear"})
+        self.assertEqual(snapshot(), before)
+        for hour, minute in ((0, 10), (9, 0), (16, 20), (23, 50)):
+            now = datetime(2026, 12, 19, hour, minute)
+            with self.flex.db() as c:
+                fill_demo(c, bid, "Asia/Kuwait", 3, now)
+                today = c.execute("SELECT COUNT(*) FROM orders WHERE business_id=? AND date(due_date)='2026-12-19'", (bid,)).fetchone()[0]
+                self.assertEqual(today, 6)
+                self.assertEqual(c.execute("SELECT COUNT(*) FROM orders WHERE business_id=? AND id!=? AND (total<=0 OR paid>total OR created_at>?)", (bid, oid, str(now))).fetchone()[0], 0)
+                self.assertEqual(c.execute("SELECT COUNT(*) FROM payments WHERE business_id=? AND order_id!=? AND paid_at>?", (bid, oid, str(now))).fetchone()[0], 0)
+        admin.post(url, data={"_csrf_token": "tok", "action": "demo_clear"})
+
     def test_one_free_trial_month(self):
         with self.flex.db() as c:
             bid = c.execute("INSERT INTO businesses(name,phone,subscription_status,setup_paid) VALUES('مغسلة تجربة','+963951000222','pending',0)").lastrowid

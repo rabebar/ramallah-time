@@ -78,8 +78,10 @@ app.config.update(
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
 from flex_dryclean.app import (
     CURRENCIES as FLEX_CURRENCIES, PHONE_PREFIXES as FLEX_PHONE_PREFIXES, app as flex_app, create_business_account,
-    db as flex_db, delete_business_account, normalized_phone, reset_owner_password, temporary_password,
+    CURRENCY_TIMEZONE as FLEX_TIMEZONES, db as flex_db, delete_business_account, normalized_phone, reset_owner_password,
+    temporary_password,
 )
+from flex_dryclean.demo_data import DEMO_MARK, clear_demo, fill_demo
 app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/flex": flex_app})
 
 MASTER_PASSWORD = required_runtime_secret('MASTER_PASSWORD')
@@ -289,10 +291,11 @@ def super_admin():
 
     with flex_db() as flex_connection:
         flex_accounts = [dict(row) for row in flex_connection.execute(
-            """SELECT b.*,u.full_name owner_name,u.phone login_phone
+            """SELECT b.*,u.full_name owner_name,u.phone login_phone,
+                      (SELECT COUNT(*) FROM customers c WHERE c.business_id=b.id AND c.notes=?) demo_customers
                FROM businesses b
                LEFT JOIN users u ON u.business_id=b.id AND u.role='owner'
-               ORDER BY b.created_at DESC"""
+               ORDER BY b.created_at DESC""", (DEMO_MARK,)
         ).fetchall()]
 
     return render_template('superadmin.html',
@@ -355,7 +358,7 @@ def super_admin_update_flex_subscription(business_id):
         months = 3
     with flex_db() as flex_connection:
         account = flex_connection.execute(
-            "SELECT id,name,subscription_end FROM businesses WHERE id=?", (business_id,)
+            "SELECT id,name,subscription_end,timezone,currency FROM businesses WHERE id=?", (business_id,)
         ).fetchone()
         if not account:
             flash('حساب FLEX غير موجود.', 'error')
@@ -375,6 +378,14 @@ def super_admin_update_flex_subscription(business_id):
                 "UPDATE businesses SET subscription_status='suspended' WHERE id=?", (business_id,)
             )
             flash(f"تم إيقاف تشغيل FLEX لمغسلة {account['name']}.", 'success')
+        elif action == 'demo_fill':
+            currency = account['currency'] if account['currency'] in FLEX_CURRENCIES else 'ILS'
+            customers, orders = fill_demo(flex_connection, business_id, account['timezone'] or FLEX_TIMEZONES[currency],
+                                          FLEX_CURRENCIES[currency]['decimals'])
+            flash(f"تمت تعبئة حساب {account['name']} ببيانات وهمية: {customers} زبائن و{orders} طلبات.", 'success')
+        elif action == 'demo_clear':
+            clear_demo(flex_connection, business_id)
+            flash(f"تم مسح البيانات الوهمية من حساب {account['name']}. البيانات الحقيقية لم تتغير.", 'success')
         elif action == 'trial':
             started = flex_connection.execute(
                 """UPDATE businesses SET subscription_status='active',subscription_end=?,trial_started_at=?

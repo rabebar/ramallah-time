@@ -624,6 +624,18 @@
                                     <button class="btn-sm">تجربة شهر مجاناً</button>
                                 </form>
                                 {% endif %}
+                                <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('إضافة زبائن وطلبات وهمية لهذا الحساب؟ للتجربة فقط، وتقدر تمسحها بعدين.')">
+                                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                                    <input type="hidden" name="action" value="demo_fill">
+                                    <button class="btn-sm">{{ 'تجديد البيانات الوهمية' if account.demo_customers else 'تعبئة بيانات وهمية' }}</button>
+                                </form>
+                                {% if account.demo_customers %}
+                                <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('مسح الزبائن الوهميين وكل طلباتهم؟ الزبائن الحقيقيون لا يتأثرون.')">
+                                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                                    <input type="hidden" name="action" value="demo_clear">
+                                    <button class="btn-sm">مسح البيانات الوهمية</button>
+                                </form>
+                                {% endif %}
                                 <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('إنشاء كلمة مرور مؤقتة جديدة لهذه المغسلة؟ كلمة المرور الحالية لن تعمل بعدها.')">
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                                     <input type="hidden" name="action" value="reset_password">
