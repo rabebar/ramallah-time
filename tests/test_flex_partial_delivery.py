@@ -98,6 +98,14 @@ class PartialDeliveryTest(unittest.TestCase):
         self.edit([("1", "قميص", "4", "قطعة"), kilo, ("", "بدلة", "1", "قطعة")])
         self.assertEqual(self.state()[:3], ("تسليم جزئي", [2, 0, 0], 80))
 
+    def test_no_status_chosen_gives_a_message(self):
+        self.deliver("2", "0", "0")
+        answer = self.c.post("/orders/1/status", data={}, follow_redirects=True)
+        self.assertEqual(answer.status_code, 200)
+        self.assertIn("اختر حالة جديدة", answer.get_data(as_text=True))
+        self.assertEqual(self.state()[:2], ("تسليم جزئي", [2, 0]))
+        self.assertEqual(self.c.post("/orders/1/status", data={"status": "x"}).status_code, 400)
+
     def test_other_laundry_cannot_touch_it(self):
         other = self.m.app.test_client()
         self.signup(other, "599000002")

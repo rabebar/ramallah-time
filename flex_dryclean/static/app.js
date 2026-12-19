@@ -51,6 +51,8 @@ const applyQuantityRules=(input,unit)=>{const rules=quantityRules(unit);input.mi
 const CURRENCY=(()=>{const d=document.body?.dataset||{};const decimals=Number.parseInt(d.currencyDecimals,10);return{symbol:d.currencySymbol||'₪',decimals:Number.isFinite(decimals)?decimals:2,step:d.currencyStep||'0.01'}})();
 const amount=value=>(Number(value)||0).toFixed(CURRENCY.decimals);
 const money=value=>`${amount(Math.max(Number(value)||0,0))} ${CURRENCY.symbol}`;
+// Like money(), but a shortage keeps its minus sign.
+const signedMoney=value=>{const text=amount(value);return `${Number(text)===0?amount(0):text} ${CURRENCY.symbol}`};
 function updateOrderTotal(){
   const subtotal=cartItems.reduce((sum,item)=>sum+(Number(item.price)||0)*(Number(item.quantity)||0),0);
   const discount=Math.max(Number(document.querySelector('#new-order [name="discount"]')?.value)||0,0);
@@ -123,14 +125,14 @@ if(cashClosingForm){
   const updateCashClosing=()=>{
     const opening=Math.max(Number(openingInput?.value)||0,0);
     const expected=opening+cashReceived-expenses;
-    if(expectedView)expectedView.textContent=money(expected);
+    if(expectedView)expectedView.textContent=signedMoney(expected);
     if(!actualInput?.value){
       if(differenceView)differenceView.textContent='—';
       differenceBox?.classList.remove('is-balanced','has-difference');
       return;
     }
     const difference=(Number(actualInput.value)||0)-expected;
-    if(differenceView)differenceView.textContent=money(difference);
+    if(differenceView)differenceView.textContent=signedMoney(difference);
     differenceBox?.classList.toggle('is-balanced',Math.abs(difference)<0.01);
     differenceBox?.classList.toggle('has-difference',Math.abs(difference)>=0.01);
   };

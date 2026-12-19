@@ -1513,6 +1513,9 @@ def update_due_date(order_id):
 def update_status(order_id):
     business_id = current_business_id()
     status = request.form.get("status")
+    if not status:  # "partial delivery" is shown as the current status but cannot be chosen
+        flash("اختر حالة جديدة للطلب، ثم اضغط «تحديث الحالة».", "error")
+        return redirect(url_for("order_detail", order_id=order_id))
     if status not in {"مستلم", "قيد التنظيف", "جاهز", "تم التسليم", "إعادة تنظيف"}:
         return "حالة غير صحيحة", 400
     with db() as connection:

@@ -1,0 +1,186 @@
+// FLEX on phones: big tiles instead of menus. Runs only when <html> has the class "m"
+// (small touch screen, see base.html). It never runs on a laptop.
+// Everything it adds carries the "hidden" attribute and is revealed by mobile.css, so it never prints.
+if(document.documentElement.classList.contains('m'))(()=>{
+  const page=document.currentScript.dataset.page;
+  const newCustomer=document.currentScript.dataset.newCustomer;
+  const $=(selector,root=document)=>root.querySelector(selector);
+  const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
+  const make=(tag,className,html='')=>{const node=document.createElement(tag);node.className=`m-ui ${className}`;node.hidden=true;node.innerHTML=html;if(tag==='button')node.type='button';return node};
+  const ICONS={
+    plus:'<path d="M12 5v14M5 12h14"/>',
+    truck:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+    list:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/>',
+    user:'<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.6-4 3.4-6 7-6s6.400 2 7 6"/>',
+    adduser:'<circle cx="10" cy="8" r="3.600"/><path d="M3.500 20c.5-4 3-6 6.500-6 1.700 0 3.200.5 4.300 1.400M18 14v6M15 17h6"/>',
+    cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.600"/><path d="M6.500 9.500v.01M17.500 14.500v.01"/>',
+    tag:'<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.500" cy="8.500" r="1.200"/>',
+    shop:'<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5"/>',
+    home:'<path d="M4 11l8-7 8 7v9H4zM10 20v-5h4v5"/>',
+  };
+  const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+  const menu=text=>$$('#flex-main-nav a').find(link=>link.textContent.includes(text))?.getAttribute('href');
+  const links={home:menu('العمل اليومي'),today:menu('تسليمات اليوم'),customers:menu('الزبائن'),prices:menu('الأسعار'),cash:menu('الصندوق'),shop:menu('بيانات المغسلة')};
+  const waiting=$('#flex-main-nav .nav-badge')?.textContent||'';
+  const signedIn=Boolean(links.home);
+
+  // ---- bottom bar, on every page
+  if(signedIn){
+    const bar=make('div','m-bar');bar.setAttribute('role','navigation');
+    bar.setAttribute('aria-label','التنقل');
+    const item=(href,name,label,on,badge='')=>`<a href="${href}" class="${on?'on':''}">${icon(name)}${badge?`<i>${badge}</i>`:''}<span>${label}</span></a>`;
+    const paint=()=>{const orders=location.hash==='#orders',pick=location.hash==='#pick';bar.innerHTML=
+      item(links.home,'home','الرئيسية',page==='dashboard'&&!orders)+
+      item(links.today,'truck','التسليمات',page==='deliveries_today',waiting)+
+      item(links.customers+'#pick','plus','طلب',page==='customers'&&pick).replace('class="','class="m-new ')+
+      item(links.home+'#orders','list','الطلبات',(page==='dashboard'&&orders)||page==='order_detail')+
+      item(links.customers,'user','الزبائن',(page==='customers'&&!pick)||page==='customer_detail')};
+    paint();window.addEventListener('hashchange',paint);
+    document.body.append(bar);
+  }
+
+  // ---- home: tiles; the orders list is its own screen (#orders)
+  if(page==='dashboard'){
+    const tile=(href,name,label,hint,extra='',badge='')=>`<a class="m-tile ${extra}" href="${href}">${icon(name)}<b>${label}</b><small>${hint}</small>${badge?`<i>${badge}</i>`:''}</a>`;
+    const home=make('section','m-home',
+      tile(links.customers+'#pick','plus','طلب جديد','اختر الزبون وأضف القطع','wide')+
+      tile(links.today,'truck','تسليمات اليوم',waiting?'بانتظار التسليم':'لا يوجد انتظار','',waiting)+
+      tile('#orders','list','الطلبات','بحث ومتابعة')+
+      tile(newCustomer,'adduser','زبون جديد','فتح ملف')+
+      tile(links.customers,'user','الزبائن','الأسماء والأرقام')+
+      tile(links.cash,'cash','الصندوق','المقبوض والمصروف')+
+      tile(links.prices,'tag','الأسعار','القطع والخدمات')+
+      tile(links.shop,'shop','بيانات المغسلة','الاسم والشعار والطابعة','wide low'));
+    const foot=make('div','m-foot');
+    const install=$('[data-flex-install]');
+    if(install&&!install.hidden){
+      const button=make('button','m-plain','تثبيت FLEX على التلفون');
+      button.addEventListener('click',()=>{
+        if(typeof flexInstallPrompt!=='undefined'&&flexInstallPrompt)install.click();
+        else button.textContent=/iPhone|iPad/.test(navigator.userAgent)?'من زر المشاركة اختر «إضافة إلى الشاشة الرئيسية»':'من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية»';
+      });
+      foot.append(button);
+    }
+    const leave=make('button','m-plain','خروج');
+    leave.addEventListener('click',()=>$('.logout-form').requestSubmit());
+    foot.append(leave);
+    const reminders=$('.reminders');
+    $('.shell .hero-row').before(home);
+    if(reminders)home.after(reminders);
+    (reminders||home).after(foot);
+    const show=()=>{document.body.classList.toggle('m-orders',location.hash==='#orders'||new URLSearchParams(location.search).has('q'));scrollTo(0,0)};
+    show();window.addEventListener('hashchange',show);
+  }
+
+  // ---- "new order" starts by choosing the customer
+  if(page==='customers'){
+    const cards=$$('[data-customer-card]').map(card=>[card,card.getAttribute('href')]);
+    const title=$('.hero-row h1'),words=title.textContent;
+    const sync=()=>{
+      const pick=location.hash==='#pick';
+      title.textContent=pick?'لمين الطلب؟':words;
+      document.body.classList.toggle('m-pick',pick);
+      cards.forEach(([card,href])=>{const id=href.match(/(\d+)$/)[1];card.setAttribute('href',pick?`${links.home}?customer=${id}&new_order=1`:href)});
+    };
+    sync();window.addEventListener('hashchange',sync);
+  }
+
+  // ---- tables become cards: every cell knows its column name
+  $$('.table-wrap table,.invoice-items-table').forEach(table=>{
+    const names=$$('thead th',table).map(th=>th.textContent.trim());
+    $$('tbody tr',table).forEach(row=>{if(row.cells.length===names.length)[...row.cells].forEach((cell,index)=>{cell.dataset.label=names[index];if(cell.textContent.trim()==='—')cell.classList.add('m-blank')});else row.classList.add('m-note')});
+    table.classList.add('m-cards');
+  });
+  ({dashboard:'.orders-panel table',customer_detail:'.table-wrap table'})[page]&&$$(({dashboard:'.orders-panel table',customer_detail:'.table-wrap table'})[page]).forEach(table=>table.classList.add(page==='dashboard'?'m-orders-table':'m-history-table'));
+
+  // ---- short drop-down lists become tiles; the original list stays the source of truth
+  const tiles=(select,onPick)=>{
+    const box=make('div','m-choices');
+    const paint=()=>{box.innerHTML='';[...select.options].forEach(option=>{
+      const button=document.createElement('button');button.type='button';button.textContent=option.textContent;
+      button.className=option.selected?'on':'';button.disabled=option.disabled;button.setAttribute('aria-pressed',String(option.selected));
+      button.addEventListener('click',()=>{if(onPick&&onPick(option)===false)return;select.value=option.value;select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));paint();if(onPick)select.form.requestSubmit()});
+      box.append(button)})};
+    const longest=Math.max(...[...select.options].map(option=>option.textContent.length));
+    if(longest>18)box.classList.add('one');else if(select.options.length===3)box.classList.add('three');
+    paint();select.addEventListener('change',paint);
+    select.classList.add('m-replaced');select.after(box);
+    // a <label> would pass taps on the tiles back to the list
+    const label=select.closest('label');
+    if(label)label.addEventListener('click',event=>{if(event.target.closest('.m-choices'))return;if(event.target===label)event.preventDefault()});
+  };
+  $$('select').forEach(select=>{
+    if(select.name==='phone_prefix'||select.closest('tr')||select.closest('.invoice-edit-row')||['service-category','service-choice','new-service-category-select'].includes(select.id))return;
+    if(select.options.length>8)return;
+    if(select.name==='status'&&page==='order_detail'){
+      tiles(select,option=>option.value!=='تم التسليم'||confirm('الزبون استلم كل القطع؟'));
+      select.form.classList.add('m-auto');
+    }else tiles(select);
+  });
+
+  // ---- minus / plus around a quantity
+  const stepper=input=>{
+    if(input.closest('.m-step'))return;
+    const box=document.createElement('span');box.className='m-step';input.before(box);
+    const move=direction=>{const step=Number(input.step)||1;const value=Math.max((Number(input.value)||0)+direction*step,Number(input.min)||step);input.value=String(Math.round(value*1000)/1000);input.dispatchEvent(new Event('input',{bubbles:true}))};
+    const button=(text,direction,label)=>{const node=make('button','m-step-button',text);node.setAttribute('aria-label',label);node.addEventListener('click',event=>{event.preventDefault();move(direction)});return node};
+    box.append(button('+',1,'زيادة'),input,button('−',-1,'إنقاص'));
+  };
+
+  // ---- new order
+  const picker=$('#service-picker');
+  if(picker){
+    const services=JSON.parse(picker.dataset.services||'[]');
+    const category=$('#service-category'),choice=$('#service-choice'),add=$('#add-selected-service');
+    const selectors=$('.service-selectors');
+    const box=make('div','m-picker');
+    selectors.before(box);
+    stepper($('#service-quantity'));stepper($('#manual-service-quantity'));
+    const grid=(list,className='')=>{const node=document.createElement('div');node.className=`m-grid ${className}`;list.forEach(([label,hint,action])=>{const button=document.createElement('button');button.type='button';const name=document.createElement('b');name.textContent=label;button.append(name);if(hint){const small=document.createElement('small');small.textContent=hint;button.append(small)}button.addEventListener('click',action);node.append(button)});return node};
+    const head=(text,back)=>{const node=document.createElement('div');node.className='m-path';const title=document.createElement('b');title.textContent=text;node.append(title);if(back){const button=document.createElement('button');button.type='button';button.textContent='رجوع';button.addEventListener('click',back);node.append(button)}return node};
+    let started=false;
+    const ready=on=>{selectors.classList.toggle('m-ready',on);if(started)requestAnimationFrame(()=>box.scrollIntoView({block:'start'}))};
+    const categories=()=>{ready(false);const count=name=>services.filter(service=>service.category===name).length;const names=[...new Set(services.map(service=>service.category))].sort((a,b)=>count(b)-count(a));box.replaceChildren(head('اختر القسم'),grid(names.map(name=>[name,'',()=>pieces(name)])))};
+    const pieces=name=>{ready(false);category.value=name;category.dispatchEvent(new Event('change'));
+      const names=[...new Set(services.filter(service=>service.category===name).map(service=>service.name))];
+      box.replaceChildren(head(name,categories),grid(names.map(piece=>{const same=services.filter(service=>service.category===name&&service.name===piece);return [piece,same.length===1?money(same[0].price):'',()=>same.length===1?chosen(same[0]):treatments(name,piece,same)]}),'three'))};
+    const treatments=(name,piece,same)=>{ready(false);box.replaceChildren(head(piece,()=>pieces(name)),grid(same.map(service=>[service.treatment,money(service.price),()=>chosen(service)])))};
+    const chosen=service=>{choice.value=String(service.id);choice.dispatchEvent(new Event('change'));
+      const label=service.treatment&&service.treatment!=='حسب الوصف'?`${service.name} — ${service.treatment}`:service.name;
+      const summary=document.createElement('p');summary.className='m-chosen';summary.textContent=`${money(service.price)} لكل ${service.unit}`;
+      box.replaceChildren(head(label,()=>pieces(service.category)),summary);ready(true)};
+    add.addEventListener('click',()=>{const name=category.value;if(name)pieces(name)});
+    categories();started=true;
+    // how it was paid belongs next to how much was paid
+    const form=$('#new-order form');
+    $('.totals',form).append($('[name="payment_method"]',form).closest('label'));
+    const cart=$('#cart');
+    const dress=()=>$$('input[name="quantity[]"]',cart).forEach(stepper);
+    new MutationObserver(dress).observe(cart,{childList:true});
+    // delivery day: today, tomorrow, after tomorrow; the date boxes stay for any other day
+    const days=make('div','m-choices m-days');
+    const pad=number=>String(number).padStart(2,'0');
+    [['اليوم',0],['بكرا',1],['بعد بكرا',2]].forEach(([label,offset])=>{
+      const button=document.createElement('button');button.type='button';button.textContent=label;
+      button.addEventListener('click',()=>{const date=new Date();date.setDate(date.getDate()+offset);form.elements.due_day.value=date.getDate();form.elements.due_month.value=pad(date.getMonth()+1);form.elements.due_year.value=date.getFullYear();$$('button',days).forEach(other=>other.classList.toggle('on',other===button))});
+      days.append(button)});
+    $('.date-parts',form).before(days);
+    $('.date-parts',form).addEventListener('input',()=>$$('button',days).forEach(button=>button.classList.remove('on')));
+  }
+
+  // ---- price list: choose a section, then see only its pieces
+  if(page==='service_settings'){
+    const rows=$$('[data-service-row]');
+    const of=row=>$('[name="category"]',row)?.value||'';
+    const count=name=>rows.filter(row=>of(row)===name).length;
+    const names=[...new Set(rows.map(of))].filter(Boolean).sort((a,b)=>count(b)-count(a));
+    const box=make('div','m-choices m-sections');
+    const search=$('#service-table-search');
+    let current='';
+    const sync=()=>{const typing=Boolean(search.value.trim());rows.forEach(row=>row.classList.toggle('m-off',!typing&&of(row)!==current));$$('button',box).forEach(button=>button.classList.toggle('on',!typing&&button.dataset.name===current))};
+    names.forEach(name=>{const button=document.createElement('button');button.type='button';button.dataset.name=name;button.textContent=name;button.addEventListener('click',()=>{current=name;search.value='';search.dispatchEvent(new Event('input'));sync()});box.append(button)});
+    $('.table-wrap').before(box);
+    search.addEventListener('input',sync);
+    sync();
+  }
+})();

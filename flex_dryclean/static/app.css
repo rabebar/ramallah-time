@@ -915,7 +915,7 @@ dialog::backdrop {
 .live-order-total { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--wash); }
 .live-order-total span,.live-order-total strong { display: grid; gap: 4px; color: var(--muted); }
 .live-order-total b { color: var(--ink); font-size: 20px; }
-.live-order-total strong { padding: 9px 12px; border-radius: 11px; background: var(--primary); color: #fff; }
+.live-order-total strong { padding: 9px 12px; border-radius: 11px; background: var(--navy); color: #fff; }
 .live-order-total strong b { color: #fff; }
 .invoice-actions { display: flex; gap: 10px; }
 .invoice-edit-form { width: min(1080px,94vw); }
