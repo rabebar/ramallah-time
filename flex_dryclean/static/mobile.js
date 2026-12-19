@@ -41,7 +41,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
 
   // ---- home: tiles; the orders list is its own screen (#orders)
   if(page==='dashboard'){
-    const tile=(href,name,label,hint,extra='',badge='')=>`<a class="m-tile ${extra}" href="${href}">${icon(name)}<b>${label}</b><small>${hint}</small>${badge?`<i>${badge}</i>`:''}</a>`;
+    const tile=(href,name,label,hint,extra='',badge='')=>`<a class="m-tile m-k-${name} ${extra}" href="${href}">${icon(name)}<b>${label}</b><small>${hint}</small>${badge?`<i>${badge}</i>`:''}</a>`;
     const home=make('section','m-home',
       tile(links.customers+'#pick','plus','طلب جديد','اختر الزبون وأضف القطع','wide')+
       tile(links.today,'truck','تسليمات اليوم',waiting?'بانتظار التسليم':'لا يوجد انتظار','',waiting)+
@@ -165,6 +165,12 @@ if(document.documentElement.classList.contains('m'))(()=>{
       button.addEventListener('click',()=>{const date=new Date();date.setDate(date.getDate()+offset);form.elements.due_day.value=date.getDate();form.elements.due_month.value=pad(date.getMonth()+1);form.elements.due_year.value=date.getFullYear();$$('button',days).forEach(other=>other.classList.toggle('on',other===button))});
       days.append(button)});
     $('.date-parts',form).before(days);
+    // the form reads as three numbered steps
+    const stepTitle=(number,text,before)=>{const node=make('div','m-steptitle',`<i>${number}</i><b>${text}</b>`);before.before(node)};
+    const dueBlock=[...$('.form-grid',form).children].find(node=>node.contains(days));
+    stepTitle(1,'متى التسليم؟',dueBlock);
+    stepTitle(2,'شو القطع؟',picker);
+    stepTitle(3,'الحساب',$('.totals',form));
     $('.date-parts',form).addEventListener('input',()=>$$('button',days).forEach(button=>button.classList.remove('on')));
   }
 
