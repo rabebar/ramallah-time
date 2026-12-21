@@ -275,14 +275,48 @@
         .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
         .row-actions form { display: inline-flex; align-items: center; gap: 5px; }
         .row-actions input { width: 58px; padding: 7px; border: 1px solid #dbe2ea; border-radius: 8px; }
-        .more-actions { position: relative; }
-        .more-actions summary { list-style: none; cursor: pointer; padding: 8px 14px; border: 1px solid #dbe2ea; border-radius: 10px; background: #fff; font-weight: 700; font-size: 14px; white-space: nowrap; }
-        .more-actions summary::-webkit-details-marker { display: none; }
-        .more-actions[open] summary { background: #F1F5F9; }
-        .more-menu { margin-top: 6px; min-width: 200px; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: #fff; border: 1px solid #dbe2ea; border-radius: 12px; box-shadow: 0 12px 30px rgba(15,23,42,.14); }
-        .more-menu form { display: block; }
-        .more-menu .btn-sm { width: 100%; text-align: start; }
-        .more-menu .btn-reject:first-of-type { margin-top: 0; }
+        #flex-management { overflow: visible; }
+        .fx-bar { display: flex; gap: 10px; align-items: center; margin: 4px 0 12px; flex-wrap: wrap; }
+        .fx-bar input, .fx-bar select { border: 1px solid #dbe2ea; border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 13px; background: #fff; }
+        .fx-bar input { flex: 1; min-width: 200px; }
+        #fx-n { color: var(--text-muted); font-size: 13px; font-weight: 700; margin-inline-start: auto; }
+        .flex-table { width: 100%; table-layout: auto; border: 1px solid #e5eaf0; border-radius: 14px; border-collapse: separate; border-spacing: 0; }
+        .flex-table th { position: sticky; top: 0; z-index: 2; background: #F8FAFC; color: var(--text-muted); font-size: 12px; font-weight: 700; padding: 11px 10px; border-bottom: 1px solid #e5eaf0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .flex-table th:first-child { border-start-start-radius: 14px; } .flex-table th:last-child { border-start-end-radius: 14px; }
+        .flex-table td { padding: 10px 8px; font-size: 13px; vertical-align: middle; border-bottom: 1px solid #eef2f6; white-space: nowrap; }
+        .flex-table tbody tr:nth-child(even) td { background: #FBFCFD; }
+        .flex-table tbody tr:hover td { background: #F3F7FB; }
+        .flex-table tbody tr:last-child td { border-bottom: 0; }
+        .flex-table .l1 { font-weight: 700; color: var(--navy); overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+        .flex-table .l2 { font-size: 11.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; line-height: 1.5; text-align: right; }
+        .flex-table .muted { color: var(--text-muted); font-weight: 400; }
+        .flex-table .num { text-align: center; font-variant-numeric: tabular-nums; }
+        .flex-table .num .l1 { font-size: 16px; } .flex-table .num .l2 { text-align: center; }
+        .flex-table .zero { color: #CBD5E1; }
+        .flex-table .idle { color: #B45309; }
+        .flex-table .warn { color: #DC2626; font-weight: 700; }
+        .fx-demo { display: inline-block; padding: 0 6px; border-radius: 6px; background: #EEF2F6; color: #64748B; font-size: 10.5px; }
+        .fx-st { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+        .fx-active { background: #DCFCE7; color: #15803D; } .fx-pending { background: #FEF3C7; color: #B45309; }
+        .fx-expired { background: #FEE2E2; color: #B91C1C; } .fx-suspended { background: #E2E8F0; color: #475569; }
+        .fx-act { text-align: left; overflow: visible; }
+        .fx-pop { display: inline-block; position: relative; vertical-align: middle; }
+        .fx-btn { list-style: none; cursor: pointer; display: inline-block; padding: 6px 10px; border: 1px solid #dbe2ea; border-radius: 9px; background: #fff; font-weight: 800; font-size: 12.5px; color: var(--navy); }
+        .fx-btn::-webkit-details-marker { display: none; }
+        .fx-main { background: #10B981; border-color: #10B981; color: #fff; }
+        .fx-pop[open] > .fx-btn { box-shadow: 0 0 0 3px rgba(16,185,129,.2); }
+        .fx-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; width: 220px; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: #fff; border: 1px solid #dbe2ea; border-radius: 12px; box-shadow: 0 14px 34px rgba(15,23,42,.16); white-space: normal; }
+        .fx-menu form { display: flex; gap: 6px; align-items: center; }
+        .fx-menu select { flex: 1; min-width: 0; border: 1px solid #dbe2ea; border-radius: 8px; padding: 6px; font: inherit; font-size: 12px; }
+        .fx-menu .btn-sm { white-space: nowrap; }
+        .fx-menu form:not(:has(select)) .btn-sm { width: 100%; text-align: start; }
+        .flex-table td:nth-child(2) .l1, .flex-table td:nth-child(2) .l2 { max-width: 190px; }
+        .flex-table td.c-owner .l1 { max-width: 150px; }
+        .flex-table .fx-act { width: 1%; }
+        @media (max-width: 1340px) { .flex-table .c-cust { display: none; } }
+        @media (max-width: 1220px) { .flex-table .c-owner { display: none; } }
+        @media (max-width: 1100px) { .flex-table .c-last { display: none; } }
+        @media (max-width: 980px) { .flex-table .c-seen { display: none; } }
         th { padding: 16px; color: var(--text-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid var(--gray-bg); }
         th { padding: 12px 8px; color: var(--text-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid var(--gray-bg); }
         td { padding: 12px 8px; border-bottom: 1px solid var(--gray-bg); font-size: 12.5px; color: var(--text-main); white-space: nowrap; }
@@ -598,24 +632,39 @@
                     <button class="btn-sm btn-approve">إنشاء الحساب</button>
                 </form>
             </details>
-            <table>
-                <thead><tr><th>المغسلة</th><th>صاحب الحساب</th><th>الحالة</th><th>انتهاء الاشتراك</th><th>آخر دخول</th><th>النشاط</th><th>الإجراءات</th></tr></thead>
+            {% set fx_counts = {'active':0,'pending':0,'expired':0,'suspended':0} %}
+            {% for a in flex_accounts %}{% set _ = fx_counts.update({a.subscription_status: fx_counts.get(a.subscription_status,0)+1}) %}{% endfor %}
+            <div class="fx-bar">
+                <input type="search" id="fx-q" placeholder="بحث باسم المغسلة أو صاحبها أو الرقم">
+                <select id="fx-s">
+                    <option value="">كل الحالات ({{ flex_accounts|length }})</option>
+                    <option value="active">نشط ({{ fx_counts.active }})</option>
+                    <option value="pending">بانتظار الدفع ({{ fx_counts.pending }})</option>
+                    <option value="expired">منتهي ({{ fx_counts.expired }})</option>
+                    <option value="suspended">موقوف ({{ fx_counts.suspended }})</option>
+                    <option value="idle">لم يبدأ العمل</option>
+                </select>
+                <span id="fx-n">{{ flex_accounts|length }} مغسلة</span>
+            </div>
+            <table class="flex-table">
+                <thead><tr><th>#</th><th>المغسلة</th><th class="c-owner">صاحب الحساب</th><th>الحالة</th><th>ينتهي الاشتراك</th><th class="c-seen">آخر دخول</th><th class="num">الطلبات</th><th class="num c-cust">الزبائن</th><th class="c-last">آخر طلب</th><th></th></tr></thead>
                 <tbody>
                 {% for account in flex_accounts %}
-                    <tr>
-                        <td><strong>{{ account.name }}</strong><small style="display:block;color:var(--text-muted);">{{ account.phone or '—' }}</small><small style="display:block;color:var(--text-muted);">{{ 'تم دفع التأسيس' if account.setup_paid else 'رسوم التأسيس 61$ مطلوبة' }}{% if account.trial_started_at and not account.setup_paid %} · تجربة مجانية{% endif %}</small></td>
-                        <td><strong>{{ account.owner_name or '—' }}</strong><small style="display:block;color:var(--text-muted);">{{ account.login_phone or '' }}</small></td>
-                        <td>
-                            {% if account.subscription_status == 'active' %}<span class="badge badge-active">نشط</span>
-                            {% elif account.subscription_status == 'pending' %}<span class="badge badge-pending">بانتظار الدفع والتفعيل</span>
-                            {% elif account.subscription_status == 'expired' %}<span class="badge badge-pending">منتهي</span>
-                            {% else %}<span class="badge badge-pending">موقوف</span>{% endif %}
-                        </td>
-                        <td>{% if account.subscription_end %}{{ account.subscription_end[8:10] }}/{{ account.subscription_end[5:7] }}/{{ account.subscription_end[:4] }}{% else %}غير محدد{% endif %}</td>
-                        <td>{% if account.last_seen %}{{ account.last_seen[8:10] }}/{{ account.last_seen[5:7] }}/{{ account.last_seen[:4] }} · {{ account.last_seen[11:16] }}{% else %}لم يدخل بعد{% endif %}</td>
-                        <td>{% if account.real_orders %}<strong>{{ account.real_orders }} طلب</strong> · {{ account.real_customers }} زبون<small style="display:block;color:var(--text-muted);">آخر طلب {{ account.last_order_at[8:10] }}/{{ account.last_order_at[5:7] }}/{{ account.last_order_at[:4] }}</small>{% elif account.real_customers %}<strong>{{ account.real_customers }} زبون</strong><small style="display:block;color:var(--text-muted);">بدون طلبات بعد</small>{% else %}<span style="color:#B45309;font-weight:700;">لم يبدأ بعد</span>{% endif %}{% if account.demo_customers %}<small style="display:block;color:var(--text-muted);">فيه بيانات وهمية</small>{% endif %}</td>
-                        <td style="min-width:300px;">
-                            <div class="row-actions">
+                    {% set st = account.subscription_status if account.subscription_status in ('active','pending','expired') else 'suspended' %}
+                    <tr data-status="{{ st }}" data-idle="{{ 0 if account.real_orders else 1 }}" data-q="{{ account.name }} {{ account.owner_name or '' }} {{ account.phone or '' }} {{ account.login_phone or '' }}">
+                        <td class="muted">{{ loop.index }}</td>
+                        <td><div class="l1" title="{{ account.name }}">{{ account.name }}</div><div class="l2" dir="ltr">{{ account.phone or '—' }}</div></td>
+                        <td class="c-owner"><div class="l1" title="{{ account.owner_name or '' }}">{{ account.owner_name or '—' }}</div><div class="l2" dir="ltr">{{ account.login_phone or '' }}</div></td>
+                        <td><span class="fx-st fx-{{ st }}">{{ {'active':'نشط','pending':'بانتظار الدفع','expired':'منتهي','suspended':'موقوف'}[st] }}</span><div class="l2">{% if account.trial_started_at and not account.setup_paid %}تجربة مجانية{% elif not account.setup_paid %}التأسيس غير مدفوع{% else %}التأسيس مدفوع{% endif %}</div></td>
+                        <td>{% if account.subscription_end %}<div class="l1">{{ account.subscription_end[8:10] }}/{{ account.subscription_end[5:7] }}/{{ account.subscription_end[:4] }}</div><div class="l2 {{ 'warn' if account.days_left is not none and account.days_left <= 7 else '' }}">{% if account.days_left is none %}{% elif account.days_left >= 0 %}باقي {{ account.days_left }} يوم{% else %}انتهى قبل {{ -account.days_left }} يوم{% endif %}</div>{% else %}<div class="l1 muted">—</div>{% endif %}</td>
+                        <td class="c-seen">{% if account.last_seen %}<div class="l1">{{ account.last_seen[8:10] }}/{{ account.last_seen[5:7] }}/{{ account.last_seen[:4] }}</div><div class="l2">الساعة {{ account.last_seen[11:16] }}</div>{% else %}<div class="l1 muted">لم يدخل بعد</div>{% endif %}</td>
+                        <td class="num"><div class="l1 {{ '' if account.real_orders else 'zero' }}">{{ account.real_orders }}</div>{% if account.demo_customers %}<div class="l2"><span class="fx-demo">وهمي</span></div>{% endif %}</td>
+                        <td class="num c-cust"><div class="l1 {{ '' if account.real_customers else 'zero' }}">{{ account.real_customers }}</div></td>
+                        <td class="c-last">{% if account.last_order_at %}<div class="l1">{{ account.last_order_at[8:10] }}/{{ account.last_order_at[5:7] }}/{{ account.last_order_at[:4] }}</div>{% else %}<div class="l1 idle">لم يبدأ بعد</div>{% endif %}</td>
+                        <td class="fx-act">
+                            <details class="fx-pop">
+                                <summary class="fx-btn fx-main">{{ 'تفعيل' if account.subscription_status == 'pending' else 'تجديد' }} ▾</summary>
+                                <div class="fx-menu">
                                 <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription">
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                                     <input type="hidden" name="action" value="activate">
@@ -633,9 +682,11 @@
                                     <button class="btn-sm">تجربة شهر مجاناً</button>
                                 </form>
                                 {% endif %}
-                                <details class="more-actions">
-                                <summary>المزيد ▾</summary>
-                                <div class="more-menu">
+                                </div>
+                            </details>
+                            <details class="fx-pop">
+                                <summary class="fx-btn" title="إجراءات أخرى">⋯</summary>
+                                <div class="fx-menu">
                                 <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('إضافة زبائن وطلبات وهمية لهذا الحساب؟ للتجربة فقط، وتقدر تمسحها بعدين.')">
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                                     <input type="hidden" name="action" value="demo_fill">
@@ -667,15 +718,27 @@
                                     <button class="btn-sm btn-reject">حذف نهائي</button>
                                 </form>
                                 </div>
-                                </details>
-                            </div>
+                            </details>
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="7" style="text-align:center;padding:36px;color:var(--text-muted);">لا توجد حسابات FLEX بعد.</td></tr>
+                    <tr><td colspan="10" style="text-align:center;padding:36px;color:var(--text-muted);">لا توجد حسابات FLEX بعد.</td></tr>
                 {% endfor %}
                 </tbody>
+                <tfoot><tr id="fx-none" hidden><td colspan="10" style="text-align:center;padding:24px;color:var(--text-muted);">لا توجد نتائج.</td></tr></tfoot>
             </table>
+            <script>
+            (function(){
+              var q=document.getElementById('fx-q'),f=document.getElementById('fx-s'),n=document.getElementById('fx-n');
+              if(!q)return;
+              var rows=[].slice.call(document.querySelectorAll('.flex-table tbody tr[data-status]'));
+              function run(){var t=q.value.trim().toLowerCase(),s=f.value,c=0;
+                rows.forEach(function(r){var ok=(!t||r.dataset.q.toLowerCase().indexOf(t)>-1)&&(!s||(s==='idle'?r.dataset.idle==='1':r.dataset.status===s));r.hidden=!ok;if(ok)c++;});
+                n.textContent=c+' مغسلة';document.getElementById('fx-none').hidden=c>0||!rows.length;}
+              q.addEventListener('input',run);f.addEventListener('change',run);
+              document.addEventListener('click',function(e){document.querySelectorAll('.fx-pop[open]').forEach(function(d){if(!d.contains(e.target))d.removeAttribute('open');});});
+            })();
+            </script>
         </section>
 
         <section class="table-container admin-panel" data-admin-panel="agents" id="flex-agents">

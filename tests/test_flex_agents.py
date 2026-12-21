@@ -97,9 +97,9 @@ class FlexAgentsTest(unittest.TestCase):
             cid = c.execute("INSERT INTO customers(business_id,name,phone,display_phone,created_at) VALUES(?,'زبون حقيقي','r9','+970599',local_now())", (bid,)).lastrowid
             c.execute("INSERT INTO orders(business_id,customer_id,order_no,created_at) VALUES(?,?,'R-1','2026-12-21 10:00:00')", (bid, cid))
         page = admin.get("/superadmin").get_data(as_text=True)
-        self.assertIn("1 طلب</strong> · 1 زبون", page)
-        self.assertIn("آخر طلب 21/12/2026", page)
-        self.assertIn("فيه بيانات وهمية", page)
+        self.assertIn('<td class="num"><div class="l1 ">1</div><div class="l2"><span class="fx-demo">وهمي</span></div>', page)
+        self.assertIn('<td class="num c-cust"><div class="l1 ">1</div>', page)
+        self.assertIn('<div class="l1">21/12/2026</div>', page)
 
     def test_one_free_trial_month(self):
         with self.flex.db() as c:

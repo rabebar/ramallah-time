@@ -302,6 +302,13 @@ def super_admin():
                LEFT JOIN users u ON u.business_id=b.id AND u.role='owner'
                ORDER BY b.created_at DESC""", (DEMO_MARK,) * 4
         ).fetchall()]
+    flex_today = datetime.now(timezone(timedelta(hours=2))).date()
+    for flex_account in flex_accounts:
+        try:
+            flex_end = datetime.fromisoformat(str(flex_account.get('subscription_end') or '')[:10]).date()
+            flex_account['days_left'] = (flex_end - flex_today).days
+        except ValueError:
+            flex_account['days_left'] = None
 
     return render_template('superadmin.html',
                            join_visit_stats=join_visit_stats,
