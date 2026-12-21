@@ -275,6 +275,14 @@
         .row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
         .row-actions form { display: inline-flex; align-items: center; gap: 5px; }
         .row-actions input { width: 58px; padding: 7px; border: 1px solid #dbe2ea; border-radius: 8px; }
+        .more-actions { position: relative; }
+        .more-actions summary { list-style: none; cursor: pointer; padding: 8px 14px; border: 1px solid #dbe2ea; border-radius: 10px; background: #fff; font-weight: 700; font-size: 14px; white-space: nowrap; }
+        .more-actions summary::-webkit-details-marker { display: none; }
+        .more-actions[open] summary { background: #F1F5F9; }
+        .more-menu { margin-top: 6px; min-width: 200px; display: flex; flex-direction: column; gap: 4px; padding: 8px; background: #fff; border: 1px solid #dbe2ea; border-radius: 12px; box-shadow: 0 12px 30px rgba(15,23,42,.14); }
+        .more-menu form { display: block; }
+        .more-menu .btn-sm { width: 100%; text-align: start; }
+        .more-menu .btn-reject:first-of-type { margin-top: 0; }
         th { padding: 16px; color: var(--text-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid var(--gray-bg); }
         th { padding: 12px 8px; color: var(--text-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; border-bottom: 1px solid var(--gray-bg); }
         td { padding: 12px 8px; border-bottom: 1px solid var(--gray-bg); font-size: 12.5px; color: var(--text-main); white-space: nowrap; }
@@ -606,7 +614,7 @@
                         <td>{% if account.subscription_end %}{{ account.subscription_end[8:10] }}/{{ account.subscription_end[5:7] }}/{{ account.subscription_end[:4] }}{% else %}غير محدد{% endif %}</td>
                         <td>{% if account.last_seen %}{{ account.last_seen[8:10] }}/{{ account.last_seen[5:7] }}/{{ account.last_seen[:4] }} · {{ account.last_seen[11:16] }}{% else %}لم يدخل بعد{% endif %}</td>
                         <td>{% if account.real_orders %}<strong>{{ account.real_orders }} طلب</strong> · {{ account.real_customers }} زبون<small style="display:block;color:var(--text-muted);">آخر طلب {{ account.last_order_at[8:10] }}/{{ account.last_order_at[5:7] }}/{{ account.last_order_at[:4] }}</small>{% elif account.real_customers %}<strong>{{ account.real_customers }} زبون</strong><small style="display:block;color:var(--text-muted);">بدون طلبات بعد</small>{% else %}<span style="color:#B45309;font-weight:700;">لم يبدأ بعد</span>{% endif %}{% if account.demo_customers %}<small style="display:block;color:var(--text-muted);">فيه بيانات وهمية</small>{% endif %}</td>
-                        <td>
+                        <td style="min-width:300px;">
                             <div class="row-actions">
                                 <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription">
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
@@ -625,6 +633,9 @@
                                     <button class="btn-sm">تجربة شهر مجاناً</button>
                                 </form>
                                 {% endif %}
+                                <details class="more-actions">
+                                <summary>المزيد ▾</summary>
+                                <div class="more-menu">
                                 <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('إضافة زبائن وطلبات وهمية لهذا الحساب؟ للتجربة فقط، وتقدر تمسحها بعدين.')">
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                                     <input type="hidden" name="action" value="demo_fill">
@@ -643,6 +654,7 @@
                                     <button class="btn-sm">كلمة مرور مؤقتة</button>
                                 </form>
                                 {% if account.subscription_status == 'active' %}
+                                <hr style="border:0;border-top:1px solid #e2e8f0;margin:4px 0;">
                                 <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('إيقاف تشغيل FLEX لهذا الحساب؟ ستبقى بياناته محفوظة.')">
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                                     <input type="hidden" name="action" value="suspend">
@@ -654,11 +666,13 @@
                                     <input type="hidden" name="action" value="delete">
                                     <button class="btn-sm btn-reject">حذف نهائي</button>
                                 </form>
+                                </div>
+                                </details>
                             </div>
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="6" style="text-align:center;padding:36px;color:var(--text-muted);">لا توجد حسابات FLEX بعد.</td></tr>
+                    <tr><td colspan="7" style="text-align:center;padding:36px;color:var(--text-muted);">لا توجد حسابات FLEX بعد.</td></tr>
                 {% endfor %}
                 </tbody>
             </table>
