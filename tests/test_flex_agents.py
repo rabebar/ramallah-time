@@ -74,6 +74,33 @@ class FlexAgentsTest(unittest.TestCase):
                 self.assertEqual(c.execute("SELECT COUNT(*) FROM payments WHERE business_id=? AND order_id!=? AND paid_at>?", (bid, oid, str(now))).fetchone()[0], 0)
         admin.post(url, data={"_csrf_token": "tok", "action": "demo_clear"})
 
+    def test_activity_counts_only_real_work(self):
+        from flex_dryclean.demo_data import fill_demo
+        with self.flex.db() as c:
+            bid, _ = self.flex.create_business_account(c, "مغسلة النشاط", "مالك", "+970500000088", "ILS", "x")
+        from unittest import mock
+        import sys
+        database = sys.modules["database"]
+        stubs = [mock.patch.object(database, "get_app_setting", lambda key, default=None: "1" if "version" in key.lower() else (default or "")),
+                 mock.patch.object(database, "get_join_visit_stats", lambda *a: {}),
+                 mock.patch.object(database, "get_page_visit_stats", lambda *a: []),
+                 mock.patch.object(self.m, "get_payment_settings", lambda: {}),
+                 mock.patch.object(self.m.kids_world, "get_db_connection", mock.Mock(side_effect=RuntimeError)),
+                 mock.patch.object(self.m.kids_world, "github_apk_downloads", lambda: {})]
+        for stub in stubs:
+            stub.start()
+            self.addCleanup(stub.stop)
+        admin = self.admin()
+        self.assertIn("لم يبدأ بعد", admin.get("/superadmin").get_data(as_text=True))
+        with self.flex.db() as c:
+            fill_demo(c, bid, "Asia/Hebron", 2)
+            cid = c.execute("INSERT INTO customers(business_id,name,phone,display_phone,created_at) VALUES(?,'زبون حقيقي','r9','+970599',local_now())", (bid,)).lastrowid
+            c.execute("INSERT INTO orders(business_id,customer_id,order_no,created_at) VALUES(?,?,'R-1','2026-12-21 10:00:00')", (bid, cid))
+        page = admin.get("/superadmin").get_data(as_text=True)
+        self.assertIn("1 طلب</strong> · 1 زبون", page)
+        self.assertIn("آخر طلب 21/12/2026", page)
+        self.assertIn("فيه بيانات وهمية", page)
+
     def test_one_free_trial_month(self):
         with self.flex.db() as c:
             bid = c.execute("INSERT INTO businesses(name,phone,subscription_status,setup_paid) VALUES('مغسلة تجربة','+963951000222','pending',0)").lastrowid

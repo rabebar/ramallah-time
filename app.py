@@ -292,10 +292,15 @@ def super_admin():
     with flex_db() as flex_connection:
         flex_accounts = [dict(row) for row in flex_connection.execute(
             """SELECT b.*,u.full_name owner_name,u.phone login_phone,
-                      (SELECT COUNT(*) FROM customers c WHERE c.business_id=b.id AND c.notes=?) demo_customers
+                      (SELECT COUNT(*) FROM customers c WHERE c.business_id=b.id AND c.notes=?) demo_customers,
+                      (SELECT COUNT(*) FROM customers c WHERE c.business_id=b.id AND COALESCE(c.notes,'')!=?) real_customers,
+                      (SELECT COUNT(*) FROM orders o JOIN customers c ON c.id=o.customer_id
+                       WHERE o.business_id=b.id AND COALESCE(c.notes,'')!=?) real_orders,
+                      (SELECT MAX(o.created_at) FROM orders o JOIN customers c ON c.id=o.customer_id
+                       WHERE o.business_id=b.id AND COALESCE(c.notes,'')!=?) last_order_at
                FROM businesses b
                LEFT JOIN users u ON u.business_id=b.id AND u.role='owner'
-               ORDER BY b.created_at DESC""", (DEMO_MARK,)
+               ORDER BY b.created_at DESC""", (DEMO_MARK,) * 4
         ).fetchall()]
 
     return render_template('superadmin.html',

@@ -591,7 +591,7 @@
                 </form>
             </details>
             <table>
-                <thead><tr><th>المغسلة</th><th>صاحب الحساب</th><th>الحالة</th><th>انتهاء الاشتراك</th><th>آخر دخول</th><th>الإجراءات</th></tr></thead>
+                <thead><tr><th>المغسلة</th><th>صاحب الحساب</th><th>الحالة</th><th>انتهاء الاشتراك</th><th>آخر دخول</th><th>النشاط</th><th>الإجراءات</th></tr></thead>
                 <tbody>
                 {% for account in flex_accounts %}
                     <tr>
@@ -605,6 +605,7 @@
                         </td>
                         <td>{% if account.subscription_end %}{{ account.subscription_end[8:10] }}/{{ account.subscription_end[5:7] }}/{{ account.subscription_end[:4] }}{% else %}غير محدد{% endif %}</td>
                         <td>{% if account.last_seen %}{{ account.last_seen[8:10] }}/{{ account.last_seen[5:7] }}/{{ account.last_seen[:4] }} · {{ account.last_seen[11:16] }}{% else %}لم يدخل بعد{% endif %}</td>
+                        <td>{% if account.real_orders %}<strong>{{ account.real_orders }} طلب</strong> · {{ account.real_customers }} زبون<small style="display:block;color:var(--text-muted);">آخر طلب {{ account.last_order_at[8:10] }}/{{ account.last_order_at[5:7] }}/{{ account.last_order_at[:4] }}</small>{% elif account.real_customers %}<strong>{{ account.real_customers }} زبون</strong><small style="display:block;color:var(--text-muted);">بدون طلبات بعد</small>{% else %}<span style="color:#B45309;font-weight:700;">لم يبدأ بعد</span>{% endif %}{% if account.demo_customers %}<small style="display:block;color:var(--text-muted);">فيه بيانات وهمية</small>{% endif %}</td>
                         <td>
                             <div class="row-actions">
                                 <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription">
