@@ -3,6 +3,7 @@ document.querySelectorAll('[data-close]').forEach(button=>button.addEventListene
 document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()}));
 document.querySelectorAll('tr[data-href]').forEach(row=>row.addEventListener('click',()=>location.href=row.dataset.href));
 document.querySelector('dialog[data-auto-open="1"]')?.showModal();
+document.querySelectorAll('[data-stand]').forEach(button=>button.addEventListener('click',()=>{button.closest('form').elements.location.value=button.dataset.stand}));
 if(location.hash==='#deliver')document.getElementById('deliver-items')?.showModal();
 
 const flexNavToggle=document.querySelector('[data-flex-nav-toggle]');
@@ -154,7 +155,7 @@ const fetchCustomers=async query=>{
   return response.ok?(await response.json()).customers:[];
 };
 const formatDateTime=value=>{const match=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}))?/);return match?`${match[3]}/${match[2]}/${match[1]}${match[4]?` · ${match[4]}`:''}`:String(value||'')};
-const customerMarkup=customers=>customers.length?customers.map(customer=>`<article class="customer-result"><div><b>${escapeHtml(customer.name)}</b><span><bdi class="phone-ltr">${escapeHtml(customer.phone)}</bdi> · ${escapeHtml(customer.address||'')} · ${customer.open_count} طلب مفتوح</span></div><div class="customer-open-orders">${customer.orders.length?customer.orders.map(order=>`<a href="${appBase}orders/${order.id}">${escapeHtml(order.order_no)} · ${escapeHtml(order.status)}${order.due_date?` · ${escapeHtml(formatDateTime(order.due_date))}`:''}</a>`).join(''):'<span>لا توجد طلبات مفتوحة</span>'}</div><a class="soft" href="${appBase}customers/${customer.id}">فتح ملف الزبون</a></article>`).join(''):'<p class="empty">لم يُعثر على زبون مطابق. أضفه أولاً من زر «زبون جديد».</p>';
+const customerMarkup=customers=>customers.length?customers.map(customer=>`<article class="customer-result"><div><b>${escapeHtml(customer.name)}</b><span><bdi class="phone-ltr">${escapeHtml(customer.phone)}</bdi> · ${escapeHtml(customer.address||'')} · ${customer.open_count} طلب مفتوح</span></div><div class="customer-open-orders">${customer.orders.length?customer.orders.map(order=>`<a href="${appBase}orders/${order.id}">${escapeHtml(order.order_no)} · ${escapeHtml(order.status)}${order.ready&&order.status!=='جاهز'?' · الباقي جاهز':''}${order.location?` · المكان: ${escapeHtml(order.location)}`:''}${order.due_date?` · ${escapeHtml(formatDateTime(order.due_date))}`:''}</a>`).join(''):'<span>لا توجد طلبات مفتوحة</span>'}</div><a class="soft" href="${appBase}customers/${customer.id}">فتح ملف الزبون</a></article>`).join(''):'<p class="empty">لم يُعثر على زبون مطابق. أضفه أولاً من زر «زبون جديد».</p>';
 const runCustomerSearch=(input,results,compact=false)=>{
   clearTimeout(customerTimer);
   const query=input.value;

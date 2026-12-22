@@ -1141,3 +1141,34 @@ dialog::backdrop {
 .recorder small { display: block; }
 @media (max-width: 850px) { .staff-panel, .staff-row { grid-template-columns: minmax(0, 1fr); } }
 @media print { .recorder { display: none !important; } }
+
+/* ready, and on which stand */
+.ready-panel { display: grid; gap: 14px; margin-bottom: 20px; }
+.ready-panel form { display: grid; gap: 12px; }
+.ready-panel label { display: grid; gap: 7px; font-weight: 700; }
+.ready-panel input { font-size: 20px; font-weight: 800; }
+.ready-panel form .primary { min-height: 58px; font-size: 21px; background: #14713f; border-color: #14713f; }
+.ready-panel.is-ready { background: #eef8f2; border-color: #14713f; }
+.ready-panel.is-ready form { margin-top: 12px; }
+.ready-panel.is-ready form .primary { min-height: 48px; font-size: 17px; }
+.ready-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ready-head b { font-size: 24px; color: #14713f; }
+.ready-head span { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
+.ready-head strong { padding: 6px 18px; border-radius: 12px; background: #0d3a52; color: #fff; font-size: 28px; }
+.ready-panel .whatsapp-button { justify-content: center; min-height: 50px; font-size: 18px; }
+.ready-panel summary { cursor: pointer; font-weight: 800; padding: 8px 0; }
+.stand-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.stand-picks button { min-width: 54px; min-height: 48px; padding: 6px 14px; border: 2.5px solid #0d3a52; border-radius: 12px; background: #fff; color: #0d3a52; font: 800 19px Tajawal, Arial, sans-serif; cursor: pointer; }
+.stand-picks button:hover { background: #e3f1f7; }
+small.stand { display: block; margin-top: 5px; }
+small.stand b { font-size: 1.3em; color: #0d3a52; }
+.state-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 16px; }
+.panel:has(> .table-wrap) > .state-tabs { margin-inline: 0; }
+.state-tabs a { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 6px 8px; border: 2.5px solid #0d3a52; border-radius: 14px; background: #fff; color: #0d3a52; text-decoration: none; text-align: center; }
+.state-tabs a b { font-size: 17px; }
+.state-tabs a i { font-style: normal; font-weight: 800; font-size: 18px; padding: 2px 10px; border-radius: 20px; background: #e3f1f7; }
+.state-tabs a.on { background: #0d3a52; color: #fff; }
+.state-tabs a.on i { background: #fff; color: #0d3a52; }
+.quick-ready { display: flex; gap: 6px; }
+.quick-ready input { width: 84px; min-width: 0; min-height: 36px; padding: 6px 8px; }
+@media print { .ready-panel, .state-tabs { display: none !important; } }

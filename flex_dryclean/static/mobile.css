@@ -381,3 +381,8 @@
 .m .delete-customer button { width: 100%; min-height: 58px; font-size: 19px; }
 /* an odd last tile fills its row (a worker sees fewer tiles) */
 .m .m-tile:last-child:nth-child(even) { grid-column: 1 / -1; }
+/* ready button, and the stand box in today's deliveries */
+.m .ready-panel form .primary { background: #14713f; border-color: #14713f; box-shadow: 0 5px 0 #0c4c29; }
+.m .quick-actions .quick-ready { flex: 1 1 100%; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
+.m .quick-actions .quick-ready input { width: 100%; min-height: 50px; margin: 0; box-sizing: border-box; }
+.m .quick-actions .quick-ready button { width: 100%; margin: 0; }
