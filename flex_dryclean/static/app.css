@@ -1121,3 +1121,24 @@ dialog::backdrop {
   .debt-tabs a b { font-size: 16px; }
   .debt-tabs a span { font-size: 20px; }
 }
+
+/* worker account */
+.staff-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 28px; align-items: start; margin-top: 20px; scroll-margin-top: 90px; }
+.staff-panel p { margin: 8px 0; line-height: 1.7; }
+.staff-side, .staff-form, .staff-form label { display: grid; gap: 14px; }
+.staff-form label { gap: 7px; font-weight: 600; }
+.staff-new, .staff-row { display: grid; gap: 10px; padding: 16px; border: 2.5px solid #0d3a52; border-radius: 16px; background: #fff; }
+.staff-new { border-color: #14713f; background: #eef8f2; }
+.staff-new b, .staff-row b { font-size: 19px; }
+.staff-new bdi { font-weight: 800; font-size: 19px; user-select: all; }
+.staff-new .whatsapp-button { justify-content: center; min-height: 48px; font-size: 16px; }
+.staff-row { grid-template-columns: 1fr auto auto; align-items: center; }
+.staff-row > div { display: grid; gap: 3px; justify-items: start; }
+.staff-row form { margin: 0; }
+.staff-row button { width: 100%; min-height: 46px; }
+.staff-delete { padding: 8px 18px; border: 2.5px solid #b3261e; border-radius: 12px; background: #fff; color: #b3261e; font: 800 16px Tajawal, Arial, sans-serif; cursor: pointer; }
+.recorder p { margin: 10px 0 0; }
+.recorder small { display: block; }
+.manual-save[hidden] { display: none !important; }
+@media (max-width: 850px) { .staff-panel, .staff-row { grid-template-columns: minmax(0, 1fr); } }
+@media print { .recorder { display: none !important; } }

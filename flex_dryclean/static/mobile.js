@@ -42,7 +42,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
 
   // ---- home: tiles; the orders list is its own screen (#orders)
   if(page==='dashboard'){
-    const tile=(href,name,label,hint,extra='',badge='')=>`<a class="m-tile m-k-${name} ${extra}" href="${href}">${icon(name)}<b>${label}</b><small>${hint}</small>${badge?`<i>${badge}</i>`:''}</a>`;
+    const tile=(href,name,label,hint,extra='',badge='')=>!href?'':`<a class="m-tile m-k-${name} ${extra}" href="${href}">${icon(name)}<b>${label}</b><small>${hint}</small>${badge?`<i>${badge}</i>`:''}</a>`;
     const home=make('section','m-home',
       tile(links.customers+'#pick','plus','طلب جديد','اختر الزبون وأضف القطع','wide')+
       tile(links.today,'truck','تسليمات اليوم',waiting?'بانتظار التسليم':'لا يوجد انتظار','',waiting)+
@@ -52,7 +52,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
       tile(links.debts,'debt','الديون','مين باقي عليه')+
       tile(links.cash,'cash','الصندوق','المقبوض والمصروف')+
       tile(links.prices,'tag','الأسعار','القطع والخدمات')+
-      tile(links.shop,'shop','بيانات المغسلة','الاسم والشعار والطابعة'));
+      tile(links.shop,'shop','بيانات المغسلة','الشعار وحساب الشغّيل'));
     const foot=make('div','m-foot');
     const install=$('[data-flex-install]');
     if(install&&!install.hidden){

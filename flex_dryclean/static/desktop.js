@@ -22,7 +22,7 @@ if(document.documentElement.classList.contains('d'))(()=>{
   // ---- home: one window per job, above the page that was always there
   if(page==='dashboard'&&$('.shell > .hero-row')){
     const waiting=$('#flex-main-nav .nav-badge')?.textContent||'';
-    const tile=(href,name,label,badge='')=>`<a class="d-tile d-k-${name}" href="${href}">${icon(name)}<b>${label}</b>${badge?`<i>${badge}</i>`:''}</a>`;
+    const tile=(href,name,label,badge='')=>!href?'':`<a class="d-tile d-k-${name}" href="${href}">${icon(name)}<b>${label}</b>${badge?`<i>${badge}</i>`:''}</a>`;
     const home=make('section','d-home',
       tile(`${menu('الزبائن')}#pick`,'plus','طلب جديد')+
       tile(menu('تسليمات اليوم'),'truck','تسليمات اليوم',waiting)+

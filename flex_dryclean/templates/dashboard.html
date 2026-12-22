@@ -43,7 +43,7 @@
       <label>السعر<input id="manual-service-price" type="number" min="0" step="{{ business.currency_step }}" value="0"></label>
       <label>العدد / الكمية<input id="manual-service-quantity" type="number" min="1" step="1" value="1"></label>
       <label>ملاحظة على الخدمة<input id="manual-service-note" placeholder="اختيارية"></label>
-      <label class="manual-save"><input id="manual-service-save" type="checkbox"> حفظها ضمن خدمات المغسلة</label>
+      <label class="manual-save" {{ "hidden" if staff_name }}><input id="manual-service-save" type="checkbox"> حفظها ضمن خدمات المغسلة</label>
       <button type="button" class="outline" id="add-manual-service">إضافة للطلب</button>
     </div>
   </div>

@@ -379,3 +379,5 @@
 .m .m-back[hidden] { display: none; }
 .m body.m-orders .m-back[hidden] { display: inline-flex; }
 .m .delete-customer button { width: 100%; min-height: 58px; font-size: 19px; }
+/* an odd last tile fills its row (a worker sees fewer tiles) */
+.m .m-tile:last-child:nth-child(even) { grid-column: 1 / -1; }

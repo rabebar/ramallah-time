@@ -427,6 +427,10 @@ def init_db():
         # Orders handed over before partial delivery existed were handed over in full.
         if run_once(connection, "delivered_qty_backfill_v1"):
             connection.execute("UPDATE order_items SET delivered_qty=quantity WHERE order_id IN (SELECT id FROM orders WHERE status='تم التسليم')")
+        # Name of the worker who recorded it; NULL = the owner.
+        for table in ("orders", "payments"):
+            if "created_by" not in {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}:
+                connection.execute(f"ALTER TABLE {table} ADD COLUMN created_by TEXT")
         if "trial_started_at" not in business_columns:
             connection.execute("ALTER TABLE businesses ADD COLUMN trial_started_at TEXT")
         customer_columns = {row[1] for row in connection.execute("PRAGMA table_info(customers)")}
@@ -664,6 +668,20 @@ def current_business_id():
     return session.get("business_id")
 
 
+STAFF_LIMIT = 1  # worker accounts per laundry, besides the owner's
+# Everything a worker may open. Any page not listed here, including pages added later, is for the owner only.
+STAFF_ENDPOINTS = {
+    "dashboard", "deliveries_today", "deliveries_api", "customers", "create_customer", "customer_detail", "customer_lookup",
+    "debts", "order_detail", "create_order", "deliver_items", "undo_delivery", "update_due_date", "update_status", "add_payment",
+    "business_logo", "subscription", "login", "login_post",
+}
+
+
+def staff_name():
+    """The signed-in worker's name, or None for the owner."""
+    return g.get("staff_name")
+
+
 def business_profile(connection):
     business_id = current_business_id()
     row = connection.execute("SELECT * FROM businesses WHERE id=?", (business_id,)).fetchone() if business_id else None
@@ -726,12 +744,16 @@ def enforce_business_subscription():
     if request.endpoint in {"logout", "static", "service_worker", "health"}:
         return None
     with db() as connection:
-        user = connection.execute("SELECT password_hash FROM users WHERE id=? AND business_id=? AND active=1",
+        user = connection.execute("SELECT password_hash,role,full_name FROM users WHERE id=? AND business_id=? AND active=1",
                                   (session.get("user_id"), current_business_id())).fetchone()
     if not user or session.get("pw") != password_fingerprint(user["password_hash"]):
         session.clear()
         flash("انتهت الجلسة. سجّل الدخول من جديد.", "error")
         return redirect(url_for("login"))
+    g.staff_name = None if user["role"] == "owner" else user["full_name"]
+    if g.staff_name and request.endpoint and request.endpoint not in STAFF_ENDPOINTS:
+        flash("هاي الصفحة لصاحب المغسلة بس.", "error")
+        return redirect(url_for("dashboard"))
     if request.endpoint == "subscription":
         return None
     with db() as connection:
@@ -770,6 +792,7 @@ def inject_business_profile():
                 deliveries_count = 0
     return {
         "deliveries_count": deliveries_count,
+        "staff_name": staff_name(),
         "business": profile,
         "current_date": today(),
         "phone_prefixes": PHONE_PREFIXES,
@@ -1092,10 +1115,10 @@ def create_order():
         customer_id = customer["id"]
         name, phone = customer["name"], customer["phone"]
         order_id = connection.execute(
-            """INSERT INTO orders(created_at,business_id,customer_id,due_date,discount,paid,payment_method,notes)
-               VALUES(local_now(),?,?,?,?,?,?,?)""",
+            """INSERT INTO orders(created_at,business_id,customer_id,due_date,discount,paid,payment_method,notes,created_by)
+               VALUES(local_now(),?,?,?,?,?,?,?,?)""",
             (business_id, customer_id, due_date, discount, paid,
-             request.form.get("payment_method", "نقدي"), request.form.get("notes", "").strip()),
+             request.form.get("payment_method", "نقدي"), request.form.get("notes", "").strip(), staff_name()),
         ).lastrowid
         subtotal = 0
         for index, item_type in enumerate(item_types):
@@ -1108,7 +1131,7 @@ def create_order():
                 service_id = None
                 if not service_name:
                     continue
-                if index < len(save_manual) and save_manual[index] == "1":
+                if index < len(save_manual) and save_manual[index] == "1" and not staff_name():
                     existing = connection.execute(
                         "SELECT id FROM services WHERE business_id=? AND name=? AND treatment=? AND unit=?",
                         (business_id, service_name, treatment, unit),
@@ -1153,8 +1176,8 @@ def create_order():
         )
         if paid > 0:
             connection.execute(
-                "INSERT INTO payments(paid_at,business_id,order_id,amount,payment_method,note) VALUES(local_now(),?,?,?,?, 'دفعة إنشاء الطلب')",
-                (business_id, order_id, paid, request.form.get("payment_method", "نقدي")),
+                "INSERT INTO payments(paid_at,business_id,order_id,amount,payment_method,note,created_by) VALUES(local_now(),?,?,?,?, 'دفعة إنشاء الطلب',?)",
+                (business_id, order_id, paid, request.form.get("payment_method", "نقدي"), staff_name()),
             )
         connection.execute(
             "INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'order_created',?)",
@@ -1341,7 +1364,9 @@ def order_detail(order_id):
             return "الطلب غير موجود", 404
         items = connection.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
         history = connection.execute("SELECT * FROM order_deliveries WHERE order_id=? ORDER BY batch DESC,id", (order_id,)).fetchall()
+        payments = connection.execute("SELECT amount,paid_at,payment_method,created_by FROM payments WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
         profile = business_profile(connection)
+    by_staff = bool(order["created_by"]) or any(payment["created_by"] for payment in payments)
     batches = []
     for row in history:
         if not batches or batches[-1]["batch"] != row["batch"]:
@@ -1351,7 +1376,8 @@ def order_detail(order_id):
     delivered_total = sum(item["delivered_qty"] for item in items)
     partly = delivered_total > QTY_EPS and bool(remaining)
     return render_template("order.html", order=order, items=items, batches=batches, remaining=remaining, partly=partly,
-                           delivered_total=qty(delivered_total),
+                           delivered_total=qty(delivered_total), payments=payments if by_staff and not staff_name() else [],
+                           show_recorder=by_staff and not staff_name(),
                            whatsapp_remaining=whatsapp_remaining_link(order, remaining, profile) if partly else "")
 
 
@@ -1700,7 +1726,7 @@ def add_payment(order_id):
             flash("قيمة الدفعة غير صحيحة أو أكبر من المبلغ المتبقي.", "error")
             return redirect(url_for("order_detail", order_id=order_id))
         method = request.form.get("payment_method", "نقدي")
-        connection.execute("INSERT INTO payments(paid_at,business_id,order_id,amount,payment_method,note) VALUES(local_now(),?,?,?,?,?)", (business_id, order_id, amount, method, request.form.get("note", "").strip()))
+        connection.execute("INSERT INTO payments(paid_at,business_id,order_id,amount,payment_method,note,created_by) VALUES(local_now(),?,?,?,?,?,?)", (business_id, order_id, amount, method, request.form.get("note", "").strip(), staff_name()))
         connection.execute("UPDATE orders SET paid=paid+? WHERE id=? AND business_id=?", (amount, order_id, business_id))
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'payment_added',?)", (business_id, f"قبض {amount:.2f} للطلب {order['order_no']}"))
     flash("تم تسجيل الدفعة في صندوق اليوم.", "success")
@@ -1791,7 +1817,9 @@ def service_settings():
 def business_settings():
     with db() as connection:
         profile = business_profile(connection)
-    return render_template("business.html", profile=profile, currencies=CURRENCIES, printer_types=PRINTER_TYPES)
+        staff = connection.execute("SELECT id,full_name,phone FROM users WHERE business_id=? AND role='staff' ORDER BY id",
+                                   (current_business_id(),)).fetchall()
+    return render_template("business.html", staff=staff, staff_limit=STAFF_LIMIT, new_staff=session.pop("new_staff", None), profile=profile, currencies=CURRENCIES, printer_types=PRINTER_TYPES)
 
 
 @app.post("/settings/business")
@@ -1906,6 +1934,62 @@ def business_logo():
     response.headers["Cache-Control"] = "private, max-age=31536000, immutable"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+def show_staff_login(name, phone, password):
+    """Kept for the next page only, so the owner can send it to the worker."""
+    prefix = next((code for code, _ in PHONE_PREFIXES if phone.startswith("+" + code)), "970")
+    text = (f"مرحبا {name}، هاد حسابك على برنامج FLEX.\nرابط الدخول: https://rtstudio.store/flex/login\n"
+            f"اختار المقدمة: 00{prefix}\nرقم الهاتف: {phone[1 + len(prefix):]}\nكلمة المرور: {password}")
+    from urllib.parse import quote
+    session["new_staff"] = {"name": name, "phone": phone, "password": password,
+                            "whatsapp": f"https://wa.me/{phone[1:]}?text={quote(text)}"}
+
+
+@app.post("/settings/staff")
+@login_required
+def create_staff():
+    back = redirect(url_for("business_settings") + "#staff")
+    name = " ".join(request.form.get("full_name", "").split())[:80]
+    phone, local_phone = normalized_phone(request.form.get("phone_prefix"), request.form.get("phone", ""))
+    if not name or not 8 <= len(local_phone) <= 12:
+        flash("اكتب اسم الشغّيل ورقم هاتف صحيح.", "error")
+        return back
+    password = temporary_password()
+    with db() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if connection.execute("SELECT COUNT(*) FROM users WHERE business_id=? AND role='staff'", (current_business_id(),)).fetchone()[0] >= STAFF_LIMIT:
+            flash("عندك حساب شغّيل. احذفه أولاً إذا بدك تعمل حساب لشغّيل ثاني.", "error")
+            return back
+        if connection.execute("SELECT 1 FROM users WHERE phone=?", (phone,)).fetchone():
+            flash("هذا الرقم إله حساب على FLEX. استعمل رقم ثاني للشغّيل.", "error")
+            return back
+        connection.execute("INSERT INTO users(business_id,full_name,phone,password_hash,role) VALUES(?,?,?,?,'staff')",
+                           (current_business_id(), name, phone, generate_password_hash(password)))
+        connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'staff_created',?)",
+                           (current_business_id(), f"حساب جديد للشغّيل {name}"))
+    show_staff_login(name, phone, password)
+    return back
+
+
+@app.post("/settings/staff/<int:user_id>/<any(password,delete):action>")
+@login_required
+def manage_staff(user_id, action):
+    with db() as connection:
+        worker = connection.execute("SELECT * FROM users WHERE id=? AND business_id=? AND role='staff'", (user_id, current_business_id())).fetchone()
+        if not worker:
+            return "الحساب غير موجود", 404
+        connection.execute("DELETE FROM login_failures WHERE phone=?", (worker["phone"],))
+        if action == "delete":
+            connection.execute("DELETE FROM users WHERE id=?", (user_id,))
+            flash(f"تم حذف حساب {worker['full_name']}، وما عاد يقدر يدخل. الطلبات اللي سجّلها محفوظة.", "success")
+        else:
+            password = temporary_password()
+            connection.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(password), user_id))
+            show_staff_login(worker["full_name"], worker["phone"], password)
+        connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,?,?)",
+                           (current_business_id(), f"staff_{action}", f"حساب الشغّيل {worker['full_name']}"))
+    return redirect(url_for("business_settings") + "#staff")
 
 
 @app.post("/settings/password")
