@@ -36,6 +36,8 @@ import kids_world
 app.register_blueprint(kids_world.kids_bp)
 import flex_agents
 app.register_blueprint(flex_agents.agents_bp)
+import flex_billing
+app.register_blueprint(flex_billing.billing_bp)
 import stats_api  # صفحة الإحصائيات للقراءة فقط: /stats/<STATS_TOKEN>
 app.register_blueprint(stats_api.stats_bp)
 
@@ -321,6 +323,7 @@ def super_admin():
                            admin_password_changed_at=admin_password_changed_at,
                            **kids_world.superadmin_context(),
                            **flex_agents.superadmin_context(),
+                           **flex_billing.superadmin_context(),
                            now=datetime.utcnow())
 
 
@@ -440,7 +443,16 @@ def super_admin_update_flex_subscription(business_id):
                 "UPDATE businesses SET subscription_status='active',subscription_end=?,setup_paid=1 WHERE id=?",
                 (subscription_end.isoformat(timespec='minutes'), business_id),
             )
-            flash(f"تم تفعيل FLEX لمغسلة {account['name']} لمدة {months} أشهر.", 'success')
+            paid = request.form.get('paid')
+            collected = 0
+            if paid in ('sub', 'both') and months in flex_agents.PLANS:
+                collected = flex_agents.PLANS[months]
+                flex_billing.record(flex_connection, account, 'sub', collected, months, request.form.get('method'))
+                if paid == 'both' and not flex_billing.setup_fee_paid(flex_connection, business_id):
+                    flex_billing.record(flex_connection, account, 'setup', flex_agents.SETUP_PRICE, method=request.form.get('method'))
+                    collected += flex_agents.SETUP_PRICE
+            flash(f"تم تفعيل FLEX لمغسلة {account['name']} لمدة {months} أشهر. "
+                  + (f"وتسجّل {flex_billing.usd(collected)}$ في حسابات الاشتراكات." if collected else 'لم يُسجَّل أي مبلغ.'), 'success')
     return redirect(url_for('super_admin') + '#flex-management')
 
 

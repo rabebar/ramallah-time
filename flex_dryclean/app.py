@@ -907,7 +907,11 @@ def subscription():
         business = connection.execute(
             "SELECT * FROM businesses WHERE id=?", (current_business_id(),)
         ).fetchone()
-    return render_template("subscription.html", subscription=business)
+        try:
+            setup_done = connection.execute("SELECT 1 FROM flex_payments WHERE business_id=? AND kind='setup'", (current_business_id(),)).fetchone()
+        except sqlite3.OperationalError:  # FLEX running on its own, without RT Studio's accounts
+            setup_done = None
+    return render_template("subscription.html", subscription=business, setup_done=bool(setup_done))
 
 
 @app.post("/logout")

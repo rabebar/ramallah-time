@@ -26,11 +26,11 @@
       <p>بعد إتمام الدفع، يراجع RT Studio الطلب ويمنح الحساب إذن تشغيل FLEX.</p>
       {% endif %}
       <div class="subscription-plans">
-        <div><b>3 أشهر</b><span>46$</span><small>الإجمالي أول مرة 107$</small></div>
-        <div><b>6 أشهر</b><span>91$</span><small>الإجمالي أول مرة 152$</small></div>
-        <div class="featured"><b>سنة</b><span>152$</span><small>الإجمالي أول مرة 213$</small></div>
+        <div><b>3 أشهر</b><span>46$</span>{% if not setup_done %}<small>الإجمالي أول مرة 107$</small>{% endif %}</div>
+        <div><b>6 أشهر</b><span>91$</span>{% if not setup_done %}<small>الإجمالي أول مرة 152$</small>{% endif %}</div>
+        <div class="featured"><b>سنة</b><span>152$</span>{% if not setup_done %}<small>الإجمالي أول مرة 213$</small>{% endif %}</div>
       </div>
-      <p class="setup-note">تشمل الدفعة الأولى 61$ رسوم تأسيس وإعداد تدفع مرة واحدة فقط.</p>
+      <p class="setup-note">{{ "رسوم التأسيس مدفوعة. الباقي ثمن الاشتراك بس." if setup_done else "تشمل الدفعة الأولى 61$ رسوم تأسيس وإعداد تدفع مرة واحدة فقط." }}</p>
       <a class="primary" href="https://wa.me/970592776784?text=مرحبًا،%20أنشأت%20حساب%20FLEX%20وأرغب%20بإتمام%20الاشتراك" target="_blank" rel="noopener">إتمام الاشتراك عبر واتساب</a>
     {% endif %}
     <small>اسم المغسلة: {{ subscription.name }} · رقم الحساب: <bdi class="phone-ltr">{{ subscription.phone }}</bdi></small>

@@ -150,6 +150,65 @@ class FlexAgentsTest(unittest.TestCase):
             new = c.execute("SELECT business_id FROM users WHERE phone='+970599777777'").fetchone()[0]
         self.assertAlmostEqual(days_left(new), 14, delta=0.1)
 
+    def test_subscription_accounts(self):
+        from datetime import date, timedelta
+        self.stub_panel()
+        admin = self.admin()
+        with self.flex.db() as c:
+            bid, uid = self.flex.create_business_account(c, "مغسلة محمود", "محمود", "+970500000999", "ILS", "x")
+            c.execute("DELETE FROM flex_payments")
+            c.execute("DELETE FROM agent_commissions")
+        send = lambda path, **data: admin.post(path, data={"_csrf_token": "tok", **data})
+        account = f"/superadmin/flex/accounts/{bid}/subscription"
+        pay = "/superadmin/flex/payments"
+
+        def rows():
+            with self.flex.db() as c:
+                return [(r["kind"], r["months"], r["amount"], r["business_name"]) for r in c.execute("SELECT * FROM flex_payments ORDER BY id")]
+
+        def end():
+            with self.flex.db() as c:
+                return c.execute("SELECT subscription_end FROM businesses WHERE id=?", (bid,)).fetchone()[0]
+        self.assertEqual(self.m.app.test_client().post(pay, data={"what": "setup"}).status_code, 403)
+        send(account, action="trial", days="14")
+        before = end()
+        send(pay, business_id=bid, what="setup")
+        send(pay, business_id=bid, what="setup")  # once only
+        self.assertEqual(rows(), [("setup", None, 61.0, "مغسلة محمود")])
+        self.assertEqual(end(), before)
+        page = admin.get("/superadmin").get_data(as_text=True)
+        self.assertIn("تجربة مجانية · قبضت 61$", page)
+        self.assertIn("بينتهي بعد 14 يوم", page)
+        # the trial ends and he pays for three months
+        send(account, action="activate", months="3", paid="both")  # setup is not counted twice
+        self.assertEqual(rows()[1:], [("sub", 3, 46.0, "مغسلة محمود")])
+        send(account, action="activate", months="12", paid="none")
+        self.assertEqual(len(rows()), 2)
+        for bad in ({"what": "x"}, {"what": "3", "amount": "-5"}, {"what": "3", "amount": "nan"}, {"what": "3", "amount": "inf"}, {"what": "3", "business_id": "99999"},
+                    {"what": "3", "paid_on": (date.today() + timedelta(days=5)).isoformat()}, {"what": "3", "paid_on": "x"}):
+            send(pay, **{"business_id": bid, **bad})
+        self.assertEqual(len(rows()), 2)
+        send(pay, business_id=bid, what="6", amount="80", paid_on="2026-01-15", method="تحويل بنكي", note="خصم")
+        page = admin.get("/superadmin").get_data(as_text=True)
+        self.assertIn("<b>187$</b>", page)  # 61 + 46 + 80
+        self.assertIn("01/2026", page)
+        with self.flex.db() as c:
+            last = c.execute("SELECT MAX(id) FROM flex_payments").fetchone()[0]
+        self.assertEqual(self.m.app.test_client().post(f"{pay}/{last}/delete").status_code, 403)
+        send(f"{pay}/{last}/delete")
+        self.assertEqual(len(rows()), 2)
+        send(account, action="delete")  # the money stays in the accounts
+        self.assertEqual(sum(r[2] for r in rows()), 107)
+        self.assertIn("مغسلة محمود", admin.get("/superadmin").get_data(as_text=True))
+
+    def test_new_laundry_pays_setup_and_plan_together(self):
+        admin = self.admin()
+        with self.flex.db() as c:
+            bid, _ = self.flex.create_business_account(c, "مغسلة كاملة", "مالك", "+970500000998", "ILS", "x")
+        admin.post(f"/superadmin/flex/accounts/{bid}/subscription", data={"_csrf_token": "tok", "action": "activate", "months": "6", "paid": "both"})
+        with self.flex.db() as c:
+            self.assertEqual([(r[0], r[1]) for r in c.execute("SELECT kind,amount FROM flex_payments WHERE business_id=? ORDER BY id", (bid,))], [("sub", 91), ("setup", 61)])
+
     def test_paid_by_mistake_becomes_a_two_week_trial(self):
         from datetime import datetime
         self.stub_panel()

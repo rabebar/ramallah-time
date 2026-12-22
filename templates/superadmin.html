@@ -309,6 +309,22 @@
         .fx-menu form { display: flex; gap: 6px; align-items: center; }
         .fx-menu select { flex: 1; min-width: 0; border: 1px solid #dbe2ea; border-radius: 8px; padding: 6px; font: inherit; font-size: 12px; }
         .fx-menu .btn-sm { white-space: nowrap; }
+        .fx-menu form:has(select + select) { flex-direction: column; align-items: stretch; }
+        .bill-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 18px; }
+        .bill-cards div { padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+        .bill-cards small { display: block; color: var(--text-muted); font-size: 13px; }
+        .bill-cards b { display: block; font-size: 25px; color: var(--navy); direction: ltr; text-align: right; }
+        .bill-cards .main { background: #F0FDF4; border-color: #86EFAC; } .bill-cards .main b { color: #15803D; }
+        .bill-due { list-style: none; margin: 0 0 18px; padding: 6px 16px; border: 1px solid #FDE68A; background: #FFFBEB; border-radius: 14px; }
+        .bill-due li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid #FDE68A; }
+        .bill-due li:last-child { border: 0; } .bill-due span { color: #92400E; }
+        .bill-h { margin: 18px 0 10px; color: var(--navy); font-size: 17px; }
+        .bill-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+        .bill-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 12px 16px; border-bottom: 1px solid #eef2f6; background: #fff; }
+        .bill-list li:last-child { border: 0; }
+        .bill-list strong { display: block; color: var(--navy); } .bill-list small { color: var(--text-muted); font-size: 13px; }
+        .bill-list b { color: #15803D; font-size: 18px; direction: ltr; }
+        .bill-list form { margin: 0; }
         .fx-menu form:not(:has(select)) .btn-sm { width: 100%; text-align: start; }
         .flex-table td:nth-child(2) .l1, .flex-table td:nth-child(2) .l2 { max-width: 190px; }
         .flex-table td.c-owner .l1 { max-width: 150px; }
@@ -468,6 +484,9 @@
                 <span>FLEX للمغاسل</span>
                 {% set pending_flex = flex_accounts|selectattr('subscription_status','equalto','pending')|list|length %}
                 {% if pending_flex %}<b class="nav-count">{{ pending_flex }}</b>{% endif %}
+            </a>
+            <a href="#flex-billing" class="nav-item" data-panel-link="billing">
+                <i data-lucide="wallet"></i> <span>حسابات الاشتراكات</span>
             </a>
             <a href="#flex-agents" class="nav-item" data-panel-link="agents">
                 <i data-lucide="handshake"></i>
@@ -655,7 +674,7 @@
                         <td class="muted">{{ loop.index }}</td>
                         <td><div class="l1" title="{{ account.name }}">{{ account.name }}</div><div class="l2" dir="ltr">{{ account.phone or '—' }}</div></td>
                         <td class="c-owner"><div class="l1" title="{{ account.owner_name or '' }}">{{ account.owner_name or '—' }}</div><div class="l2" dir="ltr">{{ account.login_phone or '' }}</div></td>
-                        <td><span class="fx-st fx-{{ st }}">{{ {'active':'نشط','pending':'بانتظار الدفع','expired':'منتهي','suspended':'موقوف'}[st] }}</span><div class="l2">{% if account.trial_started_at and not account.setup_paid %}تجربة مجانية{% elif not account.setup_paid %}التأسيس غير مدفوع{% else %}التأسيس مدفوع{% endif %}</div></td>
+                        <td><span class="fx-st fx-{{ st }}">{{ {'active':'نشط','pending':'بانتظار الدفع','expired':'منتهي','suspended':'موقوف'}[st] }}</span><div class="l2">{% if account.trial_started_at and not account.setup_paid %}تجربة مجانية · {% endif %}{% if billing_paid_by and billing_paid_by.get(account.id) %}قبضت {{ billing_paid_by[account.id]|usd }}${% else %}ما في دفعات{% endif %}</div></td>
                         <td>{% if account.subscription_end %}<div class="l1">{{ account.subscription_end[8:10] }}/{{ account.subscription_end[5:7] }}/{{ account.subscription_end[:4] }}</div><div class="l2 {{ 'warn' if account.days_left is not none and account.days_left <= 7 else '' }}">{% if account.days_left is none %}{% elif account.days_left >= 0 %}باقي {{ account.days_left }} يوم{% else %}انتهى قبل {{ -account.days_left }} يوم{% endif %}</div>{% else %}<div class="l1 muted">—</div>{% endif %}</td>
                         <td class="c-seen">{% if account.last_seen %}<div class="l1">{{ account.last_seen[8:10] }}/{{ account.last_seen[5:7] }}/{{ account.last_seen[:4] }}</div><div class="l2">الساعة {{ account.last_seen[11:16] }}</div>{% else %}<div class="l1 muted">لم يدخل بعد</div>{% endif %}</td>
                         <td class="num"><div class="l1 {{ '' if account.real_orders else 'zero' }}">{{ account.real_orders }}</div>{% if account.demo_customers %}<div class="l2"><span class="fx-demo">وهمي</span></div>{% endif %}</td>
@@ -673,8 +692,22 @@
                                         <option value="6">6 أشهر · 91$</option>
                                         <option value="12">سنة · 152$</option>
                                     </select>
+                                    <select name="paid" required aria-label="المبلغ">
+                                        <option value="" disabled selected>قبضت المبلغ؟</option>
+                                        <option value="sub">آه، ثمن الاشتراك</option>
+                                        {% if account.id not in (billing_setup_done or []) %}<option value="both">آه، الاشتراك + التأسيس 61$</option>{% endif %}
+                                        <option value="none">لا، بدون دفع</option>
+                                    </select>
                                     <button class="btn-sm btn-approve">{% if account.subscription_status == 'pending' %}تفعيل بعد الدفع{% else %}تجديد{% endif %}</button>
                                 </form>
+                                {% if account.id not in (billing_setup_done or []) %}
+                                <form method="POST" action="/superadmin/flex/payments" onsubmit="return confirm('قبضت 61$ رسوم التأسيس من هذه المغسلة اليوم؟')">
+                                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                                    <input type="hidden" name="business_id" value="{{ account.id }}">
+                                    <input type="hidden" name="what" value="setup">
+                                    <button class="btn-sm">قبضت رسوم التأسيس 61$</button>
+                                </form>
+                                {% endif %}
                                 {% if not account.setup_paid and not account.trial_started_at %}
                                 {% for days, label in [(14, 'أسبوعين'), (30, 'شهر')] %}
                                 <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('بدء تجربة مجانية {{ days }} يوم لهذه المغسلة؟')">
@@ -749,6 +782,46 @@
               document.addEventListener('click',function(e){document.querySelectorAll('.fx-pop[open]').forEach(function(d){if(!d.contains(e.target))d.removeAttribute('open');});});
             })();
             </script>
+        </section>
+
+        <section class="table-container admin-panel" data-admin-panel="billing" id="flex-billing">
+            <div class="table-title">حسابات اشتراكات FLEX</div>
+            <div class="bill-cards">
+                <div class="main"><small>قبضت هذا الشهر</small><b>{{ billing_totals.month|usd }}$</b></div>
+                <div><small>المجموع من البداية</small><b>{{ billing_totals.all|usd }}$</b></div>
+                <div><small>رسوم تأسيس</small><b>{{ billing_totals.setup|usd }}$</b></div>
+                <div><small>اشتراكات</small><b>{{ billing_totals.sub|usd }}$</b></div>
+                {% if billing_totals.agent %}<div><small>حصتك من الوكلاء (وصلت)</small><b>{{ billing_totals.agent|usd }}$</b></div>{% endif %}
+            </div>
+            {% if billing_due %}
+            <h3 class="bill-h">قرّب موعد الدفع</h3>
+            <ul class="bill-due">
+                {% for a in billing_due %}<li><strong>{{ a.name }}</strong><span>{{ 'التجربة' if a.trial else 'الاشتراك' }} {% if a.days > 0 %}بينتهي بعد {{ a.days }} يوم{% elif a.days == 0 %}بينتهي اليوم{% else %}انتهى قبل {{ -a.days }} يوم{% endif %} · {{ a.subscription_end[8:10] }}/{{ a.subscription_end[5:7] }}/{{ a.subscription_end[:4] }}{% if a.owes_setup %} · التأسيس مش مسجّل{% endif %}</span></li>{% endfor %}
+            </ul>
+            {% endif %}
+            <details class="flex-create" {{ 'open' if not billing_rows }}>
+                <summary>+ تسجيل دفعة قبضتها</summary>
+                <form method="POST" action="/superadmin/flex/payments">
+                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                    <label>المغسلة<select name="business_id" required><option value="" disabled selected>اختر المغسلة</option>{% for a in billing_accounts %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>
+                    <label>شو دفع؟<select name="what"><option value="setup">رسوم التأسيس · {{ billing_setup_price|usd }}$</option>{% for m, p in billing_plans.items() %}<option value="{{ m }}">اشتراك {{ 'سنة' if m == 12 else m ~ ' أشهر' }} · {{ p|usd }}$</option>{% endfor %}</select></label>
+                    <label>المبلغ بالدولار (إذا غير السعر)<input name="amount" inputmode="decimal" dir="ltr" placeholder="اتركه فاضي للسعر العادي"></label>
+                    <label>تاريخ القبض<input name="paid_on" type="date" value="{{ billing_today }}" max="{{ billing_today }}" required></label>
+                    <label>طريقة الدفع<select name="method">{% for m in billing_methods %}<option>{{ m }}</option>{% endfor %}</select></label>
+                    <label>ملاحظة<input name="note" maxlength="200" placeholder="اختيارية"></label>
+                    <button class="btn-sm btn-approve">تسجيل الدفعة</button>
+                </form>
+                <p style="margin:0;padding:0 16px 16px;color:var(--text-muted);font-size:13px">هون بيتسجل المبلغ بس، ومدة الاشتراك ما بتتغير. لما يدفع اشتراك جديد، جدّد من «FLEX للمغاسل» واختار «آه، ثمن الاشتراك»، وبيتسجل المبلغ لحاله.</p>
+            </details>
+            <h3 class="bill-h">كل الدفعات</h3>
+            <ul class="bill-list">
+                {% for r in billing_rows %}<li><div><strong>{{ r.business_name }}</strong><small>{{ r.what }} · {{ r.paid_on[8:10] }}/{{ r.paid_on[5:7] }}/{{ r.paid_on[:4] }} · {{ r.method }}{% if r.note and r.kind != 'agent' %} · {{ r.note }}{% endif %}</small></div><b>{{ r.amount|usd }}$</b>{% if r.id %}<form method="POST" action="/superadmin/flex/payments/{{ r.id }}/delete" onsubmit="return confirm('حذف هذه الدفعة من الحسابات؟ مدة الاشتراك لا تتغير.')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><button class="btn-sm btn-reject">حذف</button></form>{% else %}<span></span>{% endif %}</li>
+                {% else %}<li><small>ما في دفعات مسجّلة بعد.</small></li>{% endfor %}
+            </ul>
+            {% if billing_months|length > 1 %}
+            <h3 class="bill-h">حسب الشهر</h3>
+            <ul class="bill-list">{% for m in billing_months %}<li><strong>{{ m.label }}</strong><small>{{ m.count }} دفعة</small><b>{{ m.total|usd }}$</b></li>{% endfor %}</ul>
+            {% endif %}
         </section>
 
         <section class="table-container admin-panel" data-admin-panel="agents" id="flex-agents">
@@ -1128,12 +1201,14 @@
     const PANEL_TITLES={
       kids:["عالم الأطفال","الكتب والتطبيقات التعليمية للأطفال وطلباتها"],
       flex:["FLEX للمغاسل","حسابات المغاسل واشتراكاتها"],
+      agents:["وكلاء FLEX","الوكلاء ودفعاتهم وعمولاتهم"],
+      billing:["حسابات الاشتراكات","كل دولار قبضته من فليكس"],
       visits:["زيارات الموقع","زوار الصفحة الرئيسية لـ RT Studio"],
       security:["أمان لوحة RT Studio","كلمة المرور والجلسات الإدارية"],
     };
     function showAdminPanel(){
       const hash=location.hash;
-      const selected=hash.startsWith("#flex-agents")?"agents":hash.startsWith("#flex")?"flex":hash.startsWith("#site-visits")?"visits":hash.startsWith("#security")?"security":"kids";
+      const selected=hash.startsWith("#flex-agents")?"agents":hash.startsWith("#flex-billing")?"billing":hash.startsWith("#flex")?"flex":hash.startsWith("#site-visits")?"visits":hash.startsWith("#security")?"security":"kids";
       document.querySelectorAll("[data-admin-panel]").forEach(section=>{
         section.classList.toggle("is-visible",section.dataset.adminPanel===selected);
       });
