@@ -81,6 +81,12 @@ class ReadyTest(unittest.TestCase):
         self.assertNotIn("quick-ready", page)
         self.assertIn("المكان: <b>7</b>", page)
 
+    def test_iphone_icon(self):
+        page = self.m.app.test_client().get("/login").get_data(as_text=True)
+        self.assertIn('rel="apple-touch-icon"', page)
+        icon = self.c.get("/static/apple-touch-icon.png")
+        self.assertEqual((icon.status_code, icon.mimetype), (200, "image/png"))
+
     def test_private_and_old_database(self):
         other = self.m.app.test_client()
         self.signup(other, "599000002")

@@ -18,6 +18,9 @@
   <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
   <meta name="theme-color" content="#269fc2">
   <link rel="icon" href="{{ url_for('static', filename='flex-app-icon.png') }}" type="image/png">
+  {# iPhone takes its home-screen icon and name from here, not from the manifest #}
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+  <meta name="apple-mobile-web-app-title" content="FLEX">
 </head>
 <body class="print-{{ business.printer_type }}" data-signed-in="{{ '1' if session.get('user_id') else '' }}" data-currency-symbol="{{ business.currency_symbol }}" data-currency-decimals="{{ business.currency_decimals }}" data-currency-step="{{ business.currency_step }}">
   <header class="topbar">
