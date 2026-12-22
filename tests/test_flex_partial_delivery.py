@@ -46,7 +46,7 @@ class PartialDeliveryTest(unittest.TestCase):
             self.assertEqual(self.state()[1], [2, 0], bad)
         page = self.c.get("/orders/1").get_data(as_text=True)
         self.assertIn("باقي 3", page)
-        self.assertIn("واتساب: القطع الباقية", page)
+        self.assertIn("واتساب: الباقي جاهز", page)
         today = self.c.get("/deliveries").get_data(as_text=True)
         self.assertIn("باقي: قميص × 3<", today)
         self.assertEqual(self.c.get("/api/deliveries").json["orders"], [])

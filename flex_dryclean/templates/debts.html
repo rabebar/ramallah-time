@@ -12,7 +12,7 @@
     {% for debtor in debtors %}<article class="debt-card" data-customer-card>
       <div class="debt-head"><div>{% if debtor.deleted %}<b>{{ debtor.name }}</b>{% else %}<a href="{{ url_for('customer_detail',customer_id=debtor.id) }}"><b>{{ debtor.name }}</b></a>{% endif %}<bdi class="phone-ltr">{{ debtor.phone }}</bdi></div><strong>{{ debtor.total|money }} {{ business.currency_symbol }}</strong></div>
       <ul>{% for order in debtor.orders %}<li><span><b>{{ order.order_no }}</b><small>{{ order.created_at|date_dmy }} · {{ order.status }}</small></span><b>{{ order.left|money }} {{ business.currency_symbol }}</b><a class="primary" href="{{ url_for('order_detail',order_id=order.id,back='debts') }}#pay">قبض</a></li>{% endfor %}</ul>
-      {% if debtor.whatsapp %}<a class="whatsapp-button" href="{{ debtor.whatsapp }}" target="_blank" rel="noopener">واتساب: تذكير بالمبلغ</a>{% endif %}
+      {% if debtor.whatsapp %}<a class="whatsapp-button" href="{{ debtor.whatsapp }}" target="_blank" rel="noopener">واتساب: تذكير</a>{% endif %}
     </article>{% else %}<p class="empty">{{ 'ما في مبالغ باقية على أي زبون.' if show_all else 'ما حدا استلم وباقي عليه مبلغ.' }}</p>{% endfor %}
   </div>
   <p class="empty" id="customer-search-empty" hidden>لا يوجد زبون مطابق لهذا البحث.</p>

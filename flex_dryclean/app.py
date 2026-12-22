@@ -1312,15 +1312,25 @@ def delete_customer(customer_id):
     return redirect(url_for("customers"))
 
 
-def whatsapp_debt_link(debtor, profile):
-    digits = re.sub(r"\D", "", debtor["phone"])
-    if len(digits) < 8:
-        return ""
-    numbers = "، ".join(order["order_no"] for order in debtor["orders"])
-    text = (f"مرحبا {debtor['name'].split()[0]}، تذكير من {profile['business_name']}: باقي عليك "
-            f"{money(debtor['total'], profile['currency_decimals'])} {profile['currency_symbol']} ({numbers}). شكراً إلك.")
+# WhatsApp messages to customers never carry prices or amounts, by the product owner's decision.
+def customer_whatsapp(phone, text):
     from urllib.parse import quote
-    return f"https://wa.me/{digits}?text={quote(text)}"
+    digits = re.sub(r"\D", "", phone or "")
+    return f"https://wa.me/{digits}?text={quote(text + ' أهلا وسهلا.')}" if len(digits) >= 8 else ""
+
+
+def ready_pieces(count):
+    """How many pieces wait for the customer, in correct Arabic."""
+    if count == 1:
+        return "قطعة وحدة جاهزة"
+    if count == 2:
+        return "قطعتين جاهزات"
+    return f"{qty(count)} {'قطع' if 3 <= count <= 10 else 'قطعة'} جاهزات"
+
+
+def whatsapp_debt_link(debtor, profile):
+    return customer_whatsapp(debtor["phone"], f"مرحبا {debtor['name'].split()[0]}، تذكير من {profile['business_name']}: "
+                                              "حسابك عندنا لسا مفتوح، ومنستناك تمرّ علينا.")
 
 
 @app.get("/debts")
@@ -1375,10 +1385,11 @@ def order_detail(order_id):
     remaining = remaining_items(items)
     delivered_total = sum(item["delivered_qty"] for item in items)
     partly = delivered_total > QTY_EPS and bool(remaining)
+    left_pieces = sum(left for _, left in remaining) if all(item["unit"] == "قطعة" for item, _ in remaining) else None
     return render_template("order.html", order=order, items=items, batches=batches, remaining=remaining, partly=partly,
                            delivered_total=qty(delivered_total), payments=payments if by_staff and not staff_name() else [],
                            show_recorder=by_staff and not staff_name(),
-                           whatsapp_remaining=whatsapp_remaining_link(order, remaining, profile) if partly else "")
+                           whatsapp_remaining=whatsapp_partial_link(order, left_pieces, profile) if partly else "")
 
 
 QTY_EPS = 0.0005
@@ -1422,17 +1433,11 @@ def undo_last_batch(connection, order_id):
     return True
 
 
-def whatsapp_remaining_link(order, remaining, profile):
-    digits = re.sub(r"\D", "", order["customer_phone"] or "")
-    if len(digits) < 8 or not remaining:
-        return ""
-    listing = "، ".join(f"{item['service_name']} ({qty(left)} {item['unit']})" for item, left in remaining)
-    text = f"مرحبا {order['customer_name'].split()[0]}، سلّمناك جزء من طلبك رقم {order['order_no']}. الباقي عند {profile['business_name']}: {listing}."
-    balance = max(float(order["total"] or 0) - float(order["paid"] or 0), 0)
-    if balance > 0.001:
-        text += f" المبلغ المتبقي: {money(balance, profile['currency_decimals'])} {profile['currency_symbol']}."
-    from urllib.parse import quote
-    return f"https://wa.me/{digits}?text={quote(text + ' أهلا وسهلا.')}"
+def whatsapp_partial_link(order, pieces, profile):
+    """pieces = how many are left, or None when something is measured by weight or size."""
+    left = ready_pieces(pieces) if pieces else "باقي الطلب جاهز"
+    return customer_whatsapp(order["customer_phone"], f"مرحبا {order['customer_name'].split()[0]}، استلمت جزء من طلبك رقم {order['order_no']}، "
+                                                      f"{'وباقي إلك ' + left if pieces else 'و' + left} للاستلام من {profile['business_name']}.")
 
 
 @app.post("/orders/<int:order_id>/deliver")
@@ -1649,6 +1654,8 @@ def today_deliveries(connection, business_id):
                   (SELECT GROUP_CONCAT(i.service_name || ' × ' || ROUND(i.quantity-i.delivered_qty,3),'|') FROM order_items i
                    WHERE i.order_id=o.id AND i.quantity-i.delivered_qty>0.0005
                      AND EXISTS(SELECT 1 FROM order_items d WHERE d.order_id=o.id AND d.delivered_qty>0.0005)) left_text,
+                  (SELECT CASE WHEN SUM(i.unit!='قطعة')=0 THEN SUM(i.quantity-i.delivered_qty) END FROM order_items i
+                   WHERE i.order_id=o.id AND i.quantity-i.delivered_qty>0.0005) left_pieces,
                   CAST((julianday(o.due_date)-julianday(local_now()))*24*60 AS INTEGER) minutes_left
            FROM orders o JOIN customers c ON c.id=o.customer_id
            WHERE o.business_id=?
@@ -1661,17 +1668,10 @@ def today_deliveries(connection, business_id):
 
 
 def whatsapp_ready_link(order, profile):
-    digits = re.sub(r"\D", "", order["customer_phone"] or "")
-    if len(digits) < 8:
-        return ""
-    remaining = max(float(order["total"] or 0) - float(order["paid"] or 0), 0)
-    what = "باقي طلبك" if order["left_text"] else "طلبك"
-    text = f"مرحبا {order['customer_name'].split()[0]}، {what} رقم {order['order_no']} جاهز للاستلام من {profile['business_name']}."
-    if remaining > 0.001:
-        text += f" المبلغ المتبقي: {money(remaining, profile['currency_decimals'])} {profile['currency_symbol']}."
-    text += " أهلا وسهلا."
-    from urllib.parse import quote
-    return f"https://wa.me/{digits}?text={quote(text)}"
+    if order["left_text"]:
+        return whatsapp_partial_link(order, order["left_pieces"], profile)
+    return customer_whatsapp(order["customer_phone"], f"مرحبا {order['customer_name'].split()[0]}، طلبك رقم {order['order_no']} "
+                                                      f"جاهز للاستلام من {profile['business_name']}.")
 
 
 @app.get("/deliveries")
