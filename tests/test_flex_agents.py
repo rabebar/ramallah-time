@@ -172,11 +172,16 @@ class FlexAgentsTest(unittest.TestCase):
         before = offered()
         post(action="to_trial")
         self.assertEqual((account()["days"], account()["setup_paid"], account()["subscription_status"]), (14, 0, "active"))
-        self.assertEqual(offered(), before - 1)
+        self.assertEqual(offered(), before)
         post(action="activate", months="3")  # later he pays: the days left are kept
         self.assertEqual((account()["days"], account()["setup_paid"]), (104, 1))
-        post(action="to_trial")  # one trial only
-        self.assertEqual(account()["days"], 104)
+        post(action="to_trial")  # a month's trial, then three months by mistake: still fixable
+        self.assertEqual((account()["days"], account()["setup_paid"]), (14, 0))
+        with self.flex.db() as c:
+            c.execute("UPDATE businesses SET subscription_status='suspended' WHERE id=?", (bid,))
+        self.assertEqual(offered(), before - 1)
+        post(action="to_trial")
+        self.assertEqual(account()["subscription_status"], "suspended")
 
     def test_admin_creates_a_laundry_account(self):
         url = "/superadmin/flex/accounts"
