@@ -250,7 +250,7 @@
 .m .m-tile.wide:not(.low) svg { background: #fff; color: #0d3a52; }
 .m .m-tile.wide:not(.low) small { color: #e2f1f7; }
 .m .m-k-truck { --k: #b4540a; } .m .m-k-list { --k: #0b6484; } .m .m-k-adduser { --k: #14713f; }
-.m .m-k-user { --k: #6a3d9a; } .m .m-k-cash { --k: #8a6100; } .m .m-k-tag { --k: #a32958; } .m .m-k-shop { --k: #4a5b66; }
+.m .m-k-user { --k: #6a3d9a; } .m .m-k-cash { --k: #8a6100; } .m .m-k-tag { --k: #a32958; } .m .m-k-shop { --k: #4a5b66; } .m .m-k-debt { --k: #b3261e; }
 .m .m-tile:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(13, 58, 82, .22); }
 
 /* bottom bar */

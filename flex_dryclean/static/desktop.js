@@ -13,6 +13,7 @@ if(document.documentElement.classList.contains('d'))(()=>{
     adduser:'<circle cx="10" cy="8" r="3.6"/><path d="M3.500 20c.5-4 3-6 6.500-6 1.700 0 3.200.5 4.300 1.400M18 14v6M15 17h6"/>',
     cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.500 9.500v.01M17.500 14.500v.01"/>',
     tag:'<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.5" cy="8.5" r="1.2"/>',
+    debt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
     shop:'<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5"/>',
   };
   const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -27,6 +28,7 @@ if(document.documentElement.classList.contains('d'))(()=>{
       tile(menu('تسليمات اليوم'),'truck','تسليمات اليوم',waiting)+
       tile(newCustomer,'adduser','زبون جديد')+
       tile(menu('الزبائن'),'user','الزبائن')+
+      tile(menu('الديون'),'debt','الديون')+
       tile(menu('الصندوق'),'cash','الصندوق')+
       tile(menu('الأسعار'),'tag','الأسعار')+
       tile(menu('بيانات المغسلة'),'shop','بيانات المغسلة'));

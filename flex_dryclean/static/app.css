@@ -1093,3 +1093,31 @@ dialog::backdrop {
 .delete-customer button { min-height: 50px; padding: 10px 26px; border: 2.5px solid #b3261e; border-radius: 12px; background: #fff; color: #b3261e; font: 800 17px Tajawal, Arial, sans-serif; cursor: pointer; }
 .delete-customer button:hover { background: #fdeceb; }
 @media print { .back-link, .delete-customer { display: none !important; } }
+
+/* debts */
+.debt-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+.debt-tabs a { display: grid; gap: 4px; padding: 14px 18px; border: 2.5px solid #0d3a52; border-radius: 16px; background: #fff; color: #0d3a52; text-decoration: none; }
+.debt-tabs a b { font-size: 18px; }
+.debt-tabs a span { font-size: 24px; font-weight: 800; }
+.debt-tabs a.on { background: #0d3a52; color: #fff; }
+.debt-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+.debt-list > .empty { grid-column: 1 / -1; }
+.debt-card { display: grid; gap: 12px; padding: 16px; border: 2.5px solid #0d3a52; border-radius: 16px; background: #fff; }
+.debt-card[hidden] { display: none; }
+.debt-head { display: flex; justify-content: space-between; align-items: start; gap: 14px; }
+.debt-head > div { display: grid; gap: 3px; min-width: 0; justify-items: start; }
+.debt-head a { color: inherit; }
+.debt-head b { font-size: 20px; }
+.debt-head strong { font-size: 24px; color: #b3261e; white-space: nowrap; }
+.debt-card ul { list-style: none; margin: 0; padding: 0; }
+.debt-card li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid #7f9aa8; }
+.debt-card li > b { white-space: nowrap; }
+.debt-card li small { display: block; color: #35525f; font-size: 14px; }
+.debt-card li .primary { min-height: 44px; padding: 8px 20px; }
+.debt-card .whatsapp-button { justify-content: center; min-height: 46px; font-size: 16px; }
+#pay { scroll-margin-top: 90px; }
+@media (max-width: 700px) {
+  .debt-tabs a { padding: 12px; }
+  .debt-tabs a b { font-size: 16px; }
+  .debt-tabs a span { font-size: 20px; }
+}

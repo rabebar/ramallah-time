@@ -15,12 +15,13 @@ if(document.documentElement.classList.contains('m'))(()=>{
     adduser:'<circle cx="10" cy="8" r="3.600"/><path d="M3.500 20c.5-4 3-6 6.500-6 1.700 0 3.200.5 4.300 1.400M18 14v6M15 17h6"/>',
     cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.600"/><path d="M6.500 9.500v.01M17.500 14.500v.01"/>',
     tag:'<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.500" cy="8.500" r="1.200"/>',
+    debt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
     shop:'<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5"/>',
     home:'<path d="M4 11l8-7 8 7v9H4zM10 20v-5h4v5"/>',
   };
   const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
   const menu=text=>$$('#flex-main-nav a').find(link=>link.textContent.includes(text))?.getAttribute('href');
-  const links={home:menu('العمل اليومي'),today:menu('تسليمات اليوم'),customers:menu('الزبائن'),prices:menu('الأسعار'),cash:menu('الصندوق'),shop:menu('بيانات المغسلة')};
+  const links={home:menu('العمل اليومي'),today:menu('تسليمات اليوم'),customers:menu('الزبائن'),debts:menu('الديون'),prices:menu('الأسعار'),cash:menu('الصندوق'),shop:menu('بيانات المغسلة')};
   const waiting=$('#flex-main-nav .nav-badge')?.textContent||'';
   const signedIn=Boolean(links.home);
 
@@ -48,9 +49,10 @@ if(document.documentElement.classList.contains('m'))(()=>{
       tile('#orders','list','الطلبات','بحث ومتابعة')+
       tile(newCustomer,'adduser','زبون جديد','فتح ملف')+
       tile(links.customers,'user','الزبائن','الأسماء والأرقام')+
+      tile(links.debts,'debt','الديون','مين باقي عليه')+
       tile(links.cash,'cash','الصندوق','المقبوض والمصروف')+
       tile(links.prices,'tag','الأسعار','القطع والخدمات')+
-      tile(links.shop,'shop','بيانات المغسلة','الاسم والشعار والطابعة','wide low'));
+      tile(links.shop,'shop','بيانات المغسلة','الاسم والشعار والطابعة'));
     const foot=make('div','m-foot');
     const install=$('[data-flex-install]');
     if(install&&!install.hidden){

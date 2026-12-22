@@ -1289,6 +1289,46 @@ def delete_customer(customer_id):
     return redirect(url_for("customers"))
 
 
+def whatsapp_debt_link(debtor, profile):
+    digits = re.sub(r"\D", "", debtor["phone"])
+    if len(digits) < 8:
+        return ""
+    numbers = "، ".join(order["order_no"] for order in debtor["orders"])
+    text = (f"مرحبا {debtor['name'].split()[0]}، تذكير من {profile['business_name']}: باقي عليك "
+            f"{money(debtor['total'], profile['currency_decimals'])} {profile['currency_symbol']} ({numbers}). شكراً إلك.")
+    from urllib.parse import quote
+    return f"https://wa.me/{digits}?text={quote(text)}"
+
+
+@app.get("/debts")
+@login_required
+def debts():
+    """Who still owes money. By default only for pieces already handed over; ?all=1 adds orders still in the shop."""
+    show_all = request.args.get("all") == "1"
+    with db() as connection:
+        profile = business_profile(connection)
+        rows = connection.execute(
+            """SELECT o.id,o.order_no,o.status,o.created_at,o.total-o.paid AS left_amount,
+                      c.id customer_id,c.name,COALESCE(c.display_phone,'') phone,c.deleted_at
+               FROM orders o JOIN customers c ON c.id=o.customer_id
+               WHERE o.business_id=? AND o.total-o.paid>0.001 ORDER BY o.id""",
+            (current_business_id(),),
+        ).fetchall()
+    taken = [row for row in rows if row["status"] in ("تم التسليم", PARTIAL_STATUS)]
+    debtors = {}
+    for row in rows if show_all else taken:
+        debtor = debtors.setdefault(row["customer_id"], {
+            "id": row["customer_id"], "name": row["name"], "phone": row["phone"],
+            "deleted": bool(row["deleted_at"]), "total": 0, "orders": []})
+        debtor["total"] += row["left_amount"]
+        debtor["orders"].append({"id": row["id"], "order_no": row["order_no"], "status": row["status"],
+                                 "created_at": row["created_at"], "left": row["left_amount"]})
+    for debtor in debtors.values():
+        debtor["whatsapp"] = whatsapp_debt_link(debtor, profile)
+    return render_template("debts.html", debtors=sorted(debtors.values(), key=lambda d: -d["total"]), show_all=show_all,
+                           taken_total=sum(row["left_amount"] for row in taken), all_total=sum(row["left_amount"] for row in rows))
+
+
 @app.get("/orders/<int:order_id>")
 @login_required
 def order_detail(order_id):
@@ -1664,6 +1704,8 @@ def add_payment(order_id):
         connection.execute("UPDATE orders SET paid=paid+? WHERE id=? AND business_id=?", (amount, order_id, business_id))
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'payment_added',?)", (business_id, f"قبض {amount:.2f} للطلب {order['order_no']}"))
     flash("تم تسجيل الدفعة في صندوق اليوم.", "success")
+    if request.form.get("back") == "debts":
+        return redirect(url_for("debts"))
     return redirect(url_for("order_detail", order_id=order_id))
 
 

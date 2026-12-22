@@ -24,7 +24,7 @@
 .d-tile:hover { background: #f1f8fb; transform: translateY(-2px); box-shadow: 0 7px 0 rgba(13, 58, 82, .22); }
 .d-tile:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(13, 58, 82, .22); }
 .d-tile i { position: absolute; top: 10px; left: 10px; min-width: 36px; height: 36px; padding: 0 6px; box-sizing: border-box; border-radius: 20px; border: 3px solid #fff; box-shadow: 0 0 0 2px #b3261e; background: #b3261e; color: #fff; font-style: normal; font-size: 18px; font-weight: 800; display: grid; place-items: center; }
-.d-k-truck { --k: #b4540a; } .d-k-adduser { --k: #14713f; } .d-k-user { --k: #6a3d9a; } .d-k-cash { --k: #8a6100; } .d-k-tag { --k: #a32958; } .d-k-shop { --k: #4a5b66; }
+.d-k-truck { --k: #b4540a; } .d-k-adduser { --k: #14713f; } .d-k-user { --k: #6a3d9a; } .d-k-cash { --k: #8a6100; } .d-k-tag { --k: #a32958; } .d-k-shop { --k: #4a5b66; } .d-k-debt { --k: #b3261e; }
 .d .d-tile.d-k-plus { background: var(--frame); color: #fff; }
 .d .d-tile.d-k-plus svg { background: #fff; color: var(--frame); }
 
