@@ -32,37 +32,34 @@ class StaffTest(unittest.TestCase):
         self.assertIn("احذفه أولاً", self.add("599444444"))
         self.assertEqual(self.one("SELECT COUNT(*) FROM users"), 2)
 
-    def test_worker_pages(self):
+    def test_worker_opens_everything_but_the_laundry_details(self):
         w, _ = self.worker()
-        for path in ("/", "/customers", "/customers/1", "/orders/1", "/deliveries", "/debts", "/api/customers?q=زبون", "/api/deliveries"):
+        for path in ("/", "/customers", "/customers/1", "/orders/1", "/deliveries", "/debts", "/cash-accounts", "/settings/services",
+                     "/reports/export.xlsx", "/api/customers?q=زبون"):
             self.assertEqual(w.get(path).status_code, 200, path)
-        # every other route, today's and tomorrow's, is closed
-        open_to_all = self.m.STAFF_ENDPOINTS | {"logout", "static", "service_worker", "health"}
-        closed = [r for r in self.m.app.url_map.iter_rules() if r.endpoint not in open_to_all]
-        self.assertGreater(len(closed), 15)
+        # all of /settings except the price list belongs to the owner, including pages added later
+        closed = [r for r in self.m.app.url_map.iter_rules()
+                  if r.rule.startswith("/settings/") and not r.rule.startswith("/settings/services")]
+        self.assertEqual({r.endpoint for r in closed}, self.m.OWNER_ENDPOINTS)
         with self.m.db() as k:
             before = "\n".join(k.iterdump())
         for rule in closed:
-            path = re.sub(r"<any[^>]*>", "delete", re.sub(r"<int:[^>]*>", "1", rule.rule))
-            method = "POST" if "POST" in rule.methods else "GET"
-            r = w.open(path, method=method, data={"amount": "5", "category": "x", "name": "x", "price": "1"} if method == "POST" else None)
+            path = re.sub(r"<any[^>]*>", "delete", re.sub(r"<int:[^>]*>", "2", rule.rule))
+            r = w.open(path, method="POST" if "POST" in rule.methods else "GET")
             self.assertEqual((r.status_code, r.headers.get("Location")), (302, "/"), path)
         with self.m.db() as k:
             self.assertEqual("\n".join(k.iterdump()), before)
         home = w.get("/").get_data(as_text=True)
-        self.assertNotIn("/cash-accounts", home)
-        self.assertNotIn("/settings", home)
-        self.assertNotIn("تعديل الفاتورة", w.get("/orders/1").get_data(as_text=True))
-        self.assertNotIn("حذف الزبون", w.get("/customers/1").get_data(as_text=True))
+        self.assertIn("/cash-accounts", home)
+        self.assertNotIn("/settings/business", home)
+        self.assertIn("تعديل الفاتورة", w.get("/orders/1").get_data(as_text=True))
 
-    def test_work_is_signed_and_catalog_is_safe(self):
+    def test_work_is_signed(self):
         w, _ = self.worker()
-        services = self.one("SELECT COUNT(*) FROM services")
         w.post("/orders", data={"customer_id": "1", "customer_name": "x", "customer_phone": "599111111", "item_type[]": "manual", "service_id[]": "",
                                 "manual_name[]": "شي", "item_unit[]": "قطعة", "item_treatment[]": "حسب الوصف",
                                 "item_price[]": "10", "quantity[]": "1", "item_note[]": "", "save_manual[]": "1", "paid": "4"})
         self.assertEqual(self.one("SELECT COUNT(*) FROM orders"), 2)
-        self.assertEqual(self.one("SELECT COUNT(*) FROM services"), services)
         w.post("/orders/1/payments", data={"amount": "5"})
         self.c.post("/orders/1/payments", data={"amount": "5"})
         with self.m.db() as k:

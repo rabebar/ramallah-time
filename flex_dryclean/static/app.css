@@ -1139,6 +1139,5 @@ dialog::backdrop {
 .staff-delete { padding: 8px 18px; border: 2.5px solid #b3261e; border-radius: 12px; background: #fff; color: #b3261e; font: 800 16px Tajawal, Arial, sans-serif; cursor: pointer; }
 .recorder p { margin: 10px 0 0; }
 .recorder small { display: block; }
-.manual-save[hidden] { display: none !important; }
 @media (max-width: 850px) { .staff-panel, .staff-row { grid-template-columns: minmax(0, 1fr); } }
 @media print { .recorder { display: none !important; } }

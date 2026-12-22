@@ -669,11 +669,10 @@ def current_business_id():
 
 
 STAFF_LIMIT = 1  # worker accounts per laundry, besides the owner's
-# Everything a worker may open. Any page not listed here, including pages added later, is for the owner only.
-STAFF_ENDPOINTS = {
-    "dashboard", "deliveries_today", "deliveries_api", "customers", "create_customer", "customer_detail", "customer_lookup",
-    "debts", "order_detail", "create_order", "deliver_items", "undo_delivery", "update_due_date", "update_status", "add_payment",
-    "business_logo", "subscription", "login", "login_post",
+# The laundry's own details and accounts. A worker can do everything else.
+OWNER_ENDPOINTS = {
+    "business_settings", "save_business_settings", "save_business_logo", "delete_business_logo",
+    "change_password", "create_staff", "manage_staff",
 }
 
 
@@ -751,7 +750,7 @@ def enforce_business_subscription():
         flash("انتهت الجلسة. سجّل الدخول من جديد.", "error")
         return redirect(url_for("login"))
     g.staff_name = None if user["role"] == "owner" else user["full_name"]
-    if g.staff_name and request.endpoint and request.endpoint not in STAFF_ENDPOINTS:
+    if g.staff_name and request.endpoint in OWNER_ENDPOINTS:
         flash("هاي الصفحة لصاحب المغسلة بس.", "error")
         return redirect(url_for("dashboard"))
     if request.endpoint == "subscription":
@@ -1131,7 +1130,7 @@ def create_order():
                 service_id = None
                 if not service_name:
                     continue
-                if index < len(save_manual) and save_manual[index] == "1" and not staff_name():
+                if index < len(save_manual) and save_manual[index] == "1":
                     existing = connection.execute(
                         "SELECT id FROM services WHERE business_id=? AND name=? AND treatment=? AND unit=?",
                         (business_id, service_name, treatment, unit),

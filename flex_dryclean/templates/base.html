@@ -27,9 +27,9 @@
       <a class="{{ 'active' if request.endpoint=='deliveries_today' }}" href="{{ url_for('deliveries_today') }}">تسليمات اليوم{% if deliveries_count %} <span class="nav-badge">{{ deliveries_count }}</span>{% endif %}</a>
       <a class="{{ 'active' if request.endpoint in ['customers','customer_detail'] }}" href="{{ url_for('customers') }}">الزبائن</a>
       <a class="{{ 'active' if request.endpoint=='debts' }}" href="{{ url_for('debts') }}">الديون</a>
-{% if not staff_name %}      <a class="{{ 'active' if request.endpoint=='service_settings' }}" href="{{ url_for('service_settings') }}">الخدمات والأسعار</a>
+      <a class="{{ 'active' if request.endpoint=='service_settings' }}" href="{{ url_for('service_settings') }}">الخدمات والأسعار</a>
       <a class="{{ 'active' if request.endpoint=='cash_accounts' }}" href="{{ url_for('cash_accounts') }}">حسابات الصندوق</a>
-      <a class="{{ 'active' if request.endpoint=='business_settings' }}" href="{{ url_for('business_settings') }}">بيانات المغسلة</a>{% endif %}
+{% if not staff_name %}      <a class="{{ 'active' if request.endpoint=='business_settings' }}" href="{{ url_for('business_settings') }}">بيانات المغسلة</a>{% endif %}
     </nav><form class="logout-form" method="post" action="{{ url_for('logout') }}"><button>خروج</button></form>{% endif %}
     <button class="install-flex-button" type="button" data-flex-install>تثبيت FLEX على الكمبيوتر</button>
     <div class="top-date">{{ selected_date|date_dmy if selected_date else '' }}</div>
