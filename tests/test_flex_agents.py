@@ -74,10 +74,7 @@ class FlexAgentsTest(unittest.TestCase):
                 self.assertEqual(c.execute("SELECT COUNT(*) FROM payments WHERE business_id=? AND order_id!=? AND paid_at>?", (bid, oid, str(now))).fetchone()[0], 0)
         admin.post(url, data={"_csrf_token": "tok", "action": "demo_clear"})
 
-    def test_activity_counts_only_real_work(self):
-        from flex_dryclean.demo_data import fill_demo
-        with self.flex.db() as c:
-            bid, _ = self.flex.create_business_account(c, "مغسلة النشاط", "مالك", "+970500000088", "ILS", "x")
+    def stub_panel(self):
         from unittest import mock
         import sys
         database = sys.modules["database"]
@@ -90,6 +87,12 @@ class FlexAgentsTest(unittest.TestCase):
         for stub in stubs:
             stub.start()
             self.addCleanup(stub.stop)
+
+    def test_activity_counts_only_real_work(self):
+        from flex_dryclean.demo_data import fill_demo
+        with self.flex.db() as c:
+            bid, _ = self.flex.create_business_account(c, "مغسلة النشاط", "مالك", "+970500000088", "ILS", "x")
+        self.stub_panel()
         admin = self.admin()
         self.assertIn("لم يبدأ بعد", admin.get("/superadmin").get_data(as_text=True))
         with self.flex.db() as c:
@@ -146,6 +149,34 @@ class FlexAgentsTest(unittest.TestCase):
         with self.flex.db() as c:
             new = c.execute("SELECT business_id FROM users WHERE phone='+970599777777'").fetchone()[0]
         self.assertAlmostEqual(days_left(new), 14, delta=0.1)
+
+    def test_paid_by_mistake_becomes_a_two_week_trial(self):
+        from datetime import datetime
+        self.stub_panel()
+        admin = self.admin()
+        with self.flex.db() as c:
+            bid = c.execute("INSERT INTO businesses(name,phone,subscription_status,setup_paid) VALUES('محوّلة','+963951000444','pending',0)").lastrowid
+        url = f"/superadmin/flex/accounts/{bid}/subscription"
+        post = lambda **data: admin.post(url, data={"_csrf_token": "tok", **data})
+
+        def account():
+            with self.flex.db() as c:
+                row = dict(c.execute("SELECT * FROM businesses WHERE id=?", (bid,)).fetchone())
+            row["days"] = row["subscription_end"] and round((datetime.fromisoformat(row["subscription_end"]) - datetime.now()).total_seconds() / 86400)
+            return row
+        post(action="to_trial")  # never activated: nothing to convert
+        self.assertEqual(account()["subscription_status"], "pending")
+        post(action="activate", months="3")
+        self.assertEqual((account()["days"], account()["setup_paid"]), (90, 1))
+        offered = lambda: admin.get("/superadmin").get_data(as_text=True).count('value="to_trial"')
+        before = offered()
+        post(action="to_trial")
+        self.assertEqual((account()["days"], account()["setup_paid"], account()["subscription_status"]), (14, 0, "active"))
+        self.assertEqual(offered(), before - 1)
+        post(action="activate", months="3")  # later he pays: the days left are kept
+        self.assertEqual((account()["days"], account()["setup_paid"]), (104, 1))
+        post(action="to_trial")  # one trial only
+        self.assertEqual(account()["days"], 104)
 
     def test_admin_creates_a_laundry_account(self):
         url = "/superadmin/flex/accounts"

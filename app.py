@@ -402,6 +402,18 @@ def super_admin_update_flex_subscription(business_id):
         elif action == 'demo_clear':
             clear_demo(flex_connection, business_id)
             flash(f"تم مسح البيانات الوهمية من حساب {account['name']}. البيانات الحقيقية لم تتغير.", 'success')
+        elif action == 'to_trial':
+            # Activated as paid by mistake: make it a two-week trial that starts now.
+            now = datetime.now()
+            changed = flex_connection.execute(
+                """UPDATE businesses SET subscription_status='active',setup_paid=0,subscription_end=?,trial_started_at=?
+                   WHERE id=? AND setup_paid=1 AND trial_started_at IS NULL""",
+                ((now + timedelta(days=14)).isoformat(timespec='minutes'), now.isoformat(timespec='minutes'), business_id),
+            ).rowcount
+            if changed:
+                flash(f"صار حساب {account['name']} تجربة مجانية لمدة 14 يوم من اليوم.", 'success')
+            else:
+                flash('هذا الحساب أخذ التجربة المجانية من قبل، أو لم يُفعّل بعد.', 'error')
         elif action == 'trial':
             days = 14 if request.form.get('days') == '14' else 30
             started = flex_connection.execute(

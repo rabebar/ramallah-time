@@ -685,6 +685,13 @@
                                 </form>
                                 {% endfor %}
                                 {% endif %}
+                                {% if account.setup_paid and not account.trial_started_at %}
+                                <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('تحويل اشتراك هذه المغسلة إلى تجربة مجانية 14 يوم من اليوم؟ المدة الحالية تُلغى، والبيانات لا تتأثر.')">
+                                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                                    <input type="hidden" name="action" value="to_trial">
+                                    <button class="btn-sm">تحويل لتجربة أسبوعين</button>
+                                </form>
+                                {% endif %}
                                 </div>
                             </details>
                             <details class="fx-pop">
