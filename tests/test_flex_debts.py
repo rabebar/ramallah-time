@@ -18,7 +18,7 @@ class DebtsTest(unittest.TestCase):
         self.c.post("/orders/1/status", data={"status": "تم التسليم"})
         page = self.page()
         self.assertIn("<strong>50.00", page)
-        self.assertIn("حسابك عندنا لسا مفتوح", unquote(page))
+        self.assertIn("منستناك تمرّ علينا", unquote(page))
 
     def test_orders_of_one_customer_are_summed_and_payment_clears(self):
         with self.m.db() as k:

@@ -1324,7 +1324,7 @@ def delete_customer(customer_id):
     return redirect(url_for("customers"))
 
 
-# WhatsApp messages to customers never carry prices or amounts, by the product owner's decision.
+# WhatsApp messages to customers never carry prices, amounts, order numbers or any hint of money, by the product owner's decision.
 def customer_whatsapp(phone, text):
     from urllib.parse import quote
     digits = re.sub(r"\D", "", phone or "")
@@ -1341,8 +1341,8 @@ def ready_pieces(count):
 
 
 def whatsapp_debt_link(debtor, profile):
-    return customer_whatsapp(debtor["phone"], f"مرحبا {debtor['name'].split()[0]}، تذكير من {profile['business_name']}: "
-                                              "حسابك عندنا لسا مفتوح، ومنستناك تمرّ علينا.")
+    return customer_whatsapp(debtor["phone"], f"مرحبا {debtor['name'].split()[0]}، معك {profile['business_name']}. "
+                                              "منستناك تمرّ علينا وقت ما بيناسبك.")
 
 
 @app.get("/debts")
@@ -1454,7 +1454,7 @@ def undo_last_batch(connection, order_id):
 def whatsapp_partial_link(order, pieces, profile):
     """pieces = how many are left, or None when something is measured by weight or size."""
     left = ready_pieces(pieces) if pieces else "باقي الطلب جاهز"
-    return customer_whatsapp(order["customer_phone"], f"مرحبا {order['customer_name'].split()[0]}، استلمت جزء من طلبك رقم {order['order_no']}، "
+    return customer_whatsapp(order["customer_phone"], f"مرحبا {order['customer_name'].split()[0]}، استلمت جزء من طلبك، "
                                                       f"{'وباقي إلك ' + left if pieces else 'و' + left} للاستلام من {profile['business_name']}.")
 
 
@@ -1728,7 +1728,7 @@ def today_deliveries(connection, business_id):
 def whatsapp_ready_link(order, profile):
     if order["left_text"]:
         return whatsapp_partial_link(order, order["left_pieces"], profile)
-    return customer_whatsapp(order["customer_phone"], f"مرحبا {order['customer_name'].split()[0]}، طلبك رقم {order['order_no']} "
+    return customer_whatsapp(order["customer_phone"], f"مرحبا {order['customer_name'].split()[0]}، طلبك "
                                                       f"جاهز للاستلام من {profile['business_name']}.")
 
 
