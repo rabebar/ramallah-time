@@ -613,7 +613,7 @@
             </div>
             {% if flex_new_account %}
             <div class="flex-created" role="status">
-                <strong>تم إنشاء حساب «{{ flex_new_account.name }}»{{ ' وبدأ شهر التجربة' if flex_new_account.trial else '، وهو بانتظار الدفع والتفعيل' }}</strong>
+                <strong>تم إنشاء حساب «{{ flex_new_account.name }}»{{ ' وبدأت التجربة المجانية: ' ~ flex_new_account.trial if flex_new_account.trial else '، وهو بانتظار الدفع والتفعيل' }}</strong>
                 <p>رقم الدخول: <bdi dir="ltr">{{ flex_new_account.phone }}</bdi> · كلمة المرور المؤقتة: <bdi dir="ltr"><b>{{ flex_new_account.password }}</b></bdi></p>
                 <p>كلمة المرور تظهر هنا مرة واحدة فقط. ابعتها للزبون هلأ.</p>
                 <a class="btn-sm btn-approve" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener noreferrer" href="https://wa.me/{{ flex_new_account.phone|replace('+','') }}?text={{ flex_new_account.text|urlencode }}">إرسال البيانات عبر واتساب</a>
@@ -628,7 +628,7 @@
                     <label>الدولة<select name="phone_prefix">{% for code, country in flex_phone_prefixes %}<option value="{{ code }}">{{ country }} (+{{ code }})</option>{% endfor %}</select></label>
                     <label>رقم الهاتف<input name="phone" inputmode="tel" dir="ltr" placeholder="0599123456" required></label>
                     <label>العملة<select name="currency">{% for code, info in flex_currencies.items() %}<option value="{{ code }}">{{ info.name }} ({{ info.symbol }})</option>{% endfor %}</select></label>
-                    <label>التفعيل<select name="start"><option value="trial">تجربة شهر مجاناً</option><option value="pending">بانتظار الدفع</option></select></label>
+                    <label>التفعيل<select name="start"><option value="trial">تجربة شهر مجاناً</option><option value="trial14">تجربة أسبوعين مجاناً</option><option value="pending">بانتظار الدفع</option></select></label>
                     <button class="btn-sm btn-approve">إنشاء الحساب</button>
                 </form>
             </details>
@@ -676,11 +676,14 @@
                                     <button class="btn-sm btn-approve">{% if account.subscription_status == 'pending' %}تفعيل بعد الدفع{% else %}تجديد{% endif %}</button>
                                 </form>
                                 {% if not account.setup_paid and not account.trial_started_at %}
-                                <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('بدء تجربة مجانية 30 يوم لهذه المغسلة؟')">
+                                {% for days, label in [(14, 'أسبوعين'), (30, 'شهر')] %}
+                                <form method="POST" action="/superadmin/flex/accounts/{{ account.id }}/subscription" onsubmit="return confirm('بدء تجربة مجانية {{ days }} يوم لهذه المغسلة؟')">
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                                     <input type="hidden" name="action" value="trial">
-                                    <button class="btn-sm">تجربة شهر مجاناً</button>
+                                    <input type="hidden" name="days" value="{{ days }}">
+                                    <button class="btn-sm">تجربة {{ label }} مجاناً</button>
                                 </form>
+                                {% endfor %}
                                 {% endif %}
                                 </div>
                             </details>

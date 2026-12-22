@@ -324,6 +324,10 @@ def super_admin():
                            now=datetime.utcnow())
 
 
+# Free trial choices, in days, and how each is written.
+FLEX_TRIALS = {14: 'أسبوعين', 30: 'شهر'}
+
+
 @app.post('/superadmin/flex/accounts')
 def super_admin_create_flex_account():
     if not session.get('is_superadmin'):
@@ -336,7 +340,7 @@ def super_admin_create_flex_account():
     if not name or not owner or not 8 <= len(local_phone) <= 12 or currency not in FLEX_CURRENCIES:
         flash('أكمل البيانات: اسم المغسلة واسم صاحبها ورقم هاتف صحيح بدون مقدمة الدولة.', 'error')
         return back
-    trial = request.form.get('start') == 'trial'
+    trial = {'trial': 30, 'trial14': 14}.get(request.form.get('start'), 0)
     prefix = phone[1:-len(local_phone)]
     password = temporary_password()
     with flex_db() as flex_connection:
@@ -349,13 +353,13 @@ def super_admin_create_flex_account():
             now = datetime.now()
             flex_connection.execute(
                 "UPDATE businesses SET subscription_status='active',subscription_end=?,trial_started_at=? WHERE id=?",
-                ((now + timedelta(days=30)).isoformat(timespec='minutes'), now.isoformat(timespec='minutes'), business_id))
+                ((now + timedelta(days=trial)).isoformat(timespec='minutes'), now.isoformat(timespec='minutes'), business_id))
     text = (f"مرحبا {owner}، حساب «{name}» على برنامج FLEX صار جاهز.\n"
-            + ('معك شهر تجربة مجاني كامل وبدون أي التزام.\n' if trial else 'بيتفعّل البرنامج بعد إتمام الاشتراك.\n')
+            + (f'معك {FLEX_TRIALS[trial]} تجربة مجانية كاملة وبدون أي التزام.\n' if trial else 'بيتفعّل البرنامج بعد إتمام الاشتراك.\n')
             + f"رابط الدخول: https://rtstudio.store/flex/login\nاختار المقدمة: 00{prefix}\nرقم الهاتف: {local_phone}\nكلمة المرور المؤقتة: {password}\n"
             + 'غيّر كلمة المرور أول ما تدخل، من صفحة «بيانات المغسلة».')
     # Shown once on the next page, then gone.
-    session['flex_new_account'] = {'name': name, 'phone': phone, 'password': password, 'trial': trial, 'text': text}
+    session['flex_new_account'] = {'name': name, 'phone': phone, 'password': password, 'trial': FLEX_TRIALS.get(trial), 'text': text}
     return back
 
 
@@ -399,14 +403,15 @@ def super_admin_update_flex_subscription(business_id):
             clear_demo(flex_connection, business_id)
             flash(f"تم مسح البيانات الوهمية من حساب {account['name']}. البيانات الحقيقية لم تتغير.", 'success')
         elif action == 'trial':
+            days = 14 if request.form.get('days') == '14' else 30
             started = flex_connection.execute(
                 """UPDATE businesses SET subscription_status='active',subscription_end=?,trial_started_at=?
                    WHERE id=? AND setup_paid=0 AND trial_started_at IS NULL""",
-                ((datetime.now() + timedelta(days=30)).isoformat(timespec='minutes'),
+                ((datetime.now() + timedelta(days=days)).isoformat(timespec='minutes'),
                  datetime.now().isoformat(timespec='minutes'), business_id),
             ).rowcount
             if started:
-                flash(f"بدأت تجربة FLEX المجانية لمغسلة {account['name']} لمدة 30 يوم.", 'success')
+                flash(f"بدأت تجربة FLEX المجانية لمغسلة {account['name']} لمدة {days} يوم.", 'success')
             else:
                 flash('هذه المغسلة مشتركة أو أخذت التجربة المجانية من قبل.', 'error')
         else:

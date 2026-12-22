@@ -123,6 +123,30 @@ class FlexAgentsTest(unittest.TestCase):
         admin.post(url, data={"_csrf_token": "tok", "action": "activate", "months": "3"})
         self.assertEqual((account()["subscription_status"], account()["setup_paid"]), ("active", 1))
 
+    def test_two_week_trial(self):
+        from datetime import datetime
+        admin = self.admin()
+
+        def days_left(business_id):
+            with self.flex.db() as c:
+                row = c.execute("SELECT * FROM businesses WHERE id=?", (business_id,)).fetchone()
+            self.assertEqual((row["subscription_status"], row["setup_paid"]), ("active", 0))
+            return (datetime.fromisoformat(row["subscription_end"]) - datetime.now()).total_seconds() / 86400
+        with self.flex.db() as c:
+            bid = c.execute("INSERT INTO businesses(name,phone,subscription_status,setup_paid) VALUES('أسبوعين','+963951000333','pending',0)").lastrowid
+        url = f"/superadmin/flex/accounts/{bid}/subscription"
+        admin.post(url, data={"_csrf_token": "tok", "action": "trial", "days": "14"})
+        self.assertAlmostEqual(days_left(bid), 14, delta=0.1)
+        admin.post(url, data={"_csrf_token": "tok", "action": "trial", "days": "30"})  # one trial only
+        self.assertAlmostEqual(days_left(bid), 14, delta=0.1)
+        admin.post("/superadmin/flex/accounts", data={"_csrf_token": "tok", "business_name": "مغسلة", "full_name": "أبو علي", "phone_prefix": "970",
+                                                      "phone": "0599777777", "currency": "ILS", "start": "trial14"})
+        with admin.session_transaction() as s:
+            self.assertIn("معك أسبوعين تجربة مجانية", s["flex_new_account"]["text"])
+        with self.flex.db() as c:
+            new = c.execute("SELECT business_id FROM users WHERE phone='+970599777777'").fetchone()[0]
+        self.assertAlmostEqual(days_left(new), 14, delta=0.1)
+
     def test_admin_creates_a_laundry_account(self):
         url = "/superadmin/flex/accounts"
         data = {"_csrf_token": "tok", "business_name": "مغسلة الياسمين", "full_name": "أبو أحمد", "phone_prefix": "962",
