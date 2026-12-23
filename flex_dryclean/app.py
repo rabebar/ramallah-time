@@ -1267,8 +1267,8 @@ def create_customer():
     prefix = request.form.get("phone_prefix", "00970")
     address = request.form.get("address", "").strip()
     phone, local_phone = normalized_phone(prefix, request.form.get("phone", ""))
-    if len(name.split()) < 4 or len(local_phone) < 8 or not address:
-        flash("أدخل الاسم الرباعي ورقم هاتف صحيح وعنوان السكن.", "error")
+    if len(name.split()) < 2 or len(local_phone) < 8 or not address:
+        flash("أدخل اسم الزبون واسم عائلته ورقم هاتف صحيح وعنوان السكن.", "error")
         return redirect(url_for("customers"))
     business_id = current_business_id()
     customer_key = f"{business_id}:{phone}"

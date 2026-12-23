@@ -15,6 +15,14 @@ class DeleteCustomerTest(unittest.TestCase):
     def add(self, phone, name="سعاد أحمد علي حسن"):
         return self.c.post("/customers", data={"name": name, "phone_prefix": "+970", "phone": phone, "address": "البيرة"}, follow_redirects=True).get_data(as_text=True)
 
+    def test_first_and_family_name_are_enough(self):
+        before = self.one("SELECT COUNT(*) FROM customers")
+        self.add("599111221", "محمد")
+        self.assertEqual(self.one("SELECT COUNT(*) FROM customers"), before)
+        for name, phone in (("محمد حداد", "599111222"), ("محمد علي حداد", "599111223"), ("محمد علي حسن حداد", "599111224")):
+            self.add(phone, name)
+        self.assertEqual(self.one("SELECT COUNT(*) FROM customers"), before + 3)
+
     def test_without_orders_is_really_deleted(self):
         self.add("599222222")
         self.c.post("/customers/2/delete")
