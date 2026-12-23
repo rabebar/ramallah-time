@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, abort, jsonify
 
-from database import get_db_connection, get_join_visit_stats, get_page_visit_stats
+import visits
+from database import get_db_connection
 
 stats_bp = Blueprint('stats_api', __name__)
 
@@ -74,24 +75,6 @@ def _kids_numbers():
     return data
 
 
-def _visits_prev_week():
-    """زيارات الأسبوع الذي قبل الأسبوع الحالي (من 14 إلى 7 أيام مضت) للمقارنة الأسبوعية."""
-    conn = None
-    try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        cur.execute("""SELECT COUNT(*) AS n FROM join_page_visits
-                       WHERE COALESCE(source, 'join') IN ('home', 'join')
-                         AND visited_at >= NOW() - INTERVAL '14 days' AND visited_at < NOW() - INTERVAL '7 days'""")
-        return _num((cur.fetchone() or {}).get('n'))
-    except Exception as e:
-        logging.error(f"stats api prev week error: {e}")
-        return None
-    finally:
-        if conn:
-            conn.close()
-
-
 def _flex_numbers():
     counts = {'accounts': 0, 'active': 0, 'suspended': 0, 'other': 0}
     try:
@@ -110,7 +93,8 @@ def _flex_numbers():
 def read_only_stats(token):
     if not _token_ok(token):
         abort(404)
-    visits = get_join_visit_stats()
+    people = visits.summary()
+    numbers = ('total', 'today', 'yesterday', 'week', 'prev_week')
     try:
         from kids_world import github_apk_downloads
         apk_github = github_apk_downloads()
@@ -118,11 +102,12 @@ def read_only_stats(token):
         apk_github = None
     payload = {
         'generated_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-        'site_visits': {'total': visits.get('total', 0), 'today': visits.get('today', 0),
-                        'week': visits.get('week', 0), 'prev_week': _visits_prev_week(),
-                        'sources': [{'source': s['source'], 'visits': s['visits']} for s in visits.get('sources', [])]},
-        'page_visits': [{k: p[k] for k in ('key', 'total', 'today', 'week', 'prev_week')}
-                        for p in get_page_visit_stats()],
+        # People, not page opens: one person once per page per day. prev_week is null until two weeks are counted.
+        'visits_counted_as': 'unique people per day',
+        'visits_since': people['since'],
+        'site_visits': {k: people['site'][k] for k in numbers},
+        'page_visits': [{k: page[k] for k in ('key', *numbers)} for page in people['pages']],
+        'old_home_page_opens': people['old_opens'],
         'kids_world': _kids_numbers(),
         'hurufi_apk_github_downloads': apk_github,
         'flex': _flex_numbers(),

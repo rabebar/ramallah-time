@@ -1,0 +1,14 @@
+{# Reports one visit after a sign of a real person. See visits.py #}
+<script>
+(function(){
+  if(navigator.webdriver)return;
+  var sent=false,seen=0,signs=['pointerdown','touchstart','scroll','keydown','mousemove'];
+  function report(){
+    if(sent)return;sent=true;clearInterval(timer);
+    signs.forEach(function(s){removeEventListener(s,report);});
+    try{fetch('/visit',{method:'POST',keepalive:true,headers:{'X-RT-Visit':'{{ page }}'}}).catch(function(){});}catch(e){}
+  }
+  var timer=setInterval(function(){if(document.visibilityState==='visible'&&++seen>=5)report();},1000);
+  signs.forEach(function(s){addEventListener(s,report,{passive:true});});
+})();
+</script>

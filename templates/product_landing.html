@@ -130,5 +130,6 @@
   </main>
   <footer><img class="rt-footer-logo" src="/static/brand/rt-logo.png" alt="RT Studio — Software Solutions for Small Businesses" width="624" height="204">© 2026 RT Studio · {{ 'Made in Palestine' if is_en else 'صُنع في فلسطين' }}</footer>
   <script>localStorage.setItem('rt_lang','{{ lang|default("ar") }}');</script>
+{% with page='flex' if product=='flex' else 'websites' %}{% include '_visit.html' %}{% endwith %}
 </body>
 </html>

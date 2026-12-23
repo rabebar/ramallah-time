@@ -79,8 +79,6 @@ class FlexAgentsTest(unittest.TestCase):
         import sys
         database = sys.modules["database"]
         stubs = [mock.patch.object(database, "get_app_setting", lambda key, default=None: "1" if "version" in key.lower() else (default or "")),
-                 mock.patch.object(database, "get_join_visit_stats", lambda *a: {}),
-                 mock.patch.object(database, "get_page_visit_stats", lambda *a: []),
                  mock.patch.object(self.m, "get_payment_settings", lambda: {}),
                  mock.patch.object(self.m.kids_world, "get_db_connection", mock.Mock(side_effect=RuntimeError)),
                  mock.patch.object(self.m.kids_world, "github_apk_downloads", lambda: {})]
