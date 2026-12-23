@@ -1030,7 +1030,7 @@ def cash_accounts():
                 int(request.args.get("date_day") or 0),
             ).isoformat()
         else:
-            selected_date = request.args.get("date", today())
+            selected_date = date.fromisoformat(request.args.get("date") or today()).isoformat()
     except (TypeError, ValueError):
         flash("أدخل تاريخًا صحيحًا بالترتيب: يوم، شهر، سنة.", "error")
         selected_date = today()
@@ -1049,6 +1049,14 @@ def cash_accounts():
             (business_id, selected_date),
         ).fetchone()[0]
         non_cash_received = total_received - cash_received
+        # LEFT JOIN: the names always add up to the totals above, whatever happened to the order later
+        payments = connection.execute(
+            """SELECT p.order_id,p.amount,p.payment_method,p.created_by,substr(p.paid_at,12,5) paid_time,
+                      COALESCE(o.order_no,'') order_no,COALESCE(c.name,'زبون غير معروف') customer_name
+               FROM payments p LEFT JOIN orders o ON o.id=p.order_id LEFT JOIN customers c ON c.id=o.customer_id
+               WHERE p.business_id=? AND date(p.paid_at)=? ORDER BY p.paid_at DESC,p.id DESC""",
+            (business_id, selected_date),
+        ).fetchall()
         expenses = connection.execute(
             "SELECT * FROM expenses WHERE business_id=? AND expense_date=? ORDER BY id DESC",
             (business_id, selected_date),
@@ -1085,7 +1093,9 @@ def cash_accounts():
     }
     return render_template(
         "cash_accounts.html", selected_date=selected_date, cash_summary=cash_summary,
-        expenses=expenses, closing=closing,
+        expenses=expenses, closing=closing, payments=payments, is_today=selected_date == today(),
+        previous_day=(date.fromisoformat(selected_date) - timedelta(days=1)).isoformat(),
+        next_day=(date.fromisoformat(selected_date) + timedelta(days=1)).isoformat() if selected_date < today() else None,
     )
 
 

@@ -1,19 +1,26 @@
 {% extends 'base.html' %}
 {% block title %}حسابات الصندوق — FLEX{% endblock %}
 {% block content %}
+{% set cur = business.currency_symbol %}
 <section class="hero-row cash-accounts-hero">
-  <div><span class="eyebrow">الرقابة اليومية</span><h1>حسابات الصندوق</h1><p>النقد منفصل عن مدفوعات البطاقة والتحويل حتى يكون الإقفال واضحًا.</p></div>
-  <form method="get" class="cash-date-filter"><span class="field-title">تاريخ الحساب: اليوم / الشهر / السنة</span><div class="date-parts"><label>اليوم<input name="date_day" type="number" min="1" max="31" value="{{ selected_date[8:10] }}" required></label><label>الشهر<input name="date_month" type="number" min="1" max="12" value="{{ selected_date[5:7] }}" required></label><label>السنة<input name="date_year" type="number" min="2026" max="2100" value="{{ selected_date[:4] }}" required></label></div><button class="soft">عرض اليوم</button></form>
+  <div><span class="eyebrow">الرقابة اليومية</span><h1>حسابات الصندوق</h1></div>
+  <div class="cash-day">
+    <a class="soft" href="{{ url_for('cash_accounts',date=previous_day) }}">اليوم اللي قبله</a>
+    <b>{{ 'اليوم' if is_today else 'يوم' }}<span>{{ selected_date|date_dmy }}</span></b>
+    {% if next_day %}<a class="soft" href="{{ url_for('cash_accounts',date=next_day) }}">اليوم اللي بعده</a>{% else %}<span class="cash-day-end" aria-hidden="true">اليوم اللي بعده</span>{% endif %}
+    <details><summary>يوم ثاني؟ اكتب تاريخه</summary><form method="get" class="cash-date-filter"><div class="date-parts"><label>اليوم<input name="date_day" type="number" min="1" max="31" value="{{ selected_date[8:10] }}" required></label><label>الشهر<input name="date_month" type="number" min="1" max="12" value="{{ selected_date[5:7] }}" required></label><label>السنة<input name="date_year" type="number" min="2026" max="2100" value="{{ selected_date[:4] }}" required></label></div><button class="soft">عرض اليوم</button></form></details>
+  </div>
 </section>
 
 <section class="cash-account-stats">
-  <article><span>إجمالي المقبوض من الخدمات</span><strong>{{ cash_summary.total_received|money }} <small>{{ business.currency_symbol }}</small></strong><small>يشمل كل طرق الدفع</small></article>
-  <article class="cash-primary"><span>النقد الداخل إلى الصندوق</span><strong>{{ cash_summary.cash_received|money }} <small>{{ business.currency_symbol }}</small></strong><small>هذا المبلغ يدخل في حساب الكاش</small></article>
-  <article class="non-cash-card"><span>بطاقة وتحويل</span><strong>{{ cash_summary.non_cash_received|money }} <small>{{ business.currency_symbol }}</small></strong><small>مقبوضات غير نقدية — لا تدخل في الصندوق</small></article>
-  <article><span>المصروفات المدفوعة</span><strong>{{ cash_summary.expense_total|money }} <small>{{ business.currency_symbol }}</small></strong><small>تُخصم من النقد</small></article>
+  <article><span>كل المقبوض</span><strong>{{ cash_summary.total_received|money }} <small>{{ cur }}</small></strong><a href="#payers" data-pay-show="all">مين دفع؟</a></article>
+  <article class="cash-primary"><span>نقد (كاش)</span><strong>{{ cash_summary.cash_received|money }} <small>{{ cur }}</small></strong><a href="#payers" data-pay-show="cash">مين دفع كاش؟</a></article>
+  <article class="non-cash-card"><span>بطاقة وتحويل</span><strong>{{ cash_summary.non_cash_received|money }} <small>{{ cur }}</small></strong><a href="#payers" data-pay-show="card">مين دفع بالبطاقة؟</a></article>
+  <article><span>المصروفات</span><strong>{{ cash_summary.expense_total|money }} <small>{{ cur }}</small></strong><a href="#expenses">شو انصرف؟</a></article>
 </section>
 
 <section class="cash-accounts-grid">
+  <div class="cash-main-stack">
   <div class="panel cash-ledger-panel">
     <div class="panel-head"><div><span class="eyebrow">حركة {{ selected_date|date_dmy }}</span><h2>نتيجة الصندوق</h2></div>{% if closing and cash_summary.closing_stale %}<span class="status ready">الحركة تغيّرت بعد الإقفال</span>{% elif closing %}<span class="status done">تم الإقفال</span>{% else %}<span class="status ready">اليوم مفتوح</span>{% endif %}</div>
     <div class="cash-equation">
@@ -37,8 +44,30 @@
     {% endif %}
   </div>
 
+  <div class="panel cash-payers" id="payers">
+    <div class="panel-head"><div><span class="eyebrow">المقبوضات</span><h2>مين دفع {{ 'اليوم' if is_today else 'بهذا اليوم' }}؟</h2></div></div>
+    {% if payments %}
+    {% set cash_count = payments|selectattr('payment_method','equalto','نقدي')|list|length %}
+    <div class="state-tabs" id="pay-tabs">
+      <button type="button" class="on" data-pay-show="all" data-total="{{ cash_summary.total_received|money }}"><b>الكل</b><i>{{ payments|length }}</i></button>
+      <button type="button" data-pay-show="cash" data-total="{{ cash_summary.cash_received|money }}"><b>نقد</b><i>{{ cash_count }}</i></button>
+      <button type="button" data-pay-show="card" data-total="{{ cash_summary.non_cash_received|money }}"><b>بطاقة وتحويل</b><i>{{ payments|length - cash_count }}</i></button>
+    </div>
+    <div class="pay-list" id="pay-list">
+      {% for p in payments %}{% set cash = p.payment_method=='نقدي' %}<a class="pay-row" data-pay="{{ 'cash' if cash else 'card' }}" href="{{ url_for('order_detail',order_id=p.order_id,back='cash',day=selected_date) }}">
+        <span><b>{{ p.customer_name }}</b><small><bdi>{{ p.paid_time }}</bdi> · <bdi>{{ p.order_no }}</bdi>{% if p.created_by %} · قبضها {{ p.created_by }}{% endif %}</small></span>
+        <em class="{{ 'pay-cash' if cash else 'pay-card' }}">{{ 'نقد' if cash else p.payment_method }}</em>
+        <strong>{{ p.amount|money }} {{ cur }}</strong></a>{% endfor %}
+      <p class="empty" id="pay-none" hidden>ما في دفعات من هذا النوع.</p>
+    </div>
+    <button type="button" class="soft full" id="pay-more" hidden></button>
+    <div class="pay-total"><span id="pay-total-label">المجموع</span><b><span id="pay-total">{{ cash_summary.total_received|money }}</span> {{ cur }}</b></div>
+    {% else %}<p class="empty">ما في دفعات {{ 'لهلأ اليوم' if is_today else 'بهذا اليوم' }}.</p>{% endif %}
+  </div>
+  </div>
+
   <aside class="cash-side-stack">
-    <div class="panel compact"><div class="panel-head"><div><span class="eyebrow">المدفوعات الخارجة</span><h2>المصروفات</h2></div><button class="soft" data-open="expense">+ إضافة مصروف</button></div>
+    <div class="panel compact" id="expenses"><div class="panel-head"><div><span class="eyebrow">المدفوعات الخارجة</span><h2>المصروفات</h2></div><button class="soft" data-open="expense">+ إضافة مصروف</button></div>
       <div class="expense-total">{{ cash_summary.expense_total|money }} <small>{{ business.currency_symbol }}</small></div>
       {% for expense in expenses %}<div class="mini-row"><span>{{ expense.category }}<small>{{ expense.note or (expense.expense_date|date_dmy) }}</small></span><b>{{ expense.amount|money }} {{ business.currency_symbol }}</b></div>{% else %}<p class="empty">لا توجد مصروفات في هذا اليوم.</p>{% endfor %}
     </div>
@@ -49,4 +78,21 @@
 <dialog id="expense"><form method="post" action="{{ url_for('create_expense') }}" class="modal-card small"><div class="modal-head"><h2>مصروف جديد</h2><button type="button" class="icon-close" data-close>×</button></div><label>التصنيف<select name="category"><option>مواد تنظيف</option><option>معطرات</option><option>أكياس وشماعات</option><option>وقود وتوصيل</option><option>صيانة</option><option>كهرباء ومياه</option><option>أخرى</option></select></label><label>المبلغ<input name="amount" type="number" min="0.01" step="{{ business.currency_step }}" required></label><div><span class="field-title">التاريخ: اليوم / الشهر / السنة</span><div class="date-parts"><label>اليوم<input name="expense_date_day" type="number" min="1" max="31" value="{{ selected_date[8:10] }}" required></label><label>الشهر<input name="expense_date_month" type="number" min="1" max="12" value="{{ selected_date[5:7] }}" required></label><label>السنة<input name="expense_date_year" type="number" min="2026" max="2100" value="{{ selected_date[:4] }}" required></label></div></div><label>ملاحظة<input name="note"></label><button class="primary full">حفظ المصروف</button></form></dialog>
 
 <dialog id="cash"><form method="post" action="{{ url_for('close_cash') }}" class="modal-card small" id="cash-closing-form" data-cash-received="{{ cash_summary.cash_received }}" data-expenses="{{ cash_summary.expense_total }}"><div class="modal-head"><div><span class="eyebrow">التسوية اليومية</span><h2>{{ 'تحديث إقفال الصندوق' if closing else 'إقفال الصندوق' }}</h2></div><button type="button" class="icon-close" data-close>×</button></div><input type="hidden" name="closing_date" value="{{ selected_date }}"><div class="cash-closing-breakdown"><span>إجمالي المقبوض من الخدمات <b>{{ cash_summary.total_received|money }} {{ business.currency_symbol }}</b></span><span>المقبوض نقدًا — يدخل في الكاش <b>{{ cash_summary.cash_received|money }} {{ business.currency_symbol }}</b></span><span>بطاقة وتحويل — لا تدخل في الكاش <b>{{ cash_summary.non_cash_received|money }} {{ business.currency_symbol }}</b></span><span>المصروفات المدفوعة <b>{{ cash_summary.expense_total|money }} {{ business.currency_symbol }}</b></span></div><label>رصيد افتتاح اليوم<input id="opening-cash" name="opening_cash" type="number" min="0" step="{{ business.currency_step }}" value="{{ cash_summary.opening_cash }}"></label><div class="cash-expected"><span>المتوقع وجوده في الكاش</span><b id="expected-cash">{{ cash_summary.expected_cash|money }} {{ business.currency_symbol }}</b></div><label>الموجود فعليًا في الكاش<input id="actual-cash" name="actual_cash" type="number" min="0" step="{{ business.currency_step }}" value="{{ closing.actual_cash if closing else '' }}" required></label><div class="cash-difference"><span>الفرق الفعلي</span><b id="cash-difference">—</b></div><label>ملاحظة<input name="note" value="{{ closing.note if closing else '' }}" placeholder="اختياري: سبب الزيادة أو النقص"></label><button class="primary full">{{ 'حفظ الإقفال المحدّث' if closing else 'حفظ إقفال اليوم' }}</button></form></dialog>
+<script>
+(()=>{
+  const list=document.getElementById('pay-list');if(!list)return;
+  const rows=[...list.querySelectorAll('.pay-row')],more=document.getElementById('pay-more'),first=10,labels={all:'المجموع',cash:'مجموع النقد',card:'مجموع البطاقة والتحويل'};
+  let kind='all',open=false;
+  function draw(){
+    const found=rows.filter(row=>kind==='all'||row.dataset.pay===kind);
+    rows.forEach(row=>row.hidden=true);(open?found:found.slice(0,first)).forEach(row=>row.hidden=false);
+    more.hidden=open||found.length<=first;more.textContent=`عرض كل الدفعات (${found.length})`;
+    document.getElementById('pay-none').hidden=found.length>0;
+    document.querySelectorAll('#pay-tabs button').forEach(tab=>{const on=tab.dataset.payShow===kind;tab.classList.toggle('on',on);tab.setAttribute('aria-pressed',on);if(on)document.getElementById('pay-total').textContent=tab.dataset.total});
+    document.getElementById('pay-total-label').textContent=labels[kind];
+  }
+  document.querySelectorAll('[data-pay-show]').forEach(link=>link.addEventListener('click',()=>{kind=link.dataset.payShow;open=false;draw()}));
+  more.onclick=()=>{open=true;draw()};draw();
+})();
+</script>
 {% endblock %}

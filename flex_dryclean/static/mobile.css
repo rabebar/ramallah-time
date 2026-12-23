@@ -388,3 +388,17 @@
 .m .quick-actions .quick-ready button { width: 100%; margin: 0; }
 .m .invoice-actions .labels-link { grid-column: 1 / -1; }
 .m #lb-print { background: #14713f; border-color: #14713f; box-shadow: 0 5px 0 #0c4c29; }
+
+.m .cash-day { gap: 8px; }
+.m .cash-day > a { padding: 6px; font-size: 15px; line-height: 1.3; }
+.m .cash-account-stats article { gap: 4px; }
+.m .cash-payers .state-tabs { gap: 6px; }
+.m .cash-payers .state-tabs button { flex-direction: column; gap: 2px; padding: 8px 4px; }
+.m .cash-payers .state-tabs button b { font-size: 15px; line-height: 1.25; }
+.m .pay-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px; }
+.m .pay-row > span { grid-row: 1 / 3; }
+.m .pay-row em { grid-column: 2; grid-row: 2; justify-self: end; padding: 1px 10px; }
+.m .pay-row strong { grid-column: 2; grid-row: 1; }
+.m #expenses .panel-head { flex-direction: row; align-items: center; }
+.m .cash-day-end { font-size: 15px; line-height: 1.3; }
+.m .cash-ledger-panel .panel-head { flex-direction: row; align-items: center; justify-content: space-between; }
