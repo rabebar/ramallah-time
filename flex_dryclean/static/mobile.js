@@ -124,7 +124,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
     if(label)label.addEventListener('click',event=>{if(event.target.closest('.m-choices'))return;if(event.target===label)event.preventDefault()});
   };
   $$('select').forEach(select=>{
-    if(select.name==='phone_prefix'||select.closest('tr')||select.closest('.invoice-edit-row')||['service-category','service-choice','new-service-category-select'].includes(select.id))return;
+    if(select.dataset.keep!==undefined||select.name==='phone_prefix'||select.closest('tr')||select.closest('.invoice-edit-row')||['service-category','service-choice','new-service-category-select'].includes(select.id))return;
     if(select.options.length>8)return;
     if(select.name==='status'&&page==='order_detail'){
       tiles(select,option=>option.value!=='تم التسليم'||confirm('الزبون استلم كل القطع؟'));

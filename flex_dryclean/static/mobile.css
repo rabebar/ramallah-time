@@ -386,3 +386,5 @@
 .m .quick-actions .quick-ready { flex: 1 1 100%; grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; }
 .m .quick-actions .quick-ready input { width: 100%; min-height: 50px; margin: 0; box-sizing: border-box; }
 .m .quick-actions .quick-ready button { width: 100%; margin: 0; }
+.m .invoice-actions .labels-link { grid-column: 1 / -1; }
+.m #lb-print { background: #14713f; border-color: #14713f; box-shadow: 0 5px 0 #0c4c29; }

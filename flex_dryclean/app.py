@@ -15,7 +15,7 @@ from pathlib import Path
 
 from zoneinfo import ZoneInfo
 
-from flask import Flask, flash, g, has_app_context, has_request_context, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
+from flask import Flask, Response, flash, g, has_app_context, has_request_context, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from markupsafe import Markup
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -436,6 +436,11 @@ def init_db():
         for column in ("ready_at", "location"):
             if column not in order_columns:
                 connection.execute(f"ALTER TABLE orders ADD COLUMN {column} TEXT")
+        # Name stickers: how this laundry prints them, and the first unused sticker on its A4 sheet.
+        for column, kind in (("label_kind", "TEXT"), ("label_sheet", "TEXT"), ("label_width", "REAL"), ("label_height", "REAL"),
+                             ("label_next", "INTEGER NOT NULL DEFAULT 1")):
+            if column not in business_columns:
+                connection.execute(f"ALTER TABLE businesses ADD COLUMN {column} {kind}")
         if "trial_started_at" not in business_columns:
             connection.execute("ALTER TABLE businesses ADD COLUMN trial_started_at TEXT")
         customer_columns = {row[1] for row in connection.execute("PRAGMA table_info(customers)")}
@@ -1410,6 +1415,87 @@ def order_detail(order_id):
                            show_recorder=by_staff and not staff_name(),
                            ready=ready, locations=locations,
                            whatsapp=whatsapp_ready_link({**dict(order), "left_text": partly, "left_pieces": left_pieces}, profile) if ready else "")
+
+
+def label_options(source):
+    """Sticker choices from a request, always safe to print."""
+    from flex_dryclean import labels
+
+    def number(name, default, low, high):
+        try:
+            value = float(source.get(name) or default)
+        except ValueError:
+            return default
+        return max(low, min(value, high)) if value == value else default
+    sheet = source.get("sheet") if source.get("sheet") in labels.SHEETS else "64"
+    return {"kind": "roll" if source.get("kind") == "roll" else "a4", "sheet": sheet,
+            "width": number("width", 50, *labels.ROLL_WIDTH), "height": number("height", 20, *labels.ROLL_HEIGHT),
+            "start": int(number("start", 1, 1, labels.per_sheet(sheet))), "count": int(number("count", 1, 1, labels.MAX_LABELS))}
+
+
+def label_order(connection, order_id):
+    return connection.execute(
+        "SELECT o.id,o.order_no,c.name FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=? AND o.business_id=?",
+        (order_id, current_business_id())).fetchone()
+
+
+@app.get("/orders/<int:order_id>/labels")
+@login_required
+def order_labels(order_id):
+    from flex_dryclean import labels
+    with db() as connection:
+        order = label_order(connection, order_id)
+        if not order:
+            return "الطلب غير موجود", 404
+        items = connection.execute("SELECT service_name,unit,quantity FROM order_items WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
+        saved = connection.execute("SELECT label_kind,label_sheet,label_width,label_height,label_next FROM businesses WHERE id=?", (current_business_id(),)).fetchone()
+    # One sticker per piece; what is weighed or measured gets one, and the owner sets the right number.
+    pieces = sum(int(item["quantity"]) if item["unit"] == "قطعة" else 1 for item in items)
+    sheets = {key: {"cols": s["cols"], "rows": s["rows"], "w": s["w"], "h": s["h"]} for key, s in labels.SHEETS.items()}
+    return render_template("labels.html", order=order, count=max(1, min(pieces, labels.MAX_LABELS)), sheets=sheets, first_time=not saved["label_kind"],
+                           measured=any(item["unit"] != "قطعة" for item in items), max_labels=labels.MAX_LABELS,
+                           setup={"kind": saved["label_kind"] or "a4", "sheet": saved["label_sheet"] if saved["label_sheet"] in sheets else "64",
+                                  "width": saved["label_width"] or 50, "height": saved["label_height"] or 20, "start": saved["label_next"] or 1})
+
+
+@app.get("/orders/<int:order_id>/labels/preview")
+@login_required
+def labels_preview(order_id):
+    from flex_dryclean import labels
+    with db() as connection:
+        order = label_order(connection, order_id)
+    if not order:
+        return jsonify({}), 404
+    options = label_options(request.args)
+    return jsonify(labels.preview(order["name"], options["kind"], options["sheet"], options["width"], options["height"]))
+
+
+@app.get("/orders/<int:order_id>/labels.pdf")
+@login_required
+def labels_file(order_id):
+    from flex_dryclean import labels
+    with db() as connection:
+        order = label_order(connection, order_id)
+    if not order:
+        return "الطلب غير موجود", 404
+    options = label_options(request.args)
+    pdf = labels.labels_pdf(order["name"], options["count"], options["kind"], options["sheet"], options["width"], options["height"], options["start"])
+    return Response(pdf, mimetype="application/pdf", headers={"Content-Disposition": f'inline; filename="stickers-{order_id}.pdf"', "Cache-Control": "no-store"})
+
+
+@app.post("/labels/setup")
+@login_required
+def save_label_setup():
+    """Remember the choice. printed=1 also moves on to the first unused sticker of the A4 sheet."""
+    from flex_dryclean import labels
+    options = label_options(request.form)
+    start = options["start"]
+    if request.form.get("printed") == "1" and options["kind"] == "a4":
+        start = (start - 1 + options["count"]) % labels.per_sheet(options["sheet"]) + 1
+    with db() as connection:
+        connection.execute("UPDATE businesses SET label_kind=?,label_sheet=?,label_width=?,label_height=?,label_next=? WHERE id=?",
+                           (options["kind"], options["sheet"], options["width"], options["height"], start, current_business_id()))
+    return jsonify({"next": start})
 
 
 QTY_EPS = 0.0005
