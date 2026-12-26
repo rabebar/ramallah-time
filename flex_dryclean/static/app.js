@@ -228,12 +228,12 @@ const checkDeliveries=async()=>{
   alerts=alerts.filter(alert=>!finished(alert));saveAlerts();paintBell();
   if(data.count&&remember(`${alertsKey}-day-${data.today}`)){
     // orders due today and orders left from earlier days are two different things: say which is which
-    const orders=number=>number===1?'طلب واحد':number===2?'طلبين':number<=10?`${number} طلبات`:`${number} طلبًا`;
+    const orders=number=>number===1?'طلب واحد':number===2?'طلبان':number<=10?`${number} طلبات`:`${number} طلبًا`;
     const due=data.orders.filter(order=>String(order.due).slice(0,10)===data.today),old=data.orders.length-due.length;
     const first=due.find(order=>order.minutes_left>=0)||due[0];
-    const late=old?`${orders(old)} من أيام سابقة لسا ما ${old===1?'انسلّم':'انسلّموا'}`:'';
+    const late=old?`${orders(old)} من أيام سابقة لم يتم ${old===1?'تسليمه':old===2?'تسليمهما':'تسليمها'} بعد`:'';
     await flexNotify(due.length?'FLEX — تسليمات اليوم':'FLEX — طلبات متأخرة',
-      due.length?`عندك ${orders(due.length)} للتسليم اليوم${due.length>1?'، أولها':''} الساعة ${String(first.due).slice(11,16)} (${first.customer}).${late?` وكمان ${late}.`:''}`:`ما في تسليم اليوم، بس عندك ${late}.`,`${appBase}deliveries`);
+      due.length?`لديك ${orders(due.length)} للتسليم اليوم${due.length>1?'، أولها':''} الساعة ${String(first.due).slice(11,16)} (${first.customer}).${late?` ولديك أيضًا ${late}.`:''}`:`لا توجد تسليمات اليوم، ولديك ${late}.`,`${appBase}deliveries`);
   }
   for(const order of data.orders){
     if(order.minutes_left>=0&&order.minutes_left<=30&&remember(`flex-soon-${order.id}-${order.due}`))
@@ -255,7 +255,7 @@ if(flexBell&&alertsWindow&&alertsKey){
       time.textContent=`${pad(at.getDate())}/${pad(at.getMonth()+1)} · ${pad(at.getHours())}:${pad(at.getMinutes())}`;
       link.append(title,body,time);list.append(link);
     });
-    if(!alerts.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='ما في إشعارات.';list.append(empty)}
+    if(!alerts.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='لا توجد إشعارات.';list.append(empty)}
     alertsWindow.showModal();
     readAlerts(()=>true);
   });
@@ -269,7 +269,7 @@ const enableNotifications=document.getElementById('enable-notifications');
 if(enableNotifications){
   if(!('Notification' in window)){enableNotifications.textContent='غير مدعوم على هذا الجهاز';enableNotifications.disabled=true}
   else if(Notification.permission==='granted')enableNotifications.textContent='التنبيهات مفعّلة';
-  enableNotifications.addEventListener('click',async()=>{const result=await Notification.requestPermission();enableNotifications.textContent=result==='granted'?'التنبيهات مفعّلة':'لم يتم السماح بالتنبيهات';if(result==='granted'){flexNotify('FLEX','التنبيهات شغّالة. رح نذكّرك بمواعيد التسليم.');checkDeliveries();}});
+  enableNotifications.addEventListener('click',async()=>{const result=await Notification.requestPermission();enableNotifications.textContent=result==='granted'?'التنبيهات مفعّلة':'لم يتم السماح بالتنبيهات';if(result==='granted'){flexNotify('FLEX','التنبيهات مفعّلة. سيتم تذكيرك بمواعيد التسليم.');checkDeliveries();}});
 }
 
 const scanForm=document.getElementById('scan-form');

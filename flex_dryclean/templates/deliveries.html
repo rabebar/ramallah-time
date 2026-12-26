@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}تسليمات اليوم — FLEX{% endblock %}
 {% block content %}
-<section class="hero-row deliveries-hero"><div><span class="eyebrow">{{ current_date|date_dmy }}</span><h1>تسليمات اليوم</h1><p>{% if pending_count %}بانتظار التسليم: <b>{{ pending_count }}</b>{% else %}ما في طلبات بانتظار التسليم{% endif %}{% if delivered_count %} · <span class="ok-text">انسلّم اليوم: {{ delivered_count }}</span>{% endif %}</p></div><div class="invoice-actions"><button type="button" class="soft" id="enable-notifications" data-inline>تفعيل التنبيهات</button><button type="button" class="outline" onclick="window.print()">طباعة القائمة</button></div></section>
-{% for title,group in [('',waiting),('طلبات اليوم اللي انسلّمت',delivered)] %}{% if group or not title %}
+<section class="hero-row deliveries-hero"><div><span class="eyebrow">{{ current_date|date_dmy }}</span><h1>تسليمات اليوم</h1><p>{% if pending_count %}بانتظار التسليم: <b>{{ pending_count }}</b>{% else %}لا توجد طلبات بانتظار التسليم{% endif %}{% if delivered_count %} · <span class="ok-text">تم تسليمه اليوم: {{ delivered_count }}</span>{% endif %}</p></div><div class="invoice-actions"><button type="button" class="soft" id="enable-notifications" data-inline>تفعيل التنبيهات</button><button type="button" class="outline" onclick="window.print()">طباعة القائمة</button></div></section>
+{% for title,group in [('',waiting),('طلبات اليوم التي تم تسليمها',delivered)] %}{% if group or not title %}
 <section class="panel{{ ' delivered-today' if title }}">
   {% if title %}<h2>{{ title }}</h2>{% endif %}
   {% if group %}
@@ -26,7 +26,7 @@
     </tbody>
   </table></div>
   {% else %}
-  <p class="empty">ما في إشي بيستنى تسليم اليوم.</p>
+  <p class="empty">لا توجد طلبات بانتظار التسليم اليوم.</p>
   {% endif %}
 </section>
 {% endif %}{% endfor %}

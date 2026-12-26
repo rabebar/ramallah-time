@@ -790,13 +790,13 @@ def enforce_business_subscription():
 
 
 MISSING_HINTS = {
-    "الطلب غير موجود": "هالطلب انحذف، أو كان من بيانات التجربة وانمسحت.",
-    "الزبون غير موجود": "يمكن انحذف ملف هالزبون.",
+    "الطلب غير موجود": "تم حذف هذا الطلب أو أنه انتهى.",
+    "الزبون غير موجود": "تم حذف ملف هذا الزبون.",
 }
 
 
 def message_page(title, hint=None):
-    return render_template("message.html", title=title, hint=hint or MISSING_HINTS.get(title, "ارجع للرئيسية وجرّب من جديد."))
+    return render_template("message.html", title=title, hint=hint or MISSING_HINTS.get(title, "يرجى العودة إلى الصفحة الرئيسية والمحاولة مرة أخرى."))
 
 
 @app.errorhandler(404)
@@ -1757,7 +1757,7 @@ def update_status(order_id):
         flash("اختر حالة جديدة للطلب، ثم اضغط «تحديث الحالة».", "error")
         return redirect(url_for("order_detail", order_id=order_id))
     if status not in {"مستلم", "قيد التنظيف", "جاهز", "تم التسليم", "إعادة تنظيف"}:
-        return message_page("حالة غير صحيحة", "ارجع للطلب واختار الحالة من جديد."), 400
+        return message_page("حالة غير صحيحة", "يرجى العودة إلى الطلب واختيار الحالة مرة أخرى."), 400
     with db() as connection:
         connection.execute("BEGIN IMMEDIATE")
         order = connection.execute("SELECT status FROM orders WHERE id=? AND business_id=?", (order_id, business_id)).fetchone()

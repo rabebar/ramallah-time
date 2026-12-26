@@ -162,7 +162,7 @@ class FlexLaunchFixesTest(unittest.TestCase):
         done = self.c.post("/orders/1/status", data={"status": "تم التسليم", "return": "today"})
         self.assertTrue(done.headers["Location"].endswith("/deliveries"))
         self.assertEqual(self.c.get("/api/deliveries").json["count"], 0)
-        self.assertIn("انسلّم اليوم:", self.c.get("/deliveries").get_data(as_text=True))
+        self.assertIn("تم تسليمه اليوم:", self.c.get("/deliveries").get_data(as_text=True))
         # yesterday's undelivered order still shows as late
         with self.m.db() as k:
             k.execute("UPDATE orders SET status='جاهز', due_date=strftime('%Y-%m-%dT%H:%M', datetime(?, '-1 day')) WHERE id=1", (now,))
