@@ -1260,3 +1260,19 @@ a.outline.labels-link { display: inline-flex; align-items: center; justify-conte
 .cash-payers .panel-head { margin-bottom: 14px; }
 .cash-day-end { display: grid; place-items: center; text-align: center; min-height: 50px; padding: 6px; border: 2px dashed #a9bcc6; border-radius: 12px; color: #6b818c; background: none; font-weight: 700; }
 #expenses .empty { padding: 14px 0 4px; min-height: 0; }
+
+/* the bell: every alert sent to the phone can be found here */
+.flex-bell { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 2px solid #0d3a52; border-radius: 13px; background: #fff; color: #0d3a52; cursor: pointer; }
+.flex-bell svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.flex-bell i { position: absolute; top: -5px; right: -10px; min-width: 25px; height: 25px; padding: 0 6px; box-sizing: border-box; border: 2px solid #fff; border-radius: 20px; background: #b3261e; color: #fff; font: 800 14px/21px inherit; font-family: inherit; font-style: normal; text-align: center; }
+.flex-bell i[hidden] { display: none; }
+#flex-alerts { width: min(520px, 94vw); padding: 0; border-radius: 18px; }
+.alerts-box { padding: 18px; background: #fff; max-height: 80vh; overflow: auto; }
+.alerts-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.alerts-head h2 { margin: 0; font-size: 23px; }
+.alerts-list { display: grid; gap: 10px; }
+.alerts-list a { display: grid; gap: 4px; padding: 13px 15px; border: 2px solid #b9cdd7; border-radius: 13px; color: #0d3a52; text-decoration: none; }
+.alerts-list a.is-new { border-color: #b3261e; background: #fdf3f2; }
+.alerts-list b { font-size: 18px; } .alerts-list span { font-size: 16px; } .alerts-list small { color: #4d6a78; font-size: 14px; }
+.m .flex-bell { margin-inline-start: auto; }
+@media print { .flex-bell, #flex-alerts { display: none; } }

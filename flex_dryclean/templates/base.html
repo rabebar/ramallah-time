@@ -22,7 +22,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
   <meta name="apple-mobile-web-app-title" content="FLEX">
 </head>
-<body class="print-{{ business.printer_type }}" data-signed-in="{{ '1' if session.get('user_id') else '' }}" data-currency-symbol="{{ business.currency_symbol }}" data-currency-decimals="{{ business.currency_decimals }}" data-currency-step="{{ business.currency_step }}">
+<body class="print-{{ business.printer_type }}" data-signed-in="{{ '1' if session.get('user_id') else '' }}" data-alerts="{{ 'flex-alerts-%s-%s'|format(session.get('business_id') or 0, session.get('user_id')) if session.get('user_id') else '' }}" data-currency-symbol="{{ business.currency_symbol }}" data-currency-decimals="{{ business.currency_decimals }}" data-currency-step="{{ business.currency_step }}">
   <header class="topbar">
     <a class="brand" href="{{ url_for('dashboard') }}">{% if business.logo_version %}<img class="brand-logo is-custom" src="{{ url_for('business_logo', v=business.logo_version) }}" alt="{{ business.business_name }}">{% else %}<img class="brand-logo" src="{{ url_for('static', filename='flex-app-icon.png') }}" alt="FLEX">{% endif %}<span class="brand-text"><b>{{ business.business_name }}</b><small>{{ staff_name or 'FLEX' }}</small></span></a>
     {% if session.get('user_id') %}<button class="nav-toggle" type="button" data-flex-nav-toggle aria-controls="flex-main-nav" aria-expanded="false">القائمة</button><nav id="flex-main-nav">
@@ -34,6 +34,7 @@
       <a class="{{ 'active' if request.endpoint=='cash_accounts' }}" href="{{ url_for('cash_accounts') }}">حسابات الصندوق</a>
 {% if not staff_name %}      <a class="{{ 'active' if request.endpoint=='business_settings' }}" href="{{ url_for('business_settings') }}">بيانات المغسلة</a>{% endif %}
     </nav><form class="logout-form" method="post" action="{{ url_for('logout') }}"><button>خروج</button></form>{% endif %}
+    {% if session.get('user_id') %}<button class="flex-bell" id="flex-bell" type="button" aria-label="الإشعارات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17v-6a6 6 0 0 1 12 0v6l2 2H4zM10 21h4"/></svg><i hidden></i></button>{% endif %}
     <button class="install-flex-button" type="button" data-flex-install>تثبيت FLEX على الكمبيوتر</button>
     <div class="top-date">{{ selected_date|date_dmy if selected_date else '' }}</div>
   </header>
@@ -45,6 +46,7 @@
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
+  {% if session.get('user_id') %}<dialog id="flex-alerts" aria-label="الإشعارات"><div class="alerts-box"><div class="alerts-head"><h2>الإشعارات</h2><button type="button" class="icon-close" aria-label="إغلاق">×</button></div><div class="alerts-list"></div></div></dialog>{% endif %}
   <script src="{{ url_for('static', filename='app.js') }}"></script>
   <script src="{{ url_for('static', filename='mobile.js') }}" data-page="{{ request.endpoint }}" data-new-customer="{{ url_for('customers', new=1) }}"></script>
   <script src="{{ url_for('static', filename='desktop.js') }}" data-page="{{ request.endpoint }}" data-new-customer="{{ url_for('customers', new=1) }}"></script>

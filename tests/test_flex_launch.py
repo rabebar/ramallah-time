@@ -152,6 +152,10 @@ class FlexLaunchFixesTest(unittest.TestCase):
         self.assertIn("FLEX-000001", page)
         self.assertIn("https://wa.me/970599111111?text=", page)
         self.assertIn('class="nav-badge">1<', page)
+        # the bell keeps every alert, separately for each account on the device
+        self.assertIn('id="flex-bell"', page)
+        self.assertIn('data-alerts="flex-alerts-1-1"', page)
+        self.assertNotIn('id="flex-bell"', self.m.app.test_client().get("/login").get_data(as_text=True))
         api = self.c.get("/api/deliveries").json
         self.assertEqual(api["count"], 1)
         self.assertTrue(0 <= api["orders"][0]["minutes_left"] <= 20)

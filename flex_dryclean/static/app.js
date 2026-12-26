@@ -174,31 +174,85 @@ if('serviceWorker' in navigator){
 }
 // Delivery alerts: a morning summary, 30 minutes before each delivery, and when one is late.
 // Shown through the service worker so they work in the browser and the installed app alike.
+// Every alert is also kept in the bell at the top, so the dot on the app icon always has something to open.
+const alertsKey=document.body.dataset.alerts;
+const alertPath=url=>{try{return new URL(url,location.href).pathname}catch(error){return ''}};
+let alerts=[];
+const loadAlerts=()=>{try{alerts=JSON.parse(localStorage.getItem(alertsKey)||'[]')}catch(error){alerts=[]}if(!Array.isArray(alerts))alerts=[]};
+const saveAlerts=()=>{alerts=alerts.filter(alert=>Date.now()-alert.at<7*864e5).sort((a,b)=>b.at-a.at).slice(0,20);try{localStorage.setItem(alertsKey,JSON.stringify(alerts))}catch(error){}};
+const keepAlert=(title,body,url,at=Date.now())=>{loadAlerts();alerts=alerts.filter(alert=>alert.url!==url);alerts.push({title,body,url,at,read:false});saveAlerts()};
+const trayAlerts=async()=>{try{const registration=await navigator.serviceWorker?.getRegistration(appBase);return registration?.getNotifications?await registration.getNotifications():[]}catch(error){return []}};
+const paintBell=()=>{
+  const bell=document.getElementById('flex-bell');if(!bell)return;
+  const unread=alerts.filter(alert=>!alert.read).length,mark=bell.querySelector('i');
+  mark.textContent=unread;mark.hidden=!unread;
+  bell.setAttribute('aria-label',unread?`الإشعارات، ${unread} جديد`:'الإشعارات');
+  try{(unread?navigator.setAppBadge?.(unread):navigator.clearAppBadge?.())?.catch(()=>{})}catch(error){}
+};
+// Alerts still waiting on the phone come into the bell; the ones already read leave the phone.
+const syncAlerts=async()=>{
+  if(!alertsKey)return;
+  const waiting=await trayAlerts();
+  loadAlerts();
+  waiting.forEach(notice=>{
+    const url=notice.data?.url;
+    if(!url||notice.data?.test||notice.title==='FLEX'){notice.close();return;}
+    const known=alerts.find(alert=>alert.url===url);
+    if(!known)alerts.push({title:notice.title,body:notice.body,url,at:notice.timestamp||Date.now(),read:alertPath(url)===location.pathname});
+    if((known||alerts[alerts.length-1]).read)notice.close();
+  });
+  saveAlerts();paintBell();
+};
+const readAlerts=async test=>{loadAlerts();alerts.forEach(alert=>{if(test(alert))alert.read=true});saveAlerts();await syncAlerts()};
 const flexNotify=async(title,body,url)=>{
+  if(url&&alertsKey){keepAlert(title,body,url);paintBell();}
   if(!('Notification' in window)||Notification.permission!=='granted')return;
-  const options={body,icon:`${appBase}static/flex-app-icon-192.png`,badge:`${appBase}static/flex-app-icon-192.png`,data:{url:url||`${appBase}deliveries`},tag:url||title,lang:'ar',dir:'rtl'};
+  const options={body,icon:`${appBase}static/flex-app-icon-192.png`,badge:`${appBase}static/flex-app-icon-192.png`,data:{url:url||`${appBase}deliveries`,test:!url},tag:url||title,lang:'ar',dir:'rtl'};
   try{
     const registration=await navigator.serviceWorker?.getRegistration(appBase);
-    if(registration){await registration.showNotification(title,options);return;}
+    if(registration){await registration.showNotification(title,options);if(!url)setTimeout(syncAlerts,6000);return;}
   }catch(error){}
   try{const notice=new Notification(title,options);notice.onclick=()=>{window.focus();location.href=options.data.url;};}catch(error){}
 };
 const remember=(key)=>{try{if(localStorage.getItem(key))return false;localStorage.setItem(key,'1');return true;}catch(error){return true;}};
 const checkDeliveries=async()=>{
-  if(!document.body.dataset.signedIn||!('Notification' in window)||Notification.permission!=='granted')return;
+  if(!alertsKey)return;
   let data;
   try{const response=await fetch(`${appBase}api/deliveries`,{headers:{'Accept':'application/json'}});if(!response.ok)return;data=await response.json();}catch(error){return;}
-  if(data.count&&remember(`flex-day-${data.today}`)){
+  // an order already handed over, or a summary from another day, no longer needs attention
+  const open=new Set(data.orders.map(order=>alertPath(order.url)));
+  await readAlerts(alert=>/\/orders\/\d+$/.test(alertPath(alert.url))?!open.has(alertPath(alert.url)):!data.count||new Date(alert.at).toDateString()!==new Date().toDateString());
+  if(data.count&&remember(`${alertsKey}-day-${data.today}`)){
     const first=data.orders.find(order=>order.minutes_left>=0)||data.orders[0];
-    flexNotify('FLEX — تسليمات اليوم',`عندك ${data.count===1?'طلب واحد':data.count===2?'طلبين':data.count<=10?data.count+' طلبات':data.count+' طلبًا'} للتسليم اليوم${first?`، أولها الساعة ${String(first.due).slice(11,16)} (${first.customer})`:''}.`,`${appBase}deliveries`);
+    await flexNotify('FLEX — تسليمات اليوم',`عندك ${data.count===1?'طلب واحد':data.count===2?'طلبين':data.count<=10?data.count+' طلبات':data.count+' طلبًا'} للتسليم اليوم${first?`، أولها الساعة ${String(first.due).slice(11,16)} (${first.customer})`:''}.`,`${appBase}deliveries`);
   }
-  data.orders.forEach(order=>{
+  for(const order of data.orders){
     if(order.minutes_left>=0&&order.minutes_left<=30&&remember(`flex-soon-${order.id}-${order.due}`))
-      flexNotify(`موعد تسليم بعد ${order.minutes_left} دقيقة`,`${order.order_no} · ${order.customer} · ${order.status}`,order.url);
+      await flexNotify(`موعد تسليم بعد ${order.minutes_left} دقيقة`,`${order.order_no} · ${order.customer} · ${order.status}`,order.url);
     if(order.minutes_left<0&&order.minutes_left>-24*60&&remember(`flex-late-${order.id}-${order.due}`))
-      flexNotify('طلب تأخّر عن موعده',`${order.order_no} · ${order.customer} · كان موعده ${String(order.due).slice(11,16)}`,order.url);
-  });
+      await flexNotify('طلب تأخّر عن موعده',`${order.order_no} · ${order.customer} · كان موعده ${String(order.due).slice(11,16)}`,order.url);
+  }
 };
+const flexBell=document.getElementById('flex-bell'),alertsWindow=document.getElementById('flex-alerts');
+if(flexBell&&alertsWindow&&alertsKey){
+  loadAlerts();paintBell();
+  flexBell.addEventListener('click',async()=>{
+    await syncAlerts();
+    const list=alertsWindow.querySelector('.alerts-list');list.replaceChildren();
+    alerts.forEach(alert=>{
+      const link=document.createElement('a'),title=document.createElement('b'),body=document.createElement('span'),time=document.createElement('small');
+      link.href=alertPath(alert.url);link.className=alert.read?'':'is-new';title.textContent=alert.title;body.textContent=alert.body;
+      const at=new Date(alert.at),pad=value=>String(value).padStart(2,'0');
+      time.textContent=`${pad(at.getDate())}/${pad(at.getMonth()+1)} · ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+      link.append(title,body,time);list.append(link);
+    });
+    if(!alerts.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='ما في إشعارات.';list.append(empty)}
+    alertsWindow.showModal();
+    readAlerts(()=>true);
+  });
+  alertsWindow.querySelector('.icon-close').addEventListener('click',()=>alertsWindow.close());
+  readAlerts(alert=>alertPath(alert.url)===location.pathname);
+}
 checkDeliveries();
 setInterval(checkDeliveries,10*60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkDeliveries();});
