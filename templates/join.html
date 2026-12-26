@@ -438,17 +438,17 @@ body { background: #F5F8F9; }
 .home-link { color: #fff; font-size: 16px; font-weight: 700; text-underline-offset: 7px; text-decoration-color: #14B8A6; padding: 10px 0; }
 .home-hero a:focus-visible, .ba input:focus-visible + .ba-phone { outline: 3px solid #5EEAD4; outline-offset: 3px; }
 .home-hero-note { margin-top: 20px; font-size: 14px; color: #A9B6CC; }
-.ba { --p: 38; position: relative; min-height: 580px; animation: ba-open 1.7s cubic-bezier(.65,0,.2,1) .9s backwards; }
+.ba { --p: 38; position: relative; min-height: 552px; margin: 24px; margin-inline-start: 0; animation: ba-open 1.7s cubic-bezier(.65,0,.2,1) .9s backwards; }
 .ba.held { animation: none; }
 @keyframes ba-open { from { --p: 100; } }
-.ba-stage { position: absolute; inset: 0; overflow: hidden; }
+.ba-stage { position: absolute; inset: 0; overflow: hidden; border-radius: 32px; }
 .ba-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
 .ba-before { clip-path: inset(0 calc(100% - var(--p) * 1%) 0 0); }
 [dir=rtl] .ba-stage { transform: scaleX(-1); }
 .ba-line { position: absolute; top: 0; bottom: 0; inset-inline-start: calc(var(--p) * 1%); width: 3px; margin-inline-start: -1.5px; background: #fff; pointer-events: none; }
 .ba-line i { position: absolute; top: 50%; left: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: #fff; color: #0F1B3D; display: grid; place-items: center; }
 .ba-line svg { width: 24px; height: 24px; }
-.ba-tag { position: absolute; top: 20px; padding: 5px 16px; border-radius: 8px; font-size: 15px; font-weight: 800; pointer-events: none; }
+.ba-tag { position: absolute; top: 20px; padding: 5px 16px; border-radius: 12px; font-size: 15px; font-weight: 800; pointer-events: none; }
 .ba-tag.before { inset-inline-start: 20px; background: #fff; color: #0B1530; }
 .ba-tag.after { inset-inline-end: 20px; background: #5EEAD4; color: #0B1530; }
 .ba input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
@@ -480,11 +480,12 @@ body { background: #F5F8F9; }
 @media (max-width: 1000px) and (min-width: 769px) { nav { padding: 0 20px; } .rt-brand-tag, .nav-links a[href="#products"] { display: none; } .nav-links { gap: 14px; } .home-hero-copy { padding-inline: 28px; } .ba { min-height: 520px; } .ba-phone { width: 140px; } }
 @media (max-width: 768px) {
  .home-hero { grid-template-columns: 1fr; }
- .ba { order: -1; min-height: 0; aspect-ratio: 4 / 3; }
+ .ba { order: -1; min-height: 0; aspect-ratio: 4 / 3; margin: 14px 14px 0; }
+ .ba-stage { border-radius: 26px; }
  .ba-tag { top: 12px; font-size: 14px; padding: 3px 13px; }
  .ba-tag.before { inset-inline-start: 12px; } .ba-tag.after { inset-inline-end: 12px; }
  .ba-line i { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
- .ba-phone { width: 92px; bottom: -34px; inset-inline-end: 16px; border-width: 4px; border-radius: 17px; }
+ .ba-phone { width: 92px; bottom: -30px; inset-inline-end: 16px; border-width: 4px; border-radius: 17px; }
  .home-hero-copy { padding: 26px 20px 34px; }
  .home-hero-kicker { font-size: 15px; margin-bottom: 8px; padding-inline-end: 108px; }
  .home-hero h1 { font-size: clamp(29px, 8.4vw, 38px); margin-bottom: 12px; }
