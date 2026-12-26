@@ -36,7 +36,7 @@ class DeleteCustomerTest(unittest.TestCase):
 
     def test_with_history_is_hidden_and_accounts_stay(self):
         self.c.post("/orders/1/status", data={"status": "تم التسليم"})
-        self.assertIn("عليه مبلغ باقي 50.00", self.c.get("/customers/1").get_data(as_text=True))
+        self.assertIn("عليه مبلغ متبقٍ 50.00", self.c.get("/customers/1").get_data(as_text=True))
         self.c.post("/customers/1/delete")
         self.assertEqual((self.one("SELECT COUNT(*) FROM orders"), self.one("SELECT COUNT(*) FROM order_items")), (1, 2))
         self.assertNotIn("data-customer-card", self.c.get("/customers").get_data(as_text=True))
@@ -55,7 +55,7 @@ class DeleteCustomerTest(unittest.TestCase):
         self.assertEqual(self.one("SELECT COUNT(*) FROM orders"), 1)
         self.m.init_db()
         self.assertIsNotNone(self.one("SELECT deleted_at FROM customers WHERE id=1"))
-        self.assertIn("رجع ملفه", self.add("599111111"))
+        self.assertIn("تمت استعادة ملفه", self.add("599111111"))
         self.assertIn("FLEX-000001", self.c.get("/customers/1").get_data(as_text=True))
 
     def test_other_laundry_cannot_delete(self):

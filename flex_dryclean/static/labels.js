@@ -18,7 +18,7 @@
         cell.className=i<start-1?'used':i<start-1+n?'now':'';cell.onclick=()=>{start=i+1;refresh()};return cell}));
     }
     const pages=Math.ceil((start-1+n)/cells);
-    $('lb-summary').textContent=a4?`رح يطلع ${stickers(n)} على ${pages===1?'ورقة وحدة':pages===2?'ورقتين':pages+' ورقات'}، من عند الستيكر رقم ${start}.`:`رح يطلع ${stickers(n)} ورا بعض، مقاس الواحد ${$('lb-width').value} × ${$('lb-height').value} ملم.`;
+    $('lb-summary').textContent=a4?`سيُطبع ${stickers(n)} على ${pages===1?'ورقة واحدة':pages===2?'ورقتين':pages+' ورقات'}، من عند الستيكر رقم ${start}.`:`سيُطبع ${stickers(n)} متتالية، مقاس الواحد ${$('lb-width').value} × ${$('lb-height').value} ملم.`;
     print.textContent=`اطبع ${stickers(n)}`;
   }
   async function load(){
@@ -31,7 +31,7 @@
       $('lb-size').textContent=`الحجم الحقيقي: ${look.width} × ${look.height} ملم`;
       file=new File([pdf],'stickers.pdf',{type:'application/pdf'});
       $('lb-open').href=`${root.dataset.file}?${query}`;$('lb-open').hidden=false;print.disabled=false;
-    }catch(e){if(mine===turn)$('lb-summary').textContent='ما قدرنا نجهّز الستيكرات. تأكد من الإنترنت وحدّث الصفحة.'}
+    }catch(e){if(mine===turn)$('lb-summary').textContent='تعذّر تجهيز الستيكرات. تأكد من الاتصال بالإنترنت وحدّث الصفحة.'}
   }
   function refresh(){file=null;print.disabled=true;$('lb-done').hidden=true;draw();clearTimeout(timer);timer=setTimeout(load,250)}
   const save=printed=>fetch(root.dataset.setup,{method:'POST',body:new URLSearchParams([...options(),['printed',printed?'1':'0']])}).then(r=>r.json());
@@ -50,7 +50,7 @@
     $('lb-done').hidden=false;$('lb-done').scrollIntoView({block:'nearest',behavior:'smooth'});
   };
   root.querySelectorAll('[data-printed]').forEach(button=>button.onclick=async()=>{
-    if(button.dataset.printed==='1'){try{start=(await save(true)).next}catch(e){}refresh();$('lb-summary').textContent='ممتاز. البرنامج حفظ اختياراتك'+(kind()==='a4'?'، والمرة الجاي بيبلّش من أول ستيكر فاضي.':'.')}
+    if(button.dataset.printed==='1'){try{start=(await save(true)).next}catch(e){}refresh();$('lb-summary').textContent='ممتاز. تم حفظ اختياراتك'+(kind()==='a4'?'، وستبدأ المرة القادمة من أول ستيكر فارغ.':'.')}
     else $('lb-done').hidden=true;
   });
   root.querySelectorAll('[data-step]').forEach(button=>button.onclick=()=>{count.value=Math.max(1,Math.min(max,total()+Number(button.dataset.step)));refresh()});

@@ -187,7 +187,7 @@ class FlexLaunchFixesTest(unittest.TestCase):
         # not a picture: refused
         bad = self.c.post("/settings/logo", data={"logo": (io.BytesIO(b"<svg onload=alert(1)>"), "x.svg")},
                           content_type="multipart/form-data", follow_redirects=True).get_data(as_text=True)
-        self.assertIn("الملف مش صورة", bad)
+        self.assertIn("الملف ليس صورة", bad)
         self.assertEqual(self.c.get("/business-logo").status_code, 404)
         # a real picture: stored small, shown in the top bar and on the invoice
         self.c.post("/settings/logo", data={"logo": (self.png(), "logo.png")}, content_type="multipart/form-data")

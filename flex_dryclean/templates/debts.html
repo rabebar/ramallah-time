@@ -1,19 +1,19 @@
 {% extends 'base.html' %}
 {% block title %}الديون — FLEX{% endblock %}
 {% block content %}
-<section class="hero-row"><div><span class="eyebrow">مين عليه مصاري؟</span><h1>الديون</h1><p>كل زبون باقي عليه مبلغ، وكم باقي عليه.</p></div></section>
+<section class="hero-row"><div><span class="eyebrow">من عليه مبالغ؟</span><h1>الديون</h1><p>كل زبون عليه مبلغ متبقٍ، وقيمة هذا المبلغ.</p></div></section>
 <div class="debt-tabs no-print">
-  <a class="{{ 'on' if not show_all }}" href="{{ url_for('debts') }}"><b>استلموا وما دفعوا</b><span>{{ taken_total|money }} {{ business.currency_symbol }}</span></a>
-  <a class="{{ 'on' if show_all }}" href="{{ url_for('debts',all=1) }}"><b>كل المبالغ الباقية</b><span>{{ all_total|money }} {{ business.currency_symbol }}</span></a>
+  <a class="{{ 'on' if not show_all }}" href="{{ url_for('debts') }}"><b>استلموا ولم يدفعوا</b><span>{{ taken_total|money }} {{ business.currency_symbol }}</span></a>
+  <a class="{{ 'on' if show_all }}" href="{{ url_for('debts',all=1) }}"><b>كل المبالغ المتبقية</b><span>{{ all_total|money }} {{ business.currency_symbol }}</span></a>
 </div>
 <div class="panel">
-  <div class="panel-head"><div><h2>عدد الزبائن: {{ debtors|length }}</h2><p>{{ 'مع الطلبات اللي لسا عندك وما اندفعت.' if show_all else 'أخذوا قطعهم وباقي عليهم مبلغ.' }}</p></div>{% if debtors %}<input id="customer-directory-search" class="service-table-search" placeholder="ابحث بالاسم أو الهاتف">{% endif %}</div>
+  <div class="panel-head"><div><h2>عدد الزبائن: {{ debtors|length }}</h2><p>{{ 'تشمل الطلبات الموجودة لديك وغير المدفوعة.' if show_all else 'استلموا قطعهم وعليهم مبلغ متبقٍ.' }}</p></div>{% if debtors %}<input id="customer-directory-search" class="service-table-search" placeholder="ابحث بالاسم أو الهاتف">{% endif %}</div>
   <div class="debt-list">
     {% for debtor in debtors %}<article class="debt-card" data-customer-card>
       <div class="debt-head"><div>{% if debtor.deleted %}<b>{{ debtor.name }}</b>{% else %}<a href="{{ url_for('customer_detail',customer_id=debtor.id) }}"><b>{{ debtor.name }}</b></a>{% endif %}<bdi class="phone-ltr">{{ debtor.phone }}</bdi></div><strong>{{ debtor.total|money }} {{ business.currency_symbol }}</strong></div>
       <ul>{% for order in debtor.orders %}<li><span><b>{{ order.order_no }}</b><small>{{ order.created_at|date_dmy }} · {{ order.status|status_label }}</small></span><b>{{ order.left|money }} {{ business.currency_symbol }}</b><a class="primary" href="{{ url_for('order_detail',order_id=order.id,back='debts') }}#pay">قبض</a></li>{% endfor %}</ul>
       {% if debtor.whatsapp %}<a class="whatsapp-button" href="{{ debtor.whatsapp }}" target="_blank" rel="noopener">واتساب للزبون</a>{% endif %}
-    </article>{% else %}<p class="empty">{{ 'ما في مبالغ باقية على أي زبون.' if show_all else 'ما حدا استلم وباقي عليه مبلغ.' }}</p>{% endfor %}
+    </article>{% else %}<p class="empty">{{ 'لا توجد مبالغ متبقية على أي زبون.' if show_all else 'لا يوجد زبون استلم وعليه مبلغ متبقٍ.' }}</p>{% endfor %}
   </div>
   <p class="empty" id="customer-search-empty" hidden>لا يوجد زبون مطابق لهذا البحث.</p>
 </div>

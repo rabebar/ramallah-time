@@ -596,7 +596,7 @@ def password_problem(password, confirmation):
     if not strong:
         return "كلمة المرور يجب أن تكون 12 خانة على الأقل وتضم حرفاً ورقماً وحرفاً إنجليزياً كبيراً."
     if password != confirmation:
-        return "كلمتا المرور غير متطابقتين. اكتبها مرة ثانية بنفس الشكل."
+        return "كلمتا المرور غير متطابقتين. يرجى كتابتها مرة أخرى بالشكل نفسه."
     return None
 
 
@@ -761,7 +761,7 @@ def enforce_business_subscription():
         return redirect(url_for("login"))
     g.staff_name = None if user["role"] == "owner" else user["full_name"]
     if g.staff_name and request.endpoint in OWNER_ENDPOINTS:
-        flash("هاي الصفحة لصاحب المغسلة بس.", "error")
+        flash("هذه الصفحة لصاحب المغسلة فقط.", "error")
         return redirect(url_for("dashboard"))
     if request.endpoint == "subscription":
         return None
@@ -838,7 +838,7 @@ def login_post():
     raw_phone = re.sub(r"[^0-9+]", "", request.form.get("phone", ""))
     phone, _ = normalized_phone(request.form.get("phone_prefix", "00970"), raw_phone)
     ip_key = "ip:" + client_ip()
-    locked_message = f"محاولات دخول خاطئة كثيرة. حاول مرة ثانية بعد {LOGIN_LOCK_MINUTES} دقيقة، أو تواصل مع RT Studio."
+    locked_message = f"محاولات دخول خاطئة كثيرة. حاول مرة أخرى بعد {LOGIN_LOCK_MINUTES} دقيقة، أو تواصل مع RT Studio."
     with db() as connection:
         if login_locked(connection, phone) or login_locked(connection, ip_key, IP_LOCK_ATTEMPTS):
             flash(locked_message, "error")
@@ -1303,7 +1303,7 @@ def create_customer():
         known = connection.execute("SELECT id,deleted_at FROM customers WHERE business_id=? AND phone=?", (business_id, customer_key)).fetchone()
         if known and known["deleted_at"]:
             connection.execute("UPDATE customers SET deleted_at=NULL,name=?,address=? WHERE id=?", (name, address, known["id"]))
-            flash("هذا الزبون كان محذوفاً، ورجع ملفه مع طلباته القديمة.", "success")
+            flash("هذا الزبون كان محذوفاً، وتمت استعادة ملفه مع طلباته القديمة.", "success")
             return redirect(url_for("customer_detail", customer_id=known["id"]))
         if known:
             flash("رقم الهاتف مسجل لزبون سابق.", "error")
@@ -1348,7 +1348,7 @@ def delete_customer(customer_id):
         total, waiting = connection.execute(
             "SELECT COUNT(*),COALESCE(SUM(status!='تم التسليم'),0) FROM orders WHERE customer_id=?", (customer_id,)).fetchone()
         if waiting:
-            flash(f"لا يمكن حذف {customer['name']} الآن: عنده {waiting} طلب لم يُسلَّم بعد. سلّم الطلبات أولاً ثم احذفه.", "error")
+            flash(f"لا يمكن حذف {customer['name']} الآن: لديه {waiting} طلب لم يُسلَّم بعد. سلّم الطلبات أولاً ثم احذفه.", "error")
             return redirect(url_for("customer_detail", customer_id=customer_id))
         if total:
             connection.execute("UPDATE customers SET deleted_at=local_now() WHERE id=?", (customer_id,))
@@ -1588,7 +1588,7 @@ def deliver_items(order_id):
         items = connection.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
         # A double click or a stale page must not hand the same pieces over twice.
         if request.form.get("seen_delivered") != qty(sum(item["delivered_qty"] for item in items)):
-            flash("تغيّر الطلب من وقت ما فتحت الصفحة. راجع القطع الباقية وحاول مرة ثانية.", "error")
+            flash("تغيّر الطلب منذ فتح الصفحة. راجع القطع المتبقية وحاول مرة أخرى.", "error")
             return back
         lines = []
         for item, left in remaining_items(items):
@@ -1602,13 +1602,13 @@ def deliver_items(order_id):
             if amount > 0:
                 lines.append((item, amount))
         if not lines:
-            flash("علّم على قطعة واحدة على الأقل استلمها الزبون.", "error")
+            flash("حدّد قطعة واحدة على الأقل استلمها الزبون.", "error")
             return back
         left = hand_over(connection, business_id, order_id, lines)
         listing = "، ".join(f"{qty(amount)} {item['unit']} {item['service_name']}" for item, amount in lines)
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'items_delivered',?)",
                            (business_id, f"تسليم من الطلب {order['order_no']}: {listing}"))
-    flash("تم تسجيل التسليم الجزئي، والباقي محفوظ على الطلب." if left else "تسلّمت كل القطع، وتم إغلاق الطلب.", "success")
+    flash("تم تسجيل التسليم الجزئي، والباقي محفوظ على الطلب." if left else "تم تسليم جميع القطع وإغلاق الطلب.", "success")
     return back
 
 
@@ -1630,7 +1630,7 @@ def undo_delivery(order_id):
         connection.execute("UPDATE orders SET status=?,delivered_at=NULL WHERE id=?", (PARTIAL_STATUS if still > QTY_EPS else "جاهز", order_id))
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'delivery_undone',?)",
                            (business_id, f"تراجع عن آخر تسليم في الطلب {order['order_no']}"))
-    flash("تم التراجع عن آخر تسليم ورجعت القطع على الطلب.", "success")
+    flash("تم التراجع عن آخر تسليم وإعادة القطع إلى الطلب.", "success")
     return back
 
 
@@ -1809,7 +1809,7 @@ def mark_ready(order_id):
         if not order:
             return message_page("الطلب غير موجود"), 404
         if order["status"] == "تم التسليم":
-            flash("هذا الطلب تسلّم للزبون.", "error")
+            flash("تم تسليم هذا الطلب للزبون.", "error")
             return redirect(url_for("order_detail", order_id=order_id))
         was_ready = is_ready(order)
         connection.execute(
@@ -1817,7 +1817,7 @@ def mark_ready(order_id):
             (PARTIAL_STATUS, was_ready, location, order_id))
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'order_ready',?)",
                            (current_business_id(), f"{order['order_no']} جاهز" + (f"، المكان {location}" if location else "")))
-    flash("تم حفظ المكان." if was_ready else "تم. البضاعة جاهزة للاستلام.", "success")
+    flash("تم حفظ المكان." if was_ready else "تم الحفظ. القطع جاهزة للاستلام.", "success")
     return redirect(url_for("deliveries_today") if request.form.get("return") == "today" else url_for("order_detail", order_id=order_id))
 
 
@@ -2085,7 +2085,7 @@ def save_business_logo():
         return redirect(url_for("business_settings") + "#logo")
     image = clean_logo(raw)
     if not image:
-        flash("الملف مش صورة. ارفع الشعار بصيغة PNG أو JPG.", "error")
+        flash("الملف ليس صورة. ارفع الشعار بصيغة PNG أو JPG.", "error")
         return redirect(url_for("business_settings") + "#logo")
     with db() as connection:
         connection.execute(
@@ -2095,7 +2095,7 @@ def save_business_logo():
         )
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'logo_updated','تحديث شعار المغسلة')",
                            (current_business_id(),))
-    flash("تم حفظ الشعار، وصار يظهر بالبرنامج وعلى الفواتير.", "success")
+    flash("تم حفظ الشعار، وسيظهر في البرنامج وعلى الفواتير.", "success")
     return redirect(url_for("business_settings") + "#logo")
 
 
@@ -2104,7 +2104,7 @@ def save_business_logo():
 def delete_business_logo():
     with db() as connection:
         connection.execute("DELETE FROM business_logos WHERE business_id=?", (current_business_id(),))
-    flash("تم حذف الشعار ورجع شعار FLEX.", "success")
+    flash("تم حذف الشعار، وسيظهر شعار FLEX بدلاً منه.", "success")
     return redirect(url_for("business_settings") + "#logo")
 
 
@@ -2124,8 +2124,8 @@ def business_logo():
 def show_staff_login(name, phone, password):
     """Kept for the next page only, so the owner can send it to the worker."""
     prefix = next((code for code, _ in PHONE_PREFIXES if phone.startswith("+" + code)), "970")
-    text = (f"مرحبا {name}، هاد حسابك على برنامج FLEX.\nرابط الدخول: https://rtstudio.store/flex/login\n"
-            f"اختار المقدمة: 00{prefix}\nرقم الهاتف: {phone[1 + len(prefix):]}\nكلمة المرور: {password}")
+    text = (f"مرحبا {name}، هذا حسابك على برنامج FLEX.\nرابط الدخول: https://rtstudio.store/flex/login\n"
+            f"اختر المقدمة: 00{prefix}\nرقم الهاتف: {phone[1 + len(prefix):]}\nكلمة المرور: {password}")
     from urllib.parse import quote
     session["new_staff"] = {"name": name, "phone": phone, "password": password,
                             "whatsapp": f"https://wa.me/{phone[1:]}?text={quote(text)}"}
@@ -2138,21 +2138,21 @@ def create_staff():
     name = " ".join(request.form.get("full_name", "").split())[:80]
     phone, local_phone = normalized_phone(request.form.get("phone_prefix"), request.form.get("phone", ""))
     if not name or not 8 <= len(local_phone) <= 12:
-        flash("اكتب اسم الشغّيل ورقم هاتف صحيح.", "error")
+        flash("أدخل اسم الموظف ورقم هاتف صحيحاً.", "error")
         return back
     password = temporary_password()
     with db() as connection:
         connection.execute("BEGIN IMMEDIATE")
         if connection.execute("SELECT COUNT(*) FROM users WHERE business_id=? AND role='staff'", (current_business_id(),)).fetchone()[0] >= STAFF_LIMIT:
-            flash("عندك حساب شغّيل. احذفه أولاً إذا بدك تعمل حساب لشغّيل ثاني.", "error")
+            flash("يوجد حساب موظف مسبقاً. احذفه أولاً لإنشاء حساب لموظف آخر.", "error")
             return back
         if connection.execute("SELECT 1 FROM users WHERE phone=?", (phone,)).fetchone():
-            flash("هذا الرقم إله حساب على FLEX. استعمل رقم ثاني للشغّيل.", "error")
+            flash("هذا الرقم مسجّل على FLEX. استخدم رقماً آخر للموظف.", "error")
             return back
         connection.execute("INSERT INTO users(business_id,full_name,phone,password_hash,role) VALUES(?,?,?,?,'staff')",
                            (current_business_id(), name, phone, generate_password_hash(password)))
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'staff_created',?)",
-                           (current_business_id(), f"حساب جديد للشغّيل {name}"))
+                           (current_business_id(), f"حساب جديد للموظف {name}"))
     show_staff_login(name, phone, password)
     return back
 
@@ -2167,13 +2167,13 @@ def manage_staff(user_id, action):
         connection.execute("DELETE FROM login_failures WHERE phone=?", (worker["phone"],))
         if action == "delete":
             connection.execute("DELETE FROM users WHERE id=?", (user_id,))
-            flash(f"تم حذف حساب {worker['full_name']}، وما عاد يقدر يدخل. الطلبات اللي سجّلها محفوظة.", "success")
+            flash(f"تم حذف حساب {worker['full_name']}، ولم يعد بإمكانه الدخول. الطلبات التي سجّلها محفوظة.", "success")
         else:
             password = temporary_password()
             connection.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(password), user_id))
             show_staff_login(worker["full_name"], worker["phone"], password)
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,?,?)",
-                           (current_business_id(), f"staff_{action}", f"حساب الشغّيل {worker['full_name']}"))
+                           (current_business_id(), f"staff_{action}", f"حساب الموظف {worker['full_name']}"))
     return redirect(url_for("business_settings") + "#staff")
 
 
@@ -2280,7 +2280,7 @@ def restore_services():
                WHERE s.business_id IS NULL AND s.active=1 AND NOT EXISTS(
                    SELECT 1 FROM services mine WHERE mine.business_id=? AND mine.name=s.name AND mine.treatment=s.treatment)""",
             (business_id, business_id)).rowcount
-    flash(f"رجعت {added} خدمات من القائمة الجاهزة. راجع أسعارها." if added else "القائمة الجاهزة كلها موجودة عندك.", "success")
+    flash(f"تمت استعادة {added} خدمات من القائمة الجاهزة. يرجى مراجعة أسعارها." if added else "جميع خدمات القائمة الجاهزة موجودة لديك.", "success")
     return redirect(url_for("service_settings"))
 
 

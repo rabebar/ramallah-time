@@ -49,14 +49,14 @@ if(document.documentElement.classList.contains('m'))(()=>{
       tile('#orders','list','الطلبات','بحث ومتابعة')+
       tile(newCustomer,'adduser','زبون جديد','فتح ملف')+
       tile(links.customers,'user','الزبائن','الأسماء والأرقام')+
-      tile(links.debts,'debt','الديون','مين باقي عليه')+
+      tile(links.debts,'debt','الديون','من عليه مبلغ')+
       tile(links.cash,'cash','الصندوق','المقبوض والمصروف')+
       tile(links.prices,'tag','الأسعار','القطع والخدمات')+
-      tile(links.shop,'shop','بيانات المغسلة','الشعار وحساب الشغّيل'));
+      tile(links.shop,'shop','بيانات المغسلة','الشعار وحساب الموظف'));
     const foot=make('div','m-foot');
     const install=$('[data-flex-install]');
     if(install&&!install.hidden){
-      const button=make('button','m-plain','تثبيت FLEX على التلفون');
+      const button=make('button','m-plain','تثبيت FLEX على الهاتف');
       button.addEventListener('click',()=>{
         if(typeof flexInstallPrompt!=='undefined'&&flexInstallPrompt)install.click();
         else button.textContent=/iPhone|iPad/.test(navigator.userAgent)?'من زر المشاركة اختر «إضافة إلى الشاشة الرئيسية»':'من قائمة المتصفح اختر «إضافة إلى الشاشة الرئيسية»';
@@ -83,7 +83,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
     const title=$('.hero-row h1'),words=title.textContent;
     const sync=()=>{
       const pick=location.hash==='#pick';
-      title.textContent=pick?'لمين الطلب؟':words;
+      title.textContent=pick?'لمن الطلب؟':words;
       document.body.classList.toggle('m-pick',pick);
       cards.forEach(([card,href])=>{const id=href.match(/(\d+)$/)[1];card.setAttribute('href',pick?`${links.home}?customer=${id}&new_order=1`:href)});
     };
@@ -127,7 +127,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
     if(select.dataset.keep!==undefined||select.name==='phone_prefix'||select.closest('tr')||select.closest('.invoice-edit-row')||['service-category','service-choice','new-service-category-select'].includes(select.id))return;
     if(select.options.length>8)return;
     if(select.name==='status'&&page==='order_detail'){
-      tiles(select,option=>option.value!=='تم التسليم'||confirm('الزبون استلم كل القطع؟'));
+      tiles(select,option=>option.value!=='تم التسليم'||confirm('هل استلم الزبون جميع القطع؟'));
       select.form.classList.add('m-auto');
     }else tiles(select);
   });
@@ -174,7 +174,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
     // delivery day: today, tomorrow, after tomorrow; the date boxes stay for any other day
     const days=make('div','m-choices m-days');
     const pad=number=>String(number).padStart(2,'0');
-    [['اليوم',0],['بكرا',1],['بعد بكرا',2]].forEach(([label,offset])=>{
+    [['اليوم',0],['غداً',1],['بعد غد',2]].forEach(([label,offset])=>{
       const button=document.createElement('button');button.type='button';button.textContent=label;
       button.addEventListener('click',()=>{const date=new Date();date.setDate(date.getDate()+offset);form.elements.due_day.value=date.getDate();form.elements.due_month.value=pad(date.getMonth()+1);form.elements.due_year.value=date.getFullYear();$$('button',days).forEach(other=>other.classList.toggle('on',other===button))});
       days.append(button)});
@@ -183,7 +183,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
     const stepTitle=(number,text,before)=>{const node=make('div','m-steptitle',`<i>${number}</i><b>${text}</b>`);before.before(node)};
     const dueBlock=[...$('.form-grid',form).children].find(node=>node.contains(days));
     stepTitle(1,'متى التسليم؟',dueBlock);
-    stepTitle(2,'شو القطع؟',picker);
+    stepTitle(2,'ما القطع؟',picker);
     stepTitle(3,'الحساب',$('.totals',form));
     $('.date-parts',form).addEventListener('input',()=>$$('button',days).forEach(button=>button.classList.remove('on')));
   }
@@ -223,11 +223,11 @@ if(document.documentElement.classList.contains('m'))(()=>{
     document.body.append(bar);
     const picks=[];
     const visible=()=>picks.filter(({row})=>!row.hidden&&!row.classList.contains('m-off'));
-    const tally=()=>{const total=picks.filter(({tick})=>tick.checked).length;go.textContent=total?`حذف المحدد (${total})`:'علّم على اللي بدك تحذفه';go.disabled=!total;const shown=visible();all.textContent=shown.length&&shown.every(({tick})=>tick.checked)?'إلغاء التحديد':'تحديد الكل';all.disabled=!shown.length};
+    const tally=()=>{const total=picks.filter(({tick})=>tick.checked).length;go.textContent=total?`حذف المحدد (${total})`:'حدّد ما تريد حذفه';go.disabled=!total;const shown=visible();all.textContent=shown.length&&shown.every(({tick})=>tick.checked)?'إلغاء التحديد':'تحديد الكل';all.disabled=!shown.length};
     rows.forEach(row=>{
       const id=idOf(row);if(!id)return;
       const remove=make('button','m-remove','حذف');
-      remove.addEventListener('click',()=>{if(confirm(`حذف «${labelOf(row)}» من قائمة الأسعار؟\nالطلبات القديمة ما بتتأثر.`))send('delete',[id])});
+      remove.addEventListener('click',()=>{if(confirm(`حذف «${labelOf(row)}» من قائمة الأسعار؟\nالطلبات القديمة لن تتأثر.`))send('delete',[id])});
       row.cells[row.cells.length-1].append(remove);
       const pick=make('label','m-pick-row','<input type="checkbox"><span></span>');
       const tick=$('input',pick);$('span',pick).textContent=labelOf(row);
@@ -240,8 +240,8 @@ if(document.documentElement.classList.contains('m'))(()=>{
     many.addEventListener('click',()=>{if(!current&&!search.value.trim()){current=names[0]||'';keep(current);sync()}mode(true)});
     stop.addEventListener('click',()=>mode(false));
     all.addEventListener('click',()=>{const shown=visible();const tick=!shown.every(pick=>pick.tick.checked);shown.forEach(pick=>{pick.tick.checked=tick});tally()});
-    go.addEventListener('click',()=>{const chosen=picks.filter(({tick})=>tick.checked);if(chosen.length&&confirm(`حذف ${chosen.length} من قائمة الأسعار؟\nالطلبات القديمة ما بتتأثر.`))send('delete',chosen.map(({id})=>id))});
-    restore.addEventListener('click',()=>{if(confirm('إرجاع الخدمات الجاهزة اللي حذفتها؟\nخدماتك وأسعارك الحالية بتضل زي ما هي.'))send('restore')});
+    go.addEventListener('click',()=>{const chosen=picks.filter(({tick})=>tick.checked);if(chosen.length&&confirm(`حذف ${chosen.length} من قائمة الأسعار؟\nالطلبات القديمة لن تتأثر.`))send('delete',chosen.map(({id})=>id))});
+    restore.addEventListener('click',()=>{if(confirm('إرجاع الخدمات الجاهزة التي حذفتها؟\nخدماتك وأسعارك الحالية ستبقى كما هي.'))send('restore')});
     box.addEventListener('click',tally);search.addEventListener('input',tally);
   }
 })();

@@ -5,18 +5,18 @@
 <section class="hero-row cash-accounts-hero">
   <div><span class="eyebrow">الرقابة اليومية</span><h1>حسابات الصندوق</h1></div>
   <div class="cash-day">
-    <a class="soft" href="{{ url_for('cash_accounts',date=previous_day) }}">اليوم اللي قبله</a>
+    <a class="soft" href="{{ url_for('cash_accounts',date=previous_day) }}">اليوم السابق</a>
     <b>{{ 'اليوم' if is_today else 'يوم' }}<span>{{ selected_date|date_dmy }}</span></b>
-    {% if next_day %}<a class="soft" href="{{ url_for('cash_accounts',date=next_day) }}">اليوم اللي بعده</a>{% else %}<span class="cash-day-end" aria-hidden="true">اليوم اللي بعده</span>{% endif %}
-    <details><summary>يوم ثاني؟ اكتب تاريخه</summary><form method="get" class="cash-date-filter"><div class="date-parts"><label>اليوم<input name="date_day" type="number" min="1" max="31" value="{{ selected_date[8:10] }}" required></label><label>الشهر<input name="date_month" type="number" min="1" max="12" value="{{ selected_date[5:7] }}" required></label><label>السنة<input name="date_year" type="number" min="2026" max="2100" value="{{ selected_date[:4] }}" required></label></div><button class="soft">عرض اليوم</button></form></details>
+    {% if next_day %}<a class="soft" href="{{ url_for('cash_accounts',date=next_day) }}">اليوم التالي</a>{% else %}<span class="cash-day-end" aria-hidden="true">اليوم التالي</span>{% endif %}
+    <details><summary>يوم آخر؟ اكتب تاريخه</summary><form method="get" class="cash-date-filter"><div class="date-parts"><label>اليوم<input name="date_day" type="number" min="1" max="31" value="{{ selected_date[8:10] }}" required></label><label>الشهر<input name="date_month" type="number" min="1" max="12" value="{{ selected_date[5:7] }}" required></label><label>السنة<input name="date_year" type="number" min="2026" max="2100" value="{{ selected_date[:4] }}" required></label></div><button class="soft">عرض اليوم</button></form></details>
   </div>
 </section>
 
 <section class="cash-account-stats">
-  <article><span>كل المقبوض</span><strong>{{ cash_summary.total_received|money }} <small>{{ cur }}</small></strong><a href="#payers" data-pay-show="all">مين دفع؟</a></article>
-  <article class="cash-primary"><span>نقد (كاش)</span><strong>{{ cash_summary.cash_received|money }} <small>{{ cur }}</small></strong><a href="#payers" data-pay-show="cash">مين دفع كاش؟</a></article>
-  <article class="non-cash-card"><span>بطاقة وتحويل</span><strong>{{ cash_summary.non_cash_received|money }} <small>{{ cur }}</small></strong><a href="#payers" data-pay-show="card">مين دفع بالبطاقة؟</a></article>
-  <article><span>المصروفات</span><strong>{{ cash_summary.expense_total|money }} <small>{{ cur }}</small></strong><a href="#expenses">شو انصرف؟</a></article>
+  <article><span>كل المقبوض</span><strong>{{ cash_summary.total_received|money }} <small>{{ cur }}</small></strong><a href="#payers" data-pay-show="all">من دفع؟</a></article>
+  <article class="cash-primary"><span>نقد (كاش)</span><strong>{{ cash_summary.cash_received|money }} <small>{{ cur }}</small></strong><a href="#payers" data-pay-show="cash">من دفع نقداً؟</a></article>
+  <article class="non-cash-card"><span>بطاقة وتحويل</span><strong>{{ cash_summary.non_cash_received|money }} <small>{{ cur }}</small></strong><a href="#payers" data-pay-show="card">من دفع بالبطاقة؟</a></article>
+  <article><span>المصروفات</span><strong>{{ cash_summary.expense_total|money }} <small>{{ cur }}</small></strong><a href="#expenses">ما المصروفات؟</a></article>
 </section>
 
 <section class="cash-accounts-grid">
@@ -45,7 +45,7 @@
   </div>
 
   <div class="panel cash-payers" id="payers">
-    <div class="panel-head"><div><span class="eyebrow">المقبوضات</span><h2>مين دفع {{ 'اليوم' if is_today else 'بهذا اليوم' }}؟</h2></div></div>
+    <div class="panel-head"><div><span class="eyebrow">المقبوضات</span><h2>من دفع {{ 'اليوم' if is_today else 'في هذا اليوم' }}؟</h2></div></div>
     {% if payments %}
     {% set cash_count = payments|selectattr('payment_method','equalto','نقدي')|list|length %}
     <div class="state-tabs" id="pay-tabs">
@@ -58,11 +58,11 @@
         <span><b>{{ p.customer_name }}</b><small><bdi>{{ p.paid_time }}</bdi> · <bdi>{{ p.order_no }}</bdi>{% if p.created_by %} · قبضها {{ p.created_by }}{% endif %}</small></span>
         <em class="{{ 'pay-cash' if cash else 'pay-card' }}">{{ 'نقد' if cash else p.payment_method }}</em>
         <strong>{{ p.amount|money }} {{ cur }}</strong></a>{% endfor %}
-      <p class="empty" id="pay-none" hidden>ما في دفعات من هذا النوع.</p>
+      <p class="empty" id="pay-none" hidden>لا توجد دفعات من هذا النوع.</p>
     </div>
     <button type="button" class="soft full" id="pay-more" hidden></button>
     <div class="pay-total"><span id="pay-total-label">المجموع</span><b><span id="pay-total">{{ cash_summary.total_received|money }}</span> {{ cur }}</b></div>
-    {% else %}<p class="empty">ما في دفعات {{ 'لهلأ اليوم' if is_today else 'بهذا اليوم' }}.</p>{% endif %}
+    {% else %}<p class="empty">لا توجد دفعات {{ 'اليوم حتى الآن' if is_today else 'في هذا اليوم' }}.</p>{% endif %}
   </div>
   </div>
 

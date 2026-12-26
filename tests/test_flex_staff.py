@@ -65,8 +65,8 @@ class StaffTest(unittest.TestCase):
         with self.m.db() as k:
             self.assertEqual([r[0] for r in k.execute("SELECT created_by FROM payments WHERE order_id=1 ORDER BY id")], ["أحمد", None])
         self.assertEqual(self.one("SELECT created_by FROM orders WHERE id=2"), "أحمد")
-        self.assertIn("مين سجّل؟", self.c.get("/orders/1").get_data(as_text=True))
-        self.assertNotIn("مين سجّل؟", w.get("/orders/1").get_data(as_text=True))
+        self.assertIn("من سجّل؟", self.c.get("/orders/1").get_data(as_text=True))
+        self.assertNotIn("من سجّل؟", w.get("/orders/1").get_data(as_text=True))
 
     def test_new_password_and_delete_sign_the_worker_out(self):
         w, old = self.worker()
@@ -87,8 +87,8 @@ class StaffTest(unittest.TestCase):
         self.signup(other, "599000002")
         self.assertEqual(other.post("/settings/staff/2/delete").status_code, 404)
         self.assertEqual(other.post("/settings/staff/2/password").status_code, 404)
-        self.assertIn("استعمل رقم ثاني", self.add("599333333", other))
-        self.assertIn("استعمل رقم ثاني", self.add("599000001", other))
+        self.assertIn("استخدم رقماً آخر", self.add("599333333", other))
+        self.assertIn("استخدم رقماً آخر", self.add("599000001", other))
 
     def test_old_database_gets_the_columns(self):
         with self.m.db() as k:

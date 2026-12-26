@@ -1,42 +1,42 @@
 {% extends 'base.html' %}
 {% block title %}ستيكرات القطع — FLEX{% endblock %}
 {% block content %}
-<section class="hero-row"><div><span class="eyebrow">{{ order.order_no }}</span><h1>ستيكرات القطع</h1><p>ستيكر صغير لكل قطعة، عليه اسم الزبون. بتكبّسه على القطعة بدل ما تكتب بإيدك.</p></div></section>
+<section class="hero-row"><div><span class="eyebrow">{{ order.order_no }}</span><h1>ستيكرات القطع</h1><p>ستيكر صغير لكل قطعة، عليه اسم الزبون. يُلصق على القطعة بدلاً من الكتابة باليد.</p></div></section>
 <div class="lb" id="labels" data-preview="{{ url_for('labels_preview',order_id=order.id) }}" data-file="{{ url_for('labels_file',order_id=order.id) }}" data-setup="{{ url_for('save_label_setup') }}" data-max="{{ max_labels }}">
-  <section class="panel lb-step"><h2><i>1</i>شو رح ينطبع؟</h2>
-    <p>هيك رح يطلع كل ستيكر:</p>
+  <section class="panel lb-step"><h2><i>1</i>ماذا سيُطبع؟</h2>
+    <p>شكل كل ستيكر:</p>
     <div class="lb-sticker" id="lb-sticker"></div><p class="lb-size" id="lb-size"></p>
-    <div class="lb-count"><span>كم ستيكر بدك؟</span><button type="button" data-step="-1" aria-label="نقّص">−</button><input id="lb-count" type="number" inputmode="numeric" min="1" max="{{ max_labels }}" value="{{ count }}" aria-label="عدد الستيكرات"><button type="button" data-step="1" aria-label="زيد">+</button></div>
-    <p class="lb-note">{% if measured %}<b>انتبه:</b> بالطلب شغل بالكيلو أو بالمتر، والبرنامج ما بيعرف كم قطعة فيه. عدّ القطع وصحّح الرقم.{% else %}الرقم محسوب من الطلب: ستيكر لكل قطعة. إذا البدلة قطعتين مثلاً، زيده.{% endif %}</p>
+    <div class="lb-count"><span>كم ستيكر تريد؟</span><button type="button" data-step="-1" aria-label="نقّص">−</button><input id="lb-count" type="number" inputmode="numeric" min="1" max="{{ max_labels }}" value="{{ count }}" aria-label="عدد الستيكرات"><button type="button" data-step="1" aria-label="زيد">+</button></div>
+    <p class="lb-note">{% if measured %}<b>انتبه:</b> في الطلب خدمات بالكيلو أو بالمتر، ولا يعرف البرنامج عدد القطع فيها. عدّ القطع وصحّح الرقم.{% else %}الرقم محسوب من الطلب: ستيكر لكل قطعة. إذا كانت البدلة قطعتين مثلاً، فزد العدد.{% endif %}</p>
   </section>
-  <section class="panel lb-step"><h2><i>2</i>على شو بتطبع؟</h2>
+  <section class="panel lb-step"><h2><i>2</i>على ماذا ستطبع؟</h2>
     <div class="lb-kinds">
-      <label><input type="radio" name="kind" value="a4" {{ 'checked' if setup.kind=='a4' }}><b>ورق A4 ستيكرات</b><span>ورقة كاملة مقسّمة ستيكرات جاهزة، من المكتبة. بتمشي على الطابعة العادية تبعت الورق. منيحة للبداية.</span></label>
-      <label><input type="radio" name="kind" value="roll" {{ 'checked' if setup.kind=='roll' }}><b>طابعة ستيكرات صغيرة</b><span>طابعة خاصة فيها رول، وبتطلع الستيكرات ورا بعض. أسرع للشغل كل يوم.</span></label>
+      <label><input type="radio" name="kind" value="a4" {{ 'checked' if setup.kind=='a4' }}><b>ورق A4 ستيكرات</b><span>ورقة كاملة مقسّمة إلى ستيكرات جاهزة، متوفرة في المكتبات. تعمل على طابعة الورق العادية. مناسبة للبداية.</span></label>
+      <label><input type="radio" name="kind" value="roll" {{ 'checked' if setup.kind=='roll' }}><b>طابعة ستيكرات صغيرة</b><span>طابعة خاصة برول، تُخرج الستيكرات متتالية. أسرع للعمل اليومي.</span></label>
     </div>
     <div data-for="a4">
-      <label class="lb-field">مقاس الستيكر (مكتوب على علبة الورق)<select id="lb-sheet" data-keep>{% for key, s in sheets.items() %}<option value="{{ key }}" {{ 'selected' if setup.sheet==key }}>{{ '%g'|format(s.w) }} × {{ '%g'|format(s.h) }} ملم · {{ s.cols*s.rows }} ستيكر بالورقة</option>{% endfor %}</select></label>
-      <p class="lb-note"><b>وين أول ستيكر فاضي؟</b> اكبس عليه بالرسمة. الرمادي مستعمل، والأخضر هو اللي رح ينطبع.</p>
+      <label class="lb-field">مقاس الستيكر (مكتوب على علبة الورق)<select id="lb-sheet" data-keep>{% for key, s in sheets.items() %}<option value="{{ key }}" {{ 'selected' if setup.sheet==key }}>{{ '%g'|format(s.w) }} × {{ '%g'|format(s.h) }} ملم · {{ s.cols*s.rows }} ستيكر في الورقة</option>{% endfor %}</select></label>
+      <p class="lb-note"><b>أين أول ستيكر فارغ؟</b> اضغط عليه في الرسم. الرمادي مستعمل، والأخضر هو الذي سيُطبع.</p>
       <div class="lb-sheet" id="lb-grid"></div>
-      <button type="button" class="soft" id="lb-fresh">حطيت ورقة جديدة</button>
+      <button type="button" class="soft" id="lb-fresh">وضعت ورقة جديدة</button>
     </div>
     <div data-for="roll">
       <div class="lb-dims"><label class="lb-field">العرض (ملم)<input id="lb-width" type="number" inputmode="decimal" min="20" max="100" step="0.5" value="{{ '%g'|format(setup.width) }}"></label><label class="lb-field">الارتفاع (ملم)<input id="lb-height" type="number" inputmode="decimal" min="10" max="60" step="0.5" value="{{ '%g'|format(setup.height) }}"></label></div>
-      <p class="lb-note">المقاس مكتوب على الرول، أو قيسه بالمسطرة. 5 سم يعني 50 ملم.</p>
+      <p class="lb-note">المقاس مكتوب على الرول، أو قسه بالمسطرة. 5 سم يعني 50 ملم.</p>
     </div>
   </section>
   <section class="panel lb-step lb-go"><h2><i>3</i>اطبع</h2>
     <p id="lb-summary"></p>
     <button type="button" class="primary full" id="lb-print" disabled>لحظة…</button>
-    <a id="lb-open" target="_blank" rel="noopener" hidden>ما اشتغلت الطباعة؟ افتح ملف الستيكرات واطبعه منه</a>
-    <div class="lb-done" id="lb-done" hidden><b>طلعوا الستيكرات مزبوط؟</b><div><button type="button" class="primary" data-printed="1">آه، تمام</button><button type="button" class="soft" data-printed="0">لا، بدي أعيد</button></div></div>
+    <a id="lb-open" target="_blank" rel="noopener" hidden>لم تعمل الطباعة؟ افتح ملف الستيكرات واطبعه منه</a>
+    <div class="lb-done" id="lb-done" hidden><b>هل طُبعت الستيكرات بشكل صحيح؟</b><div><button type="button" class="primary" data-printed="1">نعم</button><button type="button" class="soft" data-printed="0">لا، أريد الإعادة</button></div></div>
   </section>
   <details class="panel lb-help" {{ 'open' if first_time }}><summary>كيف أطبع؟ خطوة خطوة</summary>
     <div class="lb-devices"><button type="button" data-device="iphone">آيفون</button><button type="button" data-device="android">أندرويد</button><button type="button" data-device="computer">كمبيوتر</button></div>
-    <ol data-guide="iphone"><li>شغّل الطابعة، وخلّيها على <b>نفس الواي فاي</b> تبع التلفون. لازم تكون بتدعم <b>AirPrint</b>، ومكتوبة على علبتها.</li><li data-for="a4">حط ورقة الستيكرات بالطابعة.</li><li>اكبس الزر الأخضر «اطبع» اللي فوق.</li><li>بتطلعلك قائمة. انزل فيها لتحت واختار <b>«طباعة»</b>.</li><li>اختار الطابعة، وتأكد إن الحجم <b>100%</b> إذا سألك، واكبس «طباعة».</li></ol>
-    <ol data-guide="android"><li>شغّل الطابعة، وخلّيها على <b>نفس الواي فاي</b> تبع التلفون.</li><li data-for="a4">حط ورقة الستيكرات بالطابعة.</li><li>اكبس الزر الأخضر «اطبع» اللي فوق.</li><li>من القائمة اختار <b>«طباعة»</b>. إذا مش موجودة، اكبس على سطر «افتح ملف الستيكرات» واطبع من هناك.</li><li>اختار الطابعة، واكبس على علامة الطباعة.</li></ol>
-    <ol data-guide="computer"><li data-for="a4">حط ورقة الستيكرات بالطابعة.</li><li>اكبس الزر الأخضر «اطبع» اللي فوق.</li><li>من خانة <b>Destination</b> (الطابعة) اختار طابعتك.</li><li data-for="roll">من <b>Paper size</b> اختار نفس مقاس الستيكر.</li><li>من «More settings» خلّي <b>Scale</b> على <b>Actual size</b> أو <b>100</b>، واكبس Print.</li></ol>
-    <div class="lb-tips"><b>قبل ما تعتمد عليهم:</b><ul><li data-for="a4">أول مرة، اطبع على <b>ورقة عادية</b>، وحطها ورا ورقة الستيكرات قدام الضو. إذا الأسماء جوّا الستيكرات، اطبع على الورقة الأصلية.</li><li data-for="roll">أول مرة، اطبع <b>ستيكر واحد</b>، وشوف إذا الاسم بالنص.</li><li>الستيكر بيضل على القطعة بالغسيل والكوي؟ جرّب <b>ستيكر واحد على قطعة قديمة</b>، واغسلها واكويها. إذا الحبر راح أو بقّع، ما تستعمله على ملابس الزباين، وغيّر نوع الستيكر.</li><li data-for="roll">لا تشتري رول <b>حراري عادي</b>، لأنه بيسودّ من الكوي. اطلب طابعة بشريط حبر، وستيكر بيتحمّل الغسيل.</li></ul></div>
+    <ol data-guide="iphone"><li>شغّل الطابعة، وصِلها على <b>نفس الواي فاي</b> الخاص بالهاتف. يجب أن تدعم <b>AirPrint</b>، وهي مكتوبة على علبتها.</li><li data-for="a4">ضع ورقة الستيكرات في الطابعة.</li><li>اضغط الزر الأخضر «اطبع» في الأعلى.</li><li>ستظهر قائمة. انزل فيها إلى الأسفل واختر <b>«طباعة»</b>.</li><li>اختر الطابعة، وتأكد إن الحجم <b>100%</b> إذا طُلب ذلك، واضغط «طباعة».</li></ol>
+    <ol data-guide="android"><li>شغّل الطابعة، وصِلها على <b>نفس الواي فاي</b> الخاص بالهاتف.</li><li data-for="a4">ضع ورقة الستيكرات في الطابعة.</li><li>اضغط الزر الأخضر «اطبع» في الأعلى.</li><li>من القائمة اختر <b>«طباعة»</b>. إذا لم تكن موجودة، فاضغط على «افتح ملف الستيكرات» واطبع من هناك.</li><li>اختر الطابعة، واضغط على علامة الطباعة.</li></ol>
+    <ol data-guide="computer"><li data-for="a4">ضع ورقة الستيكرات في الطابعة.</li><li>اضغط الزر الأخضر «اطبع» في الأعلى.</li><li>من خانة <b>Destination</b> (الطابعة) اختر طابعتك.</li><li data-for="roll">من <b>Paper size</b> اختر نفس مقاس الستيكر.</li><li>من «More settings» اجعل <b>Scale</b> على <b>Actual size</b> أو <b>100</b>، واضغط Print.</li></ol>
+    <div class="lb-tips"><b>قبل الاعتماد عليها:</b><ul><li data-for="a4">أول مرة، اطبع على <b>ورقة عادية</b>، وضعها خلف ورقة الستيكرات أمام الضوء. إذا كانت الأسماء داخل الستيكرات، فاطبع على الورقة الأصلية.</li><li data-for="roll">أول مرة، اطبع <b>ستيكر واحد</b>، وتأكد أن الاسم في المنتصف.</li><li>هل يبقى الستيكر على القطعة عند الغسيل والكوي؟ جرّب <b>ستيكر واحد على قطعة قديمة</b>، واغسلها واكويها. إذا زال الحبر أو ترك بقعاً، فلا تستخدمه على ملابس الزبائن، وغيّر نوع الستيكر.</li><li data-for="roll">لا تشترِ رول <b>حراري عادي</b>، لأنه يسودّ من الكوي. اطلب طابعة بشريط حبر، وستيكر يتحمّل الغسيل.</li></ul></div>
   </details>
 </div>
 <script>window.LABELS={{ {'sheets': sheets, 'start': setup.start}|tojson }};</script>

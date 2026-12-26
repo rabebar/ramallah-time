@@ -39,7 +39,7 @@ if(document.documentElement.classList.contains('d'))(()=>{
   if(page==='customers'){
     const cards=$$('[data-customer-card]').map(card=>[card,card.getAttribute('href')]);
     const title=$('.hero-row h1'),words=title.textContent;
-    const sync=()=>{const pick=location.hash==='#pick';title.textContent=pick?'لمين الطلب؟ اختر الزبون':words;
+    const sync=()=>{const pick=location.hash==='#pick';title.textContent=pick?'لمن الطلب؟ اختر الزبون':words;
       cards.forEach(([card,href])=>{const id=href.match(/(\d+)$/)[1];card.setAttribute('href',pick?`${menu('العمل اليومي')}?customer=${id}&new_order=1`:href)})};
     sync();window.addEventListener('hashchange',sync);
   }
@@ -65,7 +65,7 @@ if(document.documentElement.classList.contains('d'))(()=>{
     // how it was paid belongs next to how much was paid
     $('.totals',form).append($('[name="payment_method"]',form).closest('label'));
     step(1,'متى التسليم؟',[...$('.form-grid',form).children].find(node=>node.querySelector('.date-parts')||node.matches('.date-parts')));
-    step(2,'شو القطع؟',picker);
+    step(2,'ما القطع؟',picker);
     step(3,'الحساب',$('.totals',form));
   }
 
@@ -88,7 +88,7 @@ if(document.documentElement.classList.contains('d'))(()=>{
     const picks=rows.map(row=>{
       const id=$('form',row).getAttribute('action').match(/(\d+)$/)[1];
       const remove=make('button','d-remove','حذف');
-      remove.addEventListener('click',()=>{if(confirm(`حذف «${labelOf(row)}» من قائمة الأسعار؟\nالطلبات القديمة ما بتتأثر.`))send('delete',[id])});
+      remove.addEventListener('click',()=>{if(confirm(`حذف «${labelOf(row)}» من قائمة الأسعار؟\nالطلبات القديمة لن تتأثر.`))send('delete',[id])});
       row.cells[row.cells.length-1].append(remove);
       const cell=make('td','d-pick-cell','<input type="checkbox">');
       const tick=$('input',cell);tick.setAttribute('aria-label',labelOf(row));tick.addEventListener('change',()=>tally());
@@ -96,13 +96,13 @@ if(document.documentElement.classList.contains('d'))(()=>{
       return {row,tick,id};
     });
     const shown=()=>picks.filter(({row})=>!row.hidden);
-    const tally=()=>{const total=picks.filter(({tick})=>tick.checked).length;go.textContent=total?`حذف المحدد (${total})`:'علّم على اللي بدك تحذفه';go.disabled=!total;const seen=shown();all.textContent=seen.length&&seen.every(({tick})=>tick.checked)?'إلغاء التحديد':'تحديد الكل';picks.forEach(({row,tick})=>row.classList.toggle('d-marked',tick.checked))};
+    const tally=()=>{const total=picks.filter(({tick})=>tick.checked).length;go.textContent=total?`حذف المحدد (${total})`:'حدّد ما تريد حذفه';go.disabled=!total;const seen=shown();all.textContent=seen.length&&seen.every(({tick})=>tick.checked)?'إلغاء التحديد':'تحديد الكل';picks.forEach(({row,tick})=>row.classList.toggle('d-marked',tick.checked))};
     const mode=on=>{document.body.classList.toggle('d-picking',on);picks.forEach(({tick})=>{tick.checked=false});tally()};
     many.addEventListener('click',()=>mode(true));
     stop.addEventListener('click',()=>mode(false));
     all.addEventListener('click',()=>{const seen=shown();const tick=!seen.every(pick=>pick.tick.checked);seen.forEach(pick=>{pick.tick.checked=tick});tally()});
-    go.addEventListener('click',()=>{const chosen=picks.filter(({tick})=>tick.checked);if(chosen.length&&confirm(`حذف ${chosen.length} من قائمة الأسعار؟\nالطلبات القديمة ما بتتأثر.`))send('delete',chosen.map(({id})=>id))});
-    restore.addEventListener('click',()=>{if(confirm('إرجاع الخدمات الجاهزة اللي حذفتها؟\nخدماتك وأسعارك الحالية بتضل زي ما هي.'))send('restore')});
+    go.addEventListener('click',()=>{const chosen=picks.filter(({tick})=>tick.checked);if(chosen.length&&confirm(`حذف ${chosen.length} من قائمة الأسعار؟\nالطلبات القديمة لن تتأثر.`))send('delete',chosen.map(({id})=>id))});
+    restore.addEventListener('click',()=>{if(confirm('إرجاع الخدمات الجاهزة التي حذفتها؟\nخدماتك وأسعارك الحالية ستبقى كما هي.'))send('restore')});
     search.addEventListener('input',tally);
     tally();
   }

@@ -19,12 +19,12 @@
     </div>
     <div class="state-tabs">
       <a class="{{ 'on' if state=='ready' }}" href="{{ url_for('dashboard',state='ready') }}#orders"><b>جاهز</b><i>{{ state_counts.ready }}</i></a>
-      <a class="{{ 'on' if state=='work' }}" href="{{ url_for('dashboard',state='work') }}#orders"><b>لسا بالشغل</b><i>{{ state_counts.work }}</i></a>
+      <a class="{{ 'on' if state=='work' }}" href="{{ url_for('dashboard',state='work') }}#orders"><b>قيد العمل</b><i>{{ state_counts.work }}</i></a>
       <a class="{{ 'on' if state not in ['ready','work'] }}" href="{{ url_for('dashboard') }}#orders"><b>الكل</b></a>
     </div>
     <div class="table-wrap"><table><thead><tr><th>الطلب</th><th>الزبون</th><th>الحالة</th><th>القيمة</th><th>المتبقي</th><th>الموعد</th></tr></thead><tbody>
       {% for order in orders %}<tr data-href="{{ url_for('order_detail',order_id=order.id) }}"><td><b>{{ order.order_no }}</b><small>{{ order.created_at|datetime_dmy }}</small></td><td>{{ order.customer_name }}<small><bdi class="phone-ltr">{{ order.customer_phone }}</bdi></small></td><td><span class="status {{ 'done' if order.status=='تم التسليم' else 'ready' if order.status=='جاهز' else 'partial' if order.status=='تسليم جزئي' else '' }}">{{ order.status|status_label }}</span>{% if order.ready and order.status=='تسليم جزئي' %}<small class="ok-text">الباقي جاهز</small>{% endif %}{% if order.location and order.status!='تم التسليم' %}<small class="stand">المكان: <b>{{ order.location }}</b></small>{% endif %}</td><td>{{ order.total|money }} {{ business.currency_symbol }}</td><td>{{ (order.total-order.paid)|money }} {{ business.currency_symbol }}</td><td>{% if order.due_date %}<span class="formatted-date">{{ order.due_date|date_dmy }}<small>{{ order.due_date[11:16] }}</small></span>{% else %}—{% endif %}</td></tr>
-      {% else %}<tr><td colspan="6" class="empty">{{ "ما في طلبات جاهزة هلأ." if state=="ready" else "ما في طلبات بالشغل هلأ." if state=="work" else "لا توجد طلبات بعد." }}</td></tr>{% endfor %}
+      {% else %}<tr><td colspan="6" class="empty">{{ "لا توجد طلبات جاهزة الآن." if state=="ready" else "لا توجد طلبات قيد العمل الآن." if state=="work" else "لا توجد طلبات بعد." }}</td></tr>{% endfor %}
     </tbody></table></div>
   </div>
 </section>

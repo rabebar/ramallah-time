@@ -13,7 +13,7 @@ class CashNamesTest(unittest.TestCase):
         return (client or self.c).get(path).get_data(as_text=True)
 
     def test_names_match_the_totals(self):
-        self.assertIn("ما في دفعات", self.page())
+        self.assertIn("لا توجد دفعات", self.page())
         self.c.post("/orders/1/payments", data={"amount": "10", "payment_method": "نقدي"})
         self.c.post("/orders/1/payments", data={"amount": "15.5", "payment_method": "بطاقة"})
         page = self.page()
