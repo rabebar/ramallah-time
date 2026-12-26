@@ -223,8 +223,13 @@ const checkDeliveries=async()=>{
   const open=new Set(data.orders.map(order=>alertPath(order.url)));
   await readAlerts(alert=>/\/orders\/\d+$/.test(alertPath(alert.url))?!open.has(alertPath(alert.url)):!data.count||new Date(alert.at).toDateString()!==new Date().toDateString());
   if(data.count&&remember(`${alertsKey}-day-${data.today}`)){
-    const first=data.orders.find(order=>order.minutes_left>=0)||data.orders[0];
-    await flexNotify('FLEX — تسليمات اليوم',`عندك ${data.count===1?'طلب واحد':data.count===2?'طلبين':data.count<=10?data.count+' طلبات':data.count+' طلبًا'} للتسليم اليوم${first?`، أولها الساعة ${String(first.due).slice(11,16)} (${first.customer})`:''}.`,`${appBase}deliveries`);
+    // orders due today and orders left from earlier days are two different things: say which is which
+    const orders=number=>number===1?'طلب واحد':number===2?'طلبين':number<=10?`${number} طلبات`:`${number} طلبًا`;
+    const due=data.orders.filter(order=>String(order.due).slice(0,10)===data.today),old=data.orders.length-due.length;
+    const first=due.find(order=>order.minutes_left>=0)||due[0];
+    const late=old?`${orders(old)} من أيام سابقة لسا ما ${old===1?'انسلّم':'انسلّموا'}`:'';
+    await flexNotify(due.length?'FLEX — تسليمات اليوم':'FLEX — طلبات متأخرة',
+      due.length?`عندك ${orders(due.length)} للتسليم اليوم، أولها الساعة ${String(first.due).slice(11,16)} (${first.customer}).${late?` وكمان ${late}.`:''}`:`ما في تسليم اليوم، بس عندك ${late}.`,`${appBase}deliveries`);
   }
   for(const order of data.orders){
     if(order.minutes_left>=0&&order.minutes_left<=30&&remember(`flex-soon-${order.id}-${order.due}`))
