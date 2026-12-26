@@ -1804,6 +1804,15 @@ def mark_ready(order_id):
     return redirect(url_for("deliveries_today") if request.form.get("return") == "today" else url_for("order_detail", order_id=order_id))
 
 
+# "مستلم" and "تم التسليم" look alike, so the screen says from whom and to whom. The stored value stays the same.
+STATUS_LABELS = {"مستلم": "مستلم من الزبون", "تم التسليم": "تم التسليم للزبون"}
+
+
+@app.template_filter("status_label")
+def status_label(status):
+    return STATUS_LABELS.get(status, status)
+
+
 def today_deliveries(connection, business_id):
     """Orders due today plus older ones still not handed over, in delivery-time order."""
     return connection.execute(
@@ -1849,7 +1858,7 @@ def deliveries_today():
         item["whatsapp"] = whatsapp_ready_link(row, profile) if item["ready"] else ""
         items.append(item)
     pending = [i for i in items if i["status"] != "تم التسليم"]
-    return render_template("deliveries.html", items=items, pending_count=len(pending),
+    return render_template("deliveries.html", waiting=pending, delivered=[i for i in items if i["status"] == "تم التسليم"], pending_count=len(pending),
                            delivered_count=len(items) - len(pending))
 
 

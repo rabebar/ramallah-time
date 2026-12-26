@@ -1276,3 +1276,4 @@ a.outline.labels-link { display: inline-flex; align-items: center; justify-conte
 .alerts-list b { font-size: 18px; } .alerts-list span { font-size: 16px; } .alerts-list small { color: #4d6a78; font-size: 14px; }
 .m .flex-bell { margin-inline-start: auto; }
 @media print { .flex-bell, #flex-alerts { display: none; } }
+.delivered-today h2 { margin: 18px 0 12px; font-size: 20px; color: #14713f; }

@@ -154,8 +154,9 @@ const fetchCustomers=async query=>{
   const response=await fetch(`${appBase}api/customers?q=${encodeURIComponent(query.trim())}`);
   return response.ok?(await response.json()).customers:[];
 };
+const statusLabel=status=>({'مستلم':'مستلم من الزبون','تم التسليم':'تم التسليم للزبون'})[status]||status;
 const formatDateTime=value=>{const match=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}))?/);return match?`${match[3]}/${match[2]}/${match[1]}${match[4]?` · ${match[4]}`:''}`:String(value||'')};
-const customerMarkup=customers=>customers.length?customers.map(customer=>`<article class="customer-result"><div><b>${escapeHtml(customer.name)}</b><span><bdi class="phone-ltr">${escapeHtml(customer.phone)}</bdi> · ${escapeHtml(customer.address||'')} · ${customer.open_count} طلب مفتوح</span></div><div class="customer-open-orders">${customer.orders.length?customer.orders.map(order=>`<a href="${appBase}orders/${order.id}">${escapeHtml(order.order_no)} · ${escapeHtml(order.status)}${order.ready&&order.status!=='جاهز'?' · الباقي جاهز':''}${order.location?` · المكان: ${escapeHtml(order.location)}`:''}${order.due_date?` · ${escapeHtml(formatDateTime(order.due_date))}`:''}</a>`).join(''):'<span>لا توجد طلبات مفتوحة</span>'}</div><a class="soft" href="${appBase}customers/${customer.id}">فتح ملف الزبون</a></article>`).join(''):'<p class="empty">لم يُعثر على زبون مطابق. أضفه أولاً من زر «زبون جديد».</p>';
+const customerMarkup=customers=>customers.length?customers.map(customer=>`<article class="customer-result"><div><b>${escapeHtml(customer.name)}</b><span><bdi class="phone-ltr">${escapeHtml(customer.phone)}</bdi> · ${escapeHtml(customer.address||'')} · ${customer.open_count} طلب مفتوح</span></div><div class="customer-open-orders">${customer.orders.length?customer.orders.map(order=>`<a href="${appBase}orders/${order.id}">${escapeHtml(order.order_no)} · ${escapeHtml(statusLabel(order.status))}${order.ready&&order.status!=='جاهز'?' · الباقي جاهز':''}${order.location?` · المكان: ${escapeHtml(order.location)}`:''}${order.due_date?` · ${escapeHtml(formatDateTime(order.due_date))}`:''}</a>`).join(''):'<span>لا توجد طلبات مفتوحة</span>'}</div><a class="soft" href="${appBase}customers/${customer.id}">فتح ملف الزبون</a></article>`).join(''):'<p class="empty">لم يُعثر على زبون مطابق. أضفه أولاً من زر «زبون جديد».</p>';
 const runCustomerSearch=(input,results,compact=false)=>{
   clearTimeout(customerTimer);
   const query=input.value;
@@ -221,7 +222,9 @@ const checkDeliveries=async()=>{
   try{const response=await fetch(`${appBase}api/deliveries`,{headers:{'Accept':'application/json'}});if(!response.ok)return;data=await response.json();}catch(error){return;}
   // an order already handed over, or a summary from another day, no longer needs attention
   const open=new Set(data.orders.map(order=>alertPath(order.url)));
-  await readAlerts(alert=>/\/orders\/\d+$/.test(alertPath(alert.url))?!open.has(alertPath(alert.url)):!data.count||new Date(alert.at).toDateString()!==new Date().toDateString());
+  const finished=alert=>/\/orders\/\d+$/.test(alertPath(alert.url))?!open.has(alertPath(alert.url)):!data.count||new Date(alert.at).toDateString()!==new Date().toDateString();
+  await readAlerts(finished);
+  alerts=alerts.filter(alert=>!finished(alert));saveAlerts();paintBell();
   if(data.count&&remember(`${alertsKey}-day-${data.today}`)){
     // orders due today and orders left from earlier days are two different things: say which is which
     const orders=number=>number===1?'طلب واحد':number===2?'طلبين':number<=10?`${number} طلبات`:`${number} طلبًا`;
@@ -233,7 +236,7 @@ const checkDeliveries=async()=>{
   }
   for(const order of data.orders){
     if(order.minutes_left>=0&&order.minutes_left<=30&&remember(`flex-soon-${order.id}-${order.due}`))
-      await flexNotify(`موعد تسليم بعد ${order.minutes_left} دقيقة`,`${order.order_no} · ${order.customer} · ${order.status}`,order.url);
+      await flexNotify(`موعد تسليم بعد ${order.minutes_left} دقيقة`,`${order.order_no} · ${order.customer} · ${statusLabel(order.status)}`,order.url);
     if(order.minutes_left<0&&order.minutes_left>-24*60&&remember(`flex-late-${order.id}-${order.due}`))
       await flexNotify('طلب تأخّر عن موعده',`${order.order_no} · ${order.customer} · كان موعده ${String(order.due).slice(11,16)}`,order.url);
   }
