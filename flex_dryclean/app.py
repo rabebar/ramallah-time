@@ -1831,9 +1831,9 @@ def status_label(status):
 
 
 def today_deliveries(connection, business_id):
-    """Orders due today plus older ones still not handed over, in delivery-time order."""
+    """Orders waiting today (due today, or older and still here), plus the ones really handed over today."""
     return connection.execute(
-        """SELECT o.id,o.order_no,o.status,o.due_date,o.total,o.paid,o.ready_at,o.location,c.name customer_name,
+        """SELECT o.id,o.order_no,o.status,o.due_date,o.delivered_at,o.total,o.paid,o.ready_at,o.location,c.name customer_name,
                   COALESCE(c.display_phone,'') customer_phone,
                   (SELECT GROUP_CONCAT(i.service_name || ' × ' || ROUND(i.quantity-i.delivered_qty,3),'|') FROM order_items i
                    WHERE i.order_id=o.id AND i.quantity-i.delivered_qty>0.0005
@@ -1843,9 +1843,9 @@ def today_deliveries(connection, business_id):
                   CAST((julianday(o.due_date)-julianday(local_now()))*24*60 AS INTEGER) minutes_left
            FROM orders o JOIN customers c ON c.id=o.customer_id
            WHERE o.business_id=?
-             AND (date(o.due_date)=date(local_now())
-                  OR (datetime(o.due_date)<datetime(local_now()) AND o.status!='تم التسليم')
-                  OR (o.due_date IS NULL AND o.status='تسليم جزئي'))
+             AND CASE WHEN o.status='تم التسليم' THEN date(o.delivered_at)=date(local_now())
+                      ELSE date(o.due_date)<=date(local_now())
+                           OR (o.due_date IS NULL AND o.status='تسليم جزئي') END
            ORDER BY o.due_date IS NULL, o.due_date, o.id""",
         (business_id,),
     ).fetchall()
@@ -1875,8 +1875,8 @@ def deliveries_today():
         item["whatsapp"] = whatsapp_ready_link(row, profile) if item["ready"] else ""
         items.append(item)
     pending = [i for i in items if i["status"] != "تم التسليم"]
-    return render_template("deliveries.html", waiting=pending, delivered=[i for i in items if i["status"] == "تم التسليم"], pending_count=len(pending),
-                           delivered_count=len(items) - len(pending))
+    delivered = sorted((i for i in items if i["status"] == "تم التسليم"), key=lambda i: i["delivered_at"], reverse=True)
+    return render_template("deliveries.html", waiting=pending, delivered=delivered, pending_count=len(pending), delivered_count=len(delivered))
 
 
 @app.get("/api/deliveries")

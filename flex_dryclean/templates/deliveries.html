@@ -2,16 +2,16 @@
 {% block title %}تسليمات اليوم — FLEX{% endblock %}
 {% block content %}
 <section class="hero-row deliveries-hero"><div><span class="eyebrow">{{ current_date|date_dmy }}</span><h1>تسليمات اليوم</h1><p>{% if pending_count %}بانتظار التسليم: <b>{{ pending_count }}</b>{% else %}لا توجد طلبات بانتظار التسليم{% endif %}{% if delivered_count %} · <span class="ok-text">تم تسليمه اليوم: {{ delivered_count }}</span>{% endif %}</p></div><div class="invoice-actions"><button type="button" class="soft" id="enable-notifications" data-inline>تفعيل التنبيهات</button><button type="button" class="outline" onclick="window.print()">طباعة القائمة</button></div></section>
-{% for title,group in [('',waiting),('طلبات اليوم التي تم تسليمها',delivered)] %}{% if group or not title %}
+{% for title,group in [('',waiting),('الطلبات التي تم تسليمها اليوم',delivered)] %}{% if group or not title %}
 <section class="panel{{ ' delivered-today' if title }}">
   {% if title %}<h2>{{ title }}</h2>{% endif %}
   {% if group %}
   <div class="table-wrap"><table class="deliveries-table">
-    <thead><tr><th>الموعد</th><th>الزبون</th><th>الطلب</th><th>الحالة</th><th>الباقي</th><th class="no-print">إجراء</th></tr></thead>
+    <thead><tr><th>{{ 'وقت التسليم' if title else 'الموعد' }}</th><th>الزبون</th><th>الطلب</th><th>الحالة</th><th>الباقي</th><th class="no-print">إجراء</th></tr></thead>
     <tbody>
     {% for item in group %}
       <tr class="{{ 'is-done' if item.status=='تم التسليم' else 'is-late' if item.late else '' }}">
-        <td class="due-cell"><b>{{ item.due_date[11:16] if item.due_date else 'بدون موعد' }}</b>{% if item.overdue_day %}<small class="late-text">متأخر من {{ item.due_date|date_dmy }}</small>{% elif item.late %}<small class="late-text">متأخر</small>{% elif item.status!='تم التسليم' and item.minutes_left is not none and item.minutes_left <= 60 %}<small class="soon-text">بعد {{ item.minutes_left }} د</small>{% endif %}</td>
+        <td class="due-cell">{% if title %}<b>{{ item.delivered_at[11:16] }}</b>{% else %}<b>{{ item.due_date[11:16] if item.due_date else 'بدون موعد' }}</b>{% if item.overdue_day %}<small class="late-text">متأخر من {{ item.due_date|date_dmy }}</small>{% elif item.late %}<small class="late-text">متأخر</small>{% elif item.status!='تم التسليم' and item.minutes_left is not none and item.minutes_left <= 60 %}<small class="soon-text">بعد {{ item.minutes_left }} د</small>{% endif %}{% endif %}</td>
         <td>{{ item.customer_name }}<small><bdi class="phone-ltr">{{ item.customer_phone }}</bdi></small></td>
         <td><a href="{{ url_for('order_detail',order_id=item.id) }}"><b>{{ item.order_no }}</b></a>{% for line in item.left_lines %}<small>باقي: {{ line }}</small>{% endfor %}</td>
         <td><span class="status {{ 'done' if item.status=='تم التسليم' else 'ready' if item.status=='جاهز' else 'partial' if item.status=='تسليم جزئي' else '' }}">{{ item.status|status_label }}</span>{% if item.ready and item.status=='تسليم جزئي' %}<small class="ok-text">الباقي جاهز</small>{% endif %}{% if item.location and item.status!='تم التسليم' %}<small class="stand">المكان: <b>{{ item.location }}</b></small>{% endif %}</td>

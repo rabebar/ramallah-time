@@ -59,6 +59,25 @@ class PartialDeliveryTest(unittest.TestCase):
         self.assertEqual(self.state()[:2], ("تسليم جزئي", [5, 1.5]))
         self.assertEqual(self.c.get("/reports/export.xlsx").status_code, 200)
 
+    def test_delivered_today_means_the_real_handover_day(self):
+        def case(due, delivered, status="تم التسليم"):
+            with self.m.db() as k:
+                k.execute("UPDATE orders SET status=?,due_date=date(local_now(),?)||'T16:00',delivered_at=date(local_now(),?)||' 00:52:00'",
+                          (status, due, delivered))
+            return self.c.get("/deliveries").get_data(as_text=True)
+        page = case("+0 day", "-1 day")  # due today, handed over yesterday
+        self.assertNotIn("FLEX-000001", page)
+        self.assertNotIn("تم تسليمه اليوم:", page)
+        for due in ("-1 day", "+0 day", "+3 day"):  # handed over today, whatever the appointment was
+            page = case(due, "+0 day")
+            self.assertIn("تم تسليمه اليوم: 1", page)
+            self.assertIn("<b>00:52</b>", page)
+            self.assertNotIn("16:00", page)
+            self.assertNotIn("متأخر", page)
+        self.assertEqual(self.c.get("/api/deliveries").json["count"], 0)
+        for due, shown in (("-1 day", True), ("+0 day", True), ("+1 day", False)):  # still waiting: by appointment, as before
+            self.assertEqual("FLEX-000001" in case(due, None, "جاهز"), shown)
+
     def test_one_box_per_piece(self):
         page = self.c.get("/orders/1").get_data(as_text=True)
         self.assertEqual(page.count('name="deliver_1" value="1"'), 5)

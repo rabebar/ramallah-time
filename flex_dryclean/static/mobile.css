@@ -83,6 +83,7 @@
 .m .deliveries-table td:nth-child(4) { grid-column: 3; grid-row: 1; }
 .m .deliveries-table td:nth-child(3) { grid-column: 1 / 3; }
 .m .deliveries-table td:nth-child(5) { text-align: end; font-weight: 700; }
+.m .delivered-today td:nth-child(1)::before { content: "وقت التسليم"; display: block; color: var(--muted); font-weight: 500; font-size: 13px; }
 .m .deliveries-table td:nth-child(5)::before { content: "الباقي"; display: block; color: var(--muted); font-weight: 500; font-size: 13px; }
 .m .deliveries-table td:nth-child(6) { grid-column: 1 / -1; margin-top: 6px; }
 .m .quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
