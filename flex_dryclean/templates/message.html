@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} — FLEX{% endblock %}
+{% block content %}
+<section class="panel message-page">
+  <span aria-hidden="true">!</span>
+  <h1>{{ title }}</h1>
+  <p>{{ hint }}</p>
+  <div><a class="primary" href="{{ url_for('dashboard') }}">الرئيسية</a>{% if session.get('user_id') %}<a class="soft" href="{{ url_for('dashboard') }}#orders">كل الطلبات</a>{% endif %}</div>
+</section>
+{% endblock %}

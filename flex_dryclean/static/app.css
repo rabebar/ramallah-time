@@ -1277,3 +1277,10 @@ a.outline.labels-link { display: inline-flex; align-items: center; justify-conte
 .m .flex-bell { margin-inline-start: auto; }
 @media print { .flex-bell, #flex-alerts { display: none; } }
 .delivered-today h2 { margin: 18px 0 12px; font-size: 20px; color: #14713f; }
+/* something was not found: a clear page with a way back, never a blank one */
+.message-page { max-width: 560px; margin: 30px auto; padding: 34px 22px; text-align: center; }
+.message-page > span { display: inline-grid; place-items: center; width: 66px; height: 66px; border-radius: 50%; background: #fff3d6; color: #8a4b00; font-size: 36px; font-weight: 800; }
+.message-page h1 { margin: 16px 0 8px; font-size: 26px; }
+.message-page p { margin: 0 0 22px; font-size: 18px; line-height: 1.7; }
+.message-page div { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.message-page a { min-width: 150px; padding: 13px 18px; border-radius: 12px; font-size: 18px; font-weight: 800; text-decoration: none; }

@@ -42,6 +42,12 @@ class DeleteCustomerTest(unittest.TestCase):
         self.assertNotIn("data-customer-card", self.c.get("/customers").get_data(as_text=True))
         self.assertEqual(self.c.get("/api/customers?q=زبون").json["customers"], [])
         self.assertEqual(self.c.get("/customers/1").status_code, 404)
+        # a link to something deleted opens a clear page with a way back, not a blank one
+        gone = self.c.get("/orders/999")
+        self.assertEqual(gone.status_code, 404)
+        self.assertIn("الطلب غير موجود", gone.get_data(as_text=True))
+        self.assertIn('id="flex-main-nav"', gone.get_data(as_text=True))
+        self.assertEqual(self.c.get("/no-such-page").status_code, 404)
         self.assertEqual(self.c.post("/customers/1/delete").status_code, 404)
         self.assertIn("زبون أول", self.c.get("/orders/1").get_data(as_text=True))
         self.assertEqual(self.c.get("/reports/export.xlsx").status_code, 200)

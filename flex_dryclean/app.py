@@ -789,6 +789,23 @@ def enforce_business_subscription():
     return None
 
 
+MISSING_HINTS = {
+    "الطلب غير موجود": "هالطلب انحذف، أو كان من بيانات التجربة وانمسحت.",
+    "الزبون غير موجود": "يمكن انحذف ملف هالزبون.",
+}
+
+
+def message_page(title, hint=None):
+    return render_template("message.html", title=title, hint=hint or MISSING_HINTS.get(title, "ارجع للرئيسية وجرّب من جديد."))
+
+
+@app.errorhandler(404)
+def page_missing(_error):
+    if request.path.startswith(("/api/", "/static/")):
+        return jsonify(ok=False), 404
+    return message_page("الصفحة غير موجودة"), 404
+
+
 @app.context_processor
 def inject_business_profile():
     with db() as connection:
@@ -1308,7 +1325,7 @@ def customer_detail(customer_id):
             (customer_id, current_business_id()),
         ).fetchone()
         if not customer:
-            return "الزبون غير موجود", 404
+            return message_page("الزبون غير موجود"), 404
         orders = connection.execute(
             "SELECT * FROM orders WHERE customer_id=? AND business_id=? ORDER BY id DESC",
             (customer_id, current_business_id()),
@@ -1327,7 +1344,7 @@ def delete_customer(customer_id):
         customer = connection.execute(
             "SELECT id,name FROM customers WHERE id=? AND business_id=? AND deleted_at IS NULL", (customer_id, business_id)).fetchone()
         if not customer:
-            return "الزبون غير موجود", 404
+            return message_page("الزبون غير موجود"), 404
         total, waiting = connection.execute(
             "SELECT COUNT(*),COALESCE(SUM(status!='تم التسليم'),0) FROM orders WHERE customer_id=?", (customer_id,)).fetchone()
         if waiting:
@@ -1403,7 +1420,7 @@ def order_detail(order_id):
                FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=? AND o.business_id=?""", (order_id, current_business_id())
         ).fetchone()
         if not order:
-            return "الطلب غير موجود", 404
+            return message_page("الطلب غير موجود"), 404
         items = connection.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
         history = connection.execute("SELECT * FROM order_deliveries WHERE order_id=? ORDER BY batch DESC,id", (order_id,)).fetchall()
         payments = connection.execute("SELECT amount,paid_at,payment_method,created_by FROM payments WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
@@ -1456,7 +1473,7 @@ def order_labels(order_id):
     with db() as connection:
         order = label_order(connection, order_id)
         if not order:
-            return "الطلب غير موجود", 404
+            return message_page("الطلب غير موجود"), 404
         items = connection.execute("SELECT service_name,unit,quantity FROM order_items WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
         saved = connection.execute("SELECT label_kind,label_sheet,label_width,label_height,label_next FROM businesses WHERE id=?", (current_business_id(),)).fetchone()
     # One sticker per piece; what is weighed or measured gets one, and the owner sets the right number.
@@ -1487,7 +1504,7 @@ def labels_file(order_id):
     with db() as connection:
         order = label_order(connection, order_id)
     if not order:
-        return "الطلب غير موجود", 404
+        return message_page("الطلب غير موجود"), 404
     options = label_options(request.args)
     pdf = labels.labels_pdf(order["name"], options["count"], options["kind"], options["sheet"], options["width"], options["height"], options["start"])
     return Response(pdf, mimetype="application/pdf", headers={"Content-Disposition": f'inline; filename="stickers-{order_id}.pdf"', "Cache-Control": "no-store"})
@@ -1567,7 +1584,7 @@ def deliver_items(order_id):
         connection.execute("BEGIN IMMEDIATE")
         order = connection.execute("SELECT * FROM orders WHERE id=? AND business_id=?", (order_id, business_id)).fetchone()
         if not order:
-            return "الطلب غير موجود", 404
+            return message_page("الطلب غير موجود"), 404
         items = connection.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
         # A double click or a stale page must not hand the same pieces over twice.
         if request.form.get("seen_delivered") != qty(sum(item["delivered_qty"] for item in items)):
@@ -1604,7 +1621,7 @@ def undo_delivery(order_id):
         connection.execute("BEGIN IMMEDIATE")
         order = connection.execute("SELECT * FROM orders WHERE id=? AND business_id=?", (order_id, business_id)).fetchone()
         if not order:
-            return "الطلب غير موجود", 404
+            return message_page("الطلب غير موجود"), 404
         last = connection.execute("SELECT MAX(batch) FROM order_deliveries WHERE order_id=?", (order_id,)).fetchone()[0]
         if request.form.get("batch") != str(last) or not undo_last_batch(connection, order_id):
             flash("لا يمكن التراجع عن هذا التسليم.", "error")
@@ -1665,7 +1682,7 @@ def edit_order(order_id):
         connection.execute("BEGIN IMMEDIATE")
         order = connection.execute("SELECT * FROM orders WHERE id=? AND business_id=?", (order_id, business_id)).fetchone()
         if not order:
-            return "الطلب غير موجود", 404
+            return message_page("الطلب غير موجود"), 404
         if total < order["paid"]:
             flash("لا يمكن جعل إجمالي الفاتورة أقل من المبلغ المقبوض. عدّل الدفعات أولاً.", "error")
             return redirect(url_for("order_detail", order_id=order_id))
@@ -1718,7 +1735,7 @@ def update_due_date(order_id):
             (order_id, business_id),
         ).fetchone()
         if not order:
-            return "الطلب غير موجود", 404
+            return message_page("الطلب غير موجود"), 404
         connection.execute(
             "UPDATE orders SET due_date=? WHERE id=? AND business_id=?",
             (due_date, order_id, business_id),
@@ -1740,12 +1757,12 @@ def update_status(order_id):
         flash("اختر حالة جديدة للطلب، ثم اضغط «تحديث الحالة».", "error")
         return redirect(url_for("order_detail", order_id=order_id))
     if status not in {"مستلم", "قيد التنظيف", "جاهز", "تم التسليم", "إعادة تنظيف"}:
-        return "حالة غير صحيحة", 400
+        return message_page("حالة غير صحيحة", "ارجع للطلب واختار الحالة من جديد."), 400
     with db() as connection:
         connection.execute("BEGIN IMMEDIATE")
         order = connection.execute("SELECT status FROM orders WHERE id=? AND business_id=?", (order_id, business_id)).fetchone()
         if not order:
-            return "الطلب غير موجود", 404
+            return message_page("الطلب غير موجود"), 404
         if status == "تم التسليم":
             left = remaining_items(connection.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (order_id,)).fetchall())
             if left:
@@ -1790,7 +1807,7 @@ def mark_ready(order_id):
         connection.execute("BEGIN IMMEDIATE")
         order = connection.execute("SELECT status,ready_at,order_no FROM orders WHERE id=? AND business_id=?", (order_id, current_business_id())).fetchone()
         if not order:
-            return "الطلب غير موجود", 404
+            return message_page("الطلب غير موجود"), 404
         if order["status"] == "تم التسليم":
             flash("هذا الطلب تسلّم للزبون.", "error")
             return redirect(url_for("order_detail", order_id=order_id))
@@ -1888,7 +1905,7 @@ def add_payment(order_id):
     with db() as connection:
         order = connection.execute("SELECT * FROM orders WHERE id=? AND business_id=?", (order_id, business_id)).fetchone()
         if not order:
-            return "الطلب غير موجود", 404
+            return message_page("الطلب غير موجود"), 404
         remaining = max(order["total"] - order["paid"], 0)
         if amount <= 0 or amount > remaining + 0.001:
             flash("قيمة الدفعة غير صحيحة أو أكبر من المبلغ المتبقي.", "error")
@@ -2146,7 +2163,7 @@ def manage_staff(user_id, action):
     with db() as connection:
         worker = connection.execute("SELECT * FROM users WHERE id=? AND business_id=? AND role='staff'", (user_id, current_business_id())).fetchone()
         if not worker:
-            return "الحساب غير موجود", 404
+            return message_page("الحساب غير موجود"), 404
         connection.execute("DELETE FROM login_failures WHERE phone=?", (worker["phone"],))
         if action == "delete":
             connection.execute("DELETE FROM users WHERE id=?", (user_id,))
@@ -2217,7 +2234,7 @@ def edit_service(service_id):
     with db() as connection:
         old = connection.execute("SELECT * FROM services WHERE id=? AND business_id=?", (service_id, current_business_id())).fetchone()
         if not old:
-            return "الخدمة غير موجودة", 404
+            return message_page("الخدمة غير موجودة"), 404
         connection.execute(
             "UPDATE services SET category=?,name=?,treatment=?,unit=?,price=?,active=? WHERE id=? AND business_id=?",
             (category, name, request.form.get("treatment", "حسب الوصف").strip() or "حسب الوصف", unit, price, 1 if request.form.get("active") else 0, service_id, current_business_id()),
@@ -2244,7 +2261,7 @@ def delete_services():
                 connection.execute("DELETE FROM services WHERE id=? AND business_id=?", (service_id, business_id))
                 removed.append(f"{row['name']} ({row['treatment']})")
         if not removed:
-            return "الخدمة غير موجودة", 404
+            return message_page("الخدمة غير موجودة"), 404
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'services_deleted',?)",
                            (business_id, "حذف من قائمة الأسعار: " + "، ".join(removed)))
     flash(f"تم حذف «{removed[0]}» من القائمة." if len(removed) == 1 else f"تم حذف {len(removed)} خدمات من القائمة.", "success")
