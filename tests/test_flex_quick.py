@@ -1,0 +1,97 @@
+import unittest
+from datetime import timedelta
+from pathlib import Path
+
+from tests import test_flex_partial_delivery
+
+
+class QuickOrderTest(unittest.TestCase):
+    signup = test_flex_partial_delivery.PartialDeliveryTest.signup
+    tearDown = test_flex_partial_delivery.PartialDeliveryTest.tearDown
+    setUp = test_flex_partial_delivery.PartialDeliveryTest.setUp
+
+    def rows(self, sql, *values):
+        with self.m.db() as k:
+            return [dict(row) for row in k.execute(sql, values)]
+
+    def service(self, name, treatment="غسيل وكوي"):
+        return self.rows("SELECT * FROM services WHERE business_id=1 AND name=? AND treatment=?", name, treatment)[0]
+
+    def send(self, customer, lines=None, client=None, **extra):
+        shirt = self.service("قميص")
+        body = {"token": "t1", "due": "2030-01-05", "customer": customer, "lines": lines or [{"id": shirt["id"], "quantity": 3, "note": "بقعة"}], **extra}
+        return (client or self.c).post("/quick", json=body)
+
+    def test_new_customer_and_order(self):
+        rug, pants = self.service("سجاد", "حسب الوصف"), self.service("بنطال قماش", "كوي فقط")
+        answer = self.send({"name": "ليث", "phone": "0599555123", "prefix": "970"}, paid=5, notes="مستعجل", method="بطاقة", lines=[
+            {"id": rug["id"], "quantity": 6.5}, {"id": pants["id"], "quantity": 2, "note": "زر ناقص"}]).json
+        order = self.rows("SELECT * FROM orders WHERE id=?", answer["id"])[0]
+        self.assertEqual((order["due_date"], order["notes"], order["paid"], order["status"]), ("2030-01-05T18:00", "مستعجل", 5, "مستلم"))
+        self.assertAlmostEqual(order["total"], 6.5 * rug["price"] + 2 * pants["price"])
+        items = self.rows("SELECT service_name,quantity,item_note FROM order_items WHERE order_id=? ORDER BY id", answer["id"])
+        self.assertEqual([(i["service_name"], i["quantity"], i["item_note"]) for i in items], [("سجاد", 6.5, ""), ("بنطال قماش — كوي فقط", 2, "زر ناقص")])
+        self.assertEqual(self.rows("SELECT amount,payment_method FROM payments WHERE order_id=?", answer["id"]), [{"amount": 5, "payment_method": "بطاقة"}])
+        self.assertEqual(answer["customer"]["phone"], "+970599555123")
+        self.assertEqual(self.c.get(f"/orders/{answer['id']}").status_code, 200)
+        self.assertIn("+970599555123", self.c.get("/quick").get_data(as_text=True))
+
+    def test_same_tap_twice_is_one_order(self):
+        first, second = (self.send({"name": "ليث", "phone": "0599555123"}).json for _ in range(2))
+        self.assertEqual(first["id"], second["id"])
+        self.assertNotEqual(self.send({"id": first["customer"]["id"]}, token="t2").json["id"], first["id"])
+
+    def test_known_number_uses_the_same_file(self):
+        first = self.send({"name": "ليث", "phone": "0599555123"}).json["customer"]["id"]
+        for index, typed in enumerate(("599555123", "00970599555123", "+970599555123")):
+            self.assertEqual(self.send({"name": "اسم آخر", "phone": typed}, token=f"x{index}").json["customer"], {"id": first, "name": "ليث", "phone": "+970599555123"})
+
+    def test_without_a_number_then_added_later(self):
+        first = self.send({"name": "محمد أحمد"}).json["customer"]
+        second = self.send({"name": "محمد أحمد"}, token="t2").json["customer"]
+        self.assertNotEqual(first["id"], second["id"])
+        for path in (f"/customers/{first['id']}", "/customers", "/", "/deliveries", "/debts?all=1", "/reports/export.xlsx"):
+            page = self.c.get(path)
+            self.assertEqual(page.status_code, 200, path)
+            self.assertNotIn(b":none:", page.data, path)
+        self.c.post(f"/customers/{first['id']}/phone", data={"phone_prefix": "00972", "phone": "0561234567"})
+        self.c.post(f"/customers/{second['id']}/phone", data={"phone_prefix": "00972", "phone": "0561234567"})
+        self.assertEqual([r["display_phone"] for r in self.rows("SELECT display_phone FROM customers WHERE id IN (?,?) ORDER BY id", first["id"], second["id"])], ["+972561234567", ""])
+
+    def test_refused(self):
+        before = self.rows("SELECT COUNT(*) n FROM orders")
+        shirt = self.service("قميص")["id"]
+        for customer, extra in (({"name": ""}, {}), ({"name": "ليث", "phone": "0599"}, {}), ({"id": 999}, {}), ({"name": "ليث"}, {"due": "x"}),
+                                ({"name": "ليث"}, {"paid": "nan"}), ({"name": "ليث"}, {"lines": [{"id": shirt, "quantity": 0}]}),
+                                ({"name": "ليث"}, {"lines": [{"id": 99999, "quantity": 1}]})):
+            answer = self.send(customer, **extra)
+            self.assertEqual(answer.status_code, 400, (customer, extra))
+            self.assertTrue(answer.json["error"])
+        self.assertEqual(self.rows("SELECT COUNT(*) n FROM orders"), before)
+        self.assertFalse(self.rows("SELECT 1 FROM customers WHERE name='ليث'"))
+
+    def test_other_laundry(self):
+        other = self.m.app.test_client()
+        self.signup(other, "599000077")
+        mine = self.rows("SELECT id FROM customers WHERE business_id=1")[0]["id"]
+        self.assertEqual(self.send({"id": mine}, client=other).status_code, 400)
+        self.assertEqual(self.send({"name": "ليث"}, client=other).status_code, 400)  # the first laundry's service
+        self.assertEqual(self.m.app.test_client().get("/quick").status_code, 302)
+
+    def test_every_picture_exists_and_the_most_used_come_first(self):
+        folder = Path(self.m.__file__).parent / "static" / "pieces"
+        for picture, _ in (*self.m.PIECE_PICTURES, ("cover", ""), ("tote", "")):
+            self.assertTrue((folder / f"{picture}.webp").exists(), picture)
+        towel = self.service("منشفة", "حسب الوصف")["id"]
+        with self.m.app.test_request_context(), self.m.db() as k:
+            self.assertFalse([p["name"] for p in self.m.quick_pieces(k, 1) if p["img"] == "cover"])
+        self.send({"name": "ليث"}, lines=[{"id": towel, "quantity": 1}])
+        with self.m.app.test_request_context(), self.m.db() as k:
+            self.assertEqual(self.m.quick_pieces(k, 1)[0]["name"], "قميص")  # one order does not move the pictures
+        self.send({"name": "ليث"}, token="t3", lines=[{"id": towel, "quantity": 1}] * 30)
+        with self.m.app.test_request_context(), self.m.db() as k:
+            self.assertEqual(self.m.quick_pieces(k, 1)[0]["name"], "منشفة")
+
+
+if __name__ == "__main__":
+    unittest.main()

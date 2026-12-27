@@ -21,7 +21,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
   };
   const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
   const menu=text=>$$('#flex-main-nav a').find(link=>link.textContent.includes(text))?.getAttribute('href');
-  const links={home:menu('العمل اليومي'),today:menu('تسليمات اليوم'),customers:menu('الزبائن'),debts:menu('الديون'),prices:menu('الأسعار'),cash:menu('الصندوق'),shop:menu('بيانات المغسلة')};
+  const links={quick:menu('استلام'),home:menu('العمل اليومي'),today:menu('تسليمات اليوم'),customers:menu('الزبائن'),debts:menu('الديون'),prices:menu('الأسعار'),cash:menu('الصندوق'),shop:menu('بيانات المغسلة')};
   const waiting=$('#flex-main-nav .nav-badge')?.textContent||'';
   const signedIn=Boolean(links.home);
 
@@ -33,7 +33,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
     const paint=()=>{const orders=location.hash==='#orders',pick=location.hash==='#pick';bar.innerHTML=
       item(links.home,'home','الرئيسية',page==='dashboard'&&!orders)+
       item(links.today,'truck','التسليمات',page==='deliveries_today',waiting)+
-      item(links.customers+'#pick','plus','طلب',page==='customers'&&pick).replace('class="','class="m-new ')+
+      item(links.quick,'plus','طلب',page==='quick_order'||(page==='customers'&&pick)).replace('class="','class="m-new ')+
       item(links.home+'#orders','list','الطلبات',(page==='dashboard'&&orders)||page==='order_detail')+
       item(links.customers,'user','الزبائن',(page==='customers'&&!pick)||page==='customer_detail')};
     paint();window.addEventListener('hashchange',paint);
@@ -44,7 +44,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
   if(page==='dashboard'){
     const tile=(href,name,label,hint,extra='',badge='')=>!href?'':`<a class="m-tile m-k-${name} ${extra}" href="${href}">${icon(name)}<b>${label}</b><small>${hint}</small>${badge?`<i>${badge}</i>`:''}</a>`;
     const home=make('section','m-home',
-      tile(links.customers+'#pick','plus','طلب جديد','اختر الزبون وأضف القطع','wide')+
+      tile(links.quick,'plus','طلب جديد','رقم الجوال، ثم صور القطع','wide')+
       tile(links.today,'truck','تسليمات اليوم',waiting?'بانتظار التسليم':'لا يوجد انتظار','',waiting)+
       tile('#orders','list','الطلبات','بحث ومتابعة')+
       tile(newCustomer,'adduser','زبون جديد','فتح ملف')+

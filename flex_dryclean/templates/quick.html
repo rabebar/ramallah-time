@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}استلام الملابس — FLEX{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='quick.css') }}">
+<div id="quick" data-post="{{ url_for('save_quick_order') }}" data-pictures="{{ url_for('static', filename='pieces/') }}" data-today="{{ today_iso }}">
+  <div class="q-title"><h1>استلام الملابس</h1><a href="{{ url_for('customers') }}#pick">طلب مفصّل</a></div>
+  <section class="q-box" id="q-customer" aria-label="الزبون"></section>
+  <section class="q-box" aria-label="القطع"><h2>اضغط على القطعة</h2>
+    {% if pieces %}<div class="q-grid" id="q-grid"></div><button type="button" class="q-more" id="q-more" hidden></button>
+    {% else %}<p class="q-hint">قائمة الأسعار فارغة. <a href="{{ url_for('service_settings') }}">أضف خدماتك وأسعارك أولاً</a>.</p>{% endif %}
+  </section>
+  <details class="q-box q-extra" id="q-extra"><summary>دفعة الآن أو ملاحظة</summary>
+    <label for="q-paid">المدفوع الآن</label>
+    <div class="q-pay"><input id="q-paid" inputmode="decimal" autocomplete="off" placeholder="0"><button type="button" id="q-full">كامل المبلغ</button></div>
+    <div class="q-chips" id="q-method"><button type="button" data-method="نقدي" aria-pressed="true">نقدي</button><button type="button" data-method="بطاقة" aria-pressed="false">بطاقة</button></div>
+    <label for="q-notes">ملاحظة على الطلب</label><textarea id="q-notes" rows="2"></textarea>
+  </details>
+  <div class="q-bar"><div>
+    <p class="q-error" id="q-error" role="alert" hidden></p>
+    <div class="q-line"><span><b id="q-total"></b> <span id="q-count"></span></span>
+      <label>التسليم <select id="q-due" data-keep><option value="0">اليوم</option><option value="1">غداً</option><option value="2" selected>بعد يومين</option><option value="3">بعد 3 أيام</option><option value="7">بعد أسبوع</option><option value="date">تاريخ آخر</option></select></label></div>
+    <input type="date" id="q-date" aria-label="تاريخ التسليم" min="{{ today_iso }}" hidden>
+    <button type="button" class="q-save" id="q-save"></button>
+  </div></div>
+  <div class="q-done" id="q-done" role="dialog" aria-label="تم حفظ الطلب" hidden></div>
+</div>
+<script type="application/json" id="q-data">{{ {'pieces': pieces, 'customers': customers, 'prefixes': phone_prefixes, 'prefix': default_prefix}|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='quick.js') }}"></script>{% endblock %}

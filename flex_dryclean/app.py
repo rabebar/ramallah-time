@@ -433,7 +433,7 @@ def init_db():
                 connection.execute(f"ALTER TABLE {table} ADD COLUMN created_by TEXT")
         # ready_at: the pieces in the shop are ready (also after part of a ready order was taken). location: which stand they hang on.
         order_columns = {row[1] for row in connection.execute("PRAGMA table_info(orders)")}
-        for column in ("ready_at", "location"):
+        for column in ("ready_at", "location", "quick_token"):  # quick_token: one quick order per tap
             if column not in order_columns:
                 connection.execute(f"ALTER TABLE orders ADD COLUMN {column} TEXT")
         # Name stickers: how this laundry prints them, and the first unused sticker on its A4 sheet.
@@ -1116,6 +1116,202 @@ def cash_accounts():
     )
 
 
+def close_new_order(connection, business_id, order_id, subtotal, discount, paid, method):
+    """Number a new order, store its totals and record what was paid with it."""
+    total = max(subtotal - discount, 0)
+    paid = min(paid, total)
+    order_no = f"FLEX-{order_id:06d}"
+    connection.execute("UPDATE orders SET order_no=?,subtotal=?,total=?,paid=? WHERE id=?", (order_no, subtotal, total, paid, order_id))
+    if paid > 0:
+        connection.execute(
+            "INSERT INTO payments(paid_at,business_id,order_id,amount,payment_method,note,created_by) VALUES(local_now(),?,?,?,?, 'دفعة إنشاء الطلب',?)",
+            (business_id, order_id, paid, method, staff_name()),
+        )
+    connection.execute(
+        "INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'order_created',?)",
+        (business_id, f"إنشاء الطلب {order_no} بقيمة {total:.2f}"),
+    )
+    return order_no, total
+
+
+# ---- Quick order: phone number, pictures of the pieces, save. The detailed order below stays as it was.
+# First match wins, so the more specific names come first. Files live in static/pieces/.
+PIECE_PICTURES = (
+    ("polo", "بولو"), ("gown", "سهره"), ("wedding", "عروس زفاف"), ("suit3", "ثلاث"), ("suit", "بدله"), ("dress", "فستان"),
+    ("tee", "تيشيرت تيشرت"), ("blouse", "بلوزه"), ("hoodie", "هودي"), ("sweater", "كنزه سويتر جرزايه بلوفر"), ("vest", "فيست صديري"),
+    ("jeans", "جينز"), ("pants", "بنطال بنطلون"), ("shorts", "شورت"), ("skirt", "تنوره"), ("jacket", "جاكيت بليزر جكيت"), ("coat", "معطف كبوت"),
+    ("abaya", "عباءه عبايه جلباب"), ("thobe", "ثوب دشداشه جلابيه"), ("scarf", "وشاح شال حجاب"), ("tie", "ربطه"), ("pajama", "بيجاما"), ("shirt", "قميص"),
+    ("pillow", "وساده مخده"), ("sheet", "شرشف غطاء"), ("duvet", "لحاف"), ("blanket", "بطانيه حرام"), ("towel", "منشفه بشكير"), ("tablecloth", "مفرش"),
+    ("carpet", "موكيت"), ("rug", "سجاد"), ("drapes", "ثقيله"), ("curtain", "ستائر ستاره برادي"),
+    ("leather", "جلدي"), ("shoe", "حذاء بوط"), ("tote", "قماشيه"), ("bag", "حقيبه شنطه"), ("basket", "كيلو"), ("iron", "كوي"),
+)
+
+
+def plain_arabic(text):
+    """Spelling differences that people do not notice while typing: أ/ا, ة/ه, ى/ي."""
+    text = re.sub("[ً-ْـ]", "", text or "")
+    return re.sub(r"\s+", " ", re.sub("[أإآ]", "ا", text).replace("ة", "ه").replace("ى", "ي")).strip()
+
+
+def piece_picture(name):
+    plain = plain_arabic(name)
+    if "حقيبه قماش" in plain:
+        return "tote"
+    return next((picture for picture, words in PIECE_PICTURES if any(word in plain for word in words.split())), "cover")
+
+
+def quick_pieces(connection, business_id):
+    """The laundry's own price list grouped by piece, the most used pieces first."""
+    used = dict(connection.execute(
+        """SELECT i.service_id,COUNT(*) FROM order_items i JOIN orders o ON o.id=i.order_id
+           WHERE o.business_id=? AND i.service_id IS NOT NULL AND date(o.created_at)>=date(local_now(),'-120 days') GROUP BY i.service_id""",
+        (business_id,)).fetchall())
+    if sum(used.values()) < 30:  # too early to know; pictures must not jump around after every order
+        used = {}
+    usual = ("shirt", "pants", "suit", "tee", "jeans", "jacket", "dress", "abaya", "sweater")
+    pieces = {}
+    for row in connection.execute("SELECT * FROM services WHERE business_id=? AND active=1 ORDER BY sort_order,id", (business_id,)):
+        piece = pieces.setdefault((row["category"], row["name"]), {"name": row["name"], "img": piece_picture(row["name"]), "options": [], "used": 0})
+        plain = row["treatment"] in ("", "حسب الوصف")
+        piece["options"].append({"id": row["id"], "price": row["price"], "unit": row["unit"],
+                                 "label": ("العدد" if row["unit"] == "قطعة" else "الكمية") if plain else row["treatment"]})
+        piece["used"] += used.get(row["id"], 0)
+    first = {}
+    for piece in pieces.values():
+        first.setdefault(piece["img"], piece["name"])
+    order = {name: index for index, (picture, name) in enumerate((p, first[p]) for p in usual if p in first)}
+    return sorted(pieces.values(), key=lambda piece: (-piece["used"], order.get(piece["name"], 99)))
+
+
+@app.get("/quick")
+@login_required
+def quick_order():
+    business_id = current_business_id()
+    with db() as connection:
+        pieces = quick_pieces(connection, business_id)
+        customers = connection.execute(
+            """SELECT c.id,c.name,COALESCE(c.display_phone,'') phone,MAX(o.created_at) last_at
+               FROM customers c LEFT JOIN orders o ON o.customer_id=c.id
+               WHERE c.business_id=? AND c.deleted_at IS NULL GROUP BY c.id ORDER BY last_at DESC,c.id DESC LIMIT 5000""",
+            (business_id,)).fetchall()
+        currency = business_profile(connection)["currency"]
+    return render_template("quick.html", pieces=pieces, customers=[[c["id"], c["name"], c["phone"], (c["last_at"] or "")[:10]] for c in customers],
+                           default_prefix=CURRENCY_PHONE_PREFIX.get(currency, "970"), today_iso=today())
+
+
+def quick_customer(connection, business_id, data):
+    """The customer of a quick order: a chosen one, one already saved with this number, or a new file."""
+    chosen = data.get("id")
+    if chosen:
+        return connection.execute("SELECT id,name,COALESCE(display_phone,'') phone FROM customers WHERE id=? AND business_id=? AND deleted_at IS NULL",
+                                  (chosen, business_id)).fetchone()
+    name = " ".join(str(data.get("name") or "").split())[:120]
+    typed = re.sub(r"\D", "", str(data.get("phone") or ""))
+    prefix = data.get("prefix")
+    # typed with its country code (00970599…, +970599…)
+    code = next((code for code, _ in PHONE_PREFIXES if typed.lstrip("0").startswith(code) and len(typed.lstrip("0")) >= len(code) + 8), None)
+    if code:
+        prefix, typed = code, typed.lstrip("0")[len(code):]
+    if not name:
+        raise ValueError("اكتب اسم الزبون.")
+    phone = ""
+    key = f"{business_id}:none:{secrets.token_hex(8)}"
+    if typed:
+        phone, local = normalized_phone(prefix, typed)
+        if not 8 <= len(local) <= 11:
+            raise ValueError("رقم الهاتف غير مكتمل.")
+        key = f"{business_id}:{phone}"
+        known = connection.execute("SELECT id,deleted_at FROM customers WHERE business_id=? AND phone=?", (business_id, key)).fetchone()
+        if known:
+            if known["deleted_at"]:
+                connection.execute("UPDATE customers SET deleted_at=NULL,name=? WHERE id=?", (name, known["id"]))
+            return connection.execute("SELECT id,name,COALESCE(display_phone,'') phone FROM customers WHERE id=?", (known["id"],)).fetchone()
+    new_id = connection.execute(
+        "INSERT INTO customers(created_at,business_id,name,phone,display_phone,address) VALUES(local_now(),?,?,?,?,'')",
+        (business_id, name, key, phone)).lastrowid
+    return {"id": new_id, "name": name, "phone": phone}
+
+
+@app.post("/quick")
+@login_required
+def save_quick_order():
+    business_id = current_business_id()
+    data = request.get_json(silent=True) or {}
+    token = str(data.get("token") or "")[:64]
+    try:
+        wanted = [(int(line["id"]), float(line["quantity"]), str(line.get("note") or "").strip()[:200]) for line in data.get("lines") or []]
+        paid = float(data.get("paid") or 0)
+        due = datetime.strptime(str(data.get("due")), "%Y-%m-%d").strftime("%Y-%m-%d")
+        due += "T23:00" if due == today() and local_now().hour >= 17 else "T18:00"
+        if not all(math.isfinite(value) for value in [paid, *(line[1] for line in wanted)]):
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        return jsonify(error="تحقق من الموعد والمبلغ والكميات."), 400
+    method = data.get("method") if data.get("method") in ("نقدي", "بطاقة") else "نقدي"
+    try:
+        with db() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            # the same tap sent twice (weak internet) must not become two orders
+            saved = token and connection.execute(
+                """SELECT o.id,o.order_no,o.total,c.id customer_id,c.name,COALESCE(c.display_phone,'') phone FROM orders o
+                   JOIN customers c ON c.id=o.customer_id WHERE o.business_id=? AND o.quick_token=?""", (business_id, token)).fetchone()
+            if saved:
+                return jsonify(id=saved["id"], order_no=saved["order_no"], total=saved["total"], url=url_for("order_detail", order_id=saved["id"]),
+                               customer={"id": saved["customer_id"], "name": saved["name"], "phone": saved["phone"]})
+            lines = []
+            for service_id, quantity, note in wanted:
+                service = connection.execute("SELECT * FROM services WHERE id=? AND business_id=? AND active=1", (service_id, business_id)).fetchone()
+                if not service:
+                    raise ValueError("تغيّرت قائمة الأسعار. حدّث الصفحة ثم أعد المحاولة.")
+                quantity = float(int(round(quantity))) if service["unit"] == "قطعة" else round(quantity, 3)
+                if quantity > 0:
+                    lines.append((service, quantity, note))
+            if not lines:
+                raise ValueError("اختر قطعة واحدة على الأقل.")
+            customer = quick_customer(connection, business_id, data.get("customer") or {})
+            if not customer:
+                raise ValueError("ملف الزبون غير موجود.")
+            order_id = connection.execute(
+                """INSERT INTO orders(created_at,business_id,customer_id,due_date,discount,paid,payment_method,notes,created_by,quick_token)
+                   VALUES(local_now(),?,?,?,0,0,?,?,?,?)""",
+                (business_id, customer["id"], due, method, str(data.get("notes") or "").strip()[:1000], staff_name(), token or None)).lastrowid
+            subtotal = 0
+            for service, quantity, note in lines:
+                name = service["name"] if service["treatment"] == "حسب الوصف" else f"{service['name']} — {service['treatment']}"
+                line_total = quantity * service["price"]
+                subtotal += line_total
+                connection.execute(
+                    """INSERT INTO order_items(order_id,service_id,service_name,quantity,unit,unit_price,line_total,item_note)
+                       VALUES(?,?,?,?,?,?,?,?)""",
+                    (order_id, service["id"], name, quantity, service["unit"], service["price"], line_total, note))
+            order_no, total = close_new_order(connection, business_id, order_id, subtotal, 0, max(paid, 0), method)
+            customer = {"id": customer["id"], "name": customer["name"], "phone": customer["phone"]}
+    except ValueError as problem:
+        return jsonify(error=str(problem)), 400
+    return jsonify(id=order_id, order_no=order_no, total=total, url=url_for("order_detail", order_id=order_id), customer=customer)
+
+
+@app.post("/customers/<int:customer_id>/phone")
+@login_required
+def add_customer_phone(customer_id):
+    """A customer taken in without a number can get one later, so the WhatsApp messages work."""
+    business_id = current_business_id()
+    phone, local = normalized_phone(request.form.get("phone_prefix"), request.form.get("phone", ""))
+    with db() as connection:
+        customer = connection.execute(
+            "SELECT id FROM customers WHERE id=? AND business_id=? AND deleted_at IS NULL AND COALESCE(display_phone,'')=''", (customer_id, business_id)).fetchone()
+        if not customer:
+            return message_page("الزبون غير موجود"), 404
+        if not 8 <= len(local) <= 11:
+            flash("رقم الهاتف غير مكتمل.", "error")
+        elif connection.execute("SELECT 1 FROM customers WHERE phone=?", (f"{business_id}:{phone}",)).fetchone():
+            flash("رقم الهاتف مسجل لزبون سابق.", "error")
+        else:
+            connection.execute("UPDATE customers SET phone=?,display_phone=? WHERE id=?", (f"{business_id}:{phone}", phone, customer_id))
+            flash("تم حفظ رقم الهاتف.", "success")
+    return redirect(url_for("customer_detail", customer_id=customer_id))
+
+
 @app.post("/orders")
 @login_required
 def create_order():
@@ -1215,22 +1411,8 @@ def create_order():
                    VALUES(?,?,?,?,?,?,?,?)""",
                 (order_id, service_id, stored_service_name, quantity, unit, unit_price, line_total, item_note),
             )
-        total = max(subtotal - discount, 0)
-        paid = min(paid, total)
-        order_no = f"FLEX-{order_id:06d}"
-        connection.execute(
-            "UPDATE orders SET order_no=?,subtotal=?,total=?,paid=? WHERE id=?",
-            (order_no, subtotal, total, paid, order_id),
-        )
-        if paid > 0:
-            connection.execute(
-                "INSERT INTO payments(paid_at,business_id,order_id,amount,payment_method,note,created_by) VALUES(local_now(),?,?,?,?, 'دفعة إنشاء الطلب',?)",
-                (business_id, order_id, paid, request.form.get("payment_method", "نقدي"), staff_name()),
-            )
-        connection.execute(
-            "INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'order_created',?)",
-            (business_id, f"إنشاء الطلب {order_no} بقيمة {total:.2f}"),
-        )
+        order_no, _ = close_new_order(connection, business_id, order_id, subtotal, discount, paid,
+                                      request.form.get("payment_method", "نقدي"))
     flash(f"تم حفظ الطلب {order_no} بنجاح.", "success")
     return redirect(url_for("order_detail", order_id=order_id))
 

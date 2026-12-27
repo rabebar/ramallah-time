@@ -24,7 +24,7 @@ if(document.documentElement.classList.contains('d'))(()=>{
     const waiting=$('#flex-main-nav .nav-badge')?.textContent||'';
     const tile=(href,name,label,badge='')=>!href?'':`<a class="d-tile d-k-${name}" href="${href}">${icon(name)}<b>${label}</b>${badge?`<i>${badge}</i>`:''}</a>`;
     const home=make('section','d-home',
-      tile(`${menu('الزبائن')}#pick`,'plus','طلب جديد')+
+      tile(menu('استلام'),'plus','طلب جديد')+
       tile(menu('تسليمات اليوم'),'truck','تسليمات اليوم',waiting)+
       tile(newCustomer,'adduser','زبون جديد')+
       tile(menu('الزبائن'),'user','الزبائن')+
