@@ -421,5 +421,5 @@ document.querySelectorAll('[data-tick-all]').forEach(button=>button.addEventList
   const store=value=>{try{if(value===undefined)return sessionStorage.getItem('flex-back')||'';sessionStorage.setItem('flex-back',value)}catch{return ''}};
   const here=location.pathname+location.search+location.hash;
   if(back?.dataset.page==='order_detail'){const from=store();if(from.startsWith('/')&&!from.startsWith('//'))back.setAttribute('href',from)}
-  else if(document.body.dataset.signedIn){store(new URLSearchParams(location.search).has('new_order')?location.pathname:here);window.addEventListener('hashchange',()=>store(location.pathname+location.search+location.hash))}
+  else if(document.body.dataset.signedIn){store(new URLSearchParams(location.search).has('new_order')||document.getElementById('quick')?location.pathname:here);window.addEventListener('hashchange',()=>store(location.pathname+location.search+location.hash))}
 })();

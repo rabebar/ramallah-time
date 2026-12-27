@@ -25,6 +25,10 @@
   const blank=()=>({q:'',name:'',prefix:data.prefix,who:null,noPhone:false,qty:{},notes:{},paid:'',method:'نقدي',note:'',due:remembered(),date:'',token:token()});
   let draft=blank();const old=store(draftKey);
   if(old&&old.qty){draft={...draft,...old};Object.keys(draft.qty).forEach(id=>{if(!option.has(id))delete draft.qty[id]});if(draft.who)draft.who=people.find(p=>p.id===draft.who.id)||null}
+  // opened from a customer's page: that customer is chosen, and nothing typed for someone else follows along
+  const asked=people.find(p=>p.id===Number(new URLSearchParams(location.search).get('customer')));
+  if(asked){if(draft.who?draft.who.id!==asked.id:draft.q||draft.name||draft.noPhone)draft=blank();draft.who=asked}
+  if(location.search)history.replaceState(history.state,'',location.pathname);
   let open=null,all=false,sending=false;
   const keep=()=>store(draftKey,draft);
 

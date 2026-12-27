@@ -58,6 +58,14 @@ class QuickOrderTest(unittest.TestCase):
         self.c.post(f"/customers/{second['id']}/phone", data={"phone_prefix": "00972", "phone": "0561234567"})
         self.assertEqual([r["display_phone"] for r in self.rows("SELECT display_phone FROM customers WHERE id IN (?,?) ORDER BY id", first["id"], second["id"])], ["+972561234567", ""])
 
+    def test_opened_from_the_customer_page(self):
+        first = self.send({"name": "ليث"}).json["customer"]["id"]
+        page = self.c.get(f"/customers/{first}").get_data(as_text=True)
+        self.assertIn(f"/quick?customer={first}", page)
+        self.assertNotIn("new_order=1", page)
+        self.assertEqual(self.c.get(f"/quick?customer={first}").status_code, 200)
+        self.assertEqual(self.c.get("/quick?customer=999").status_code, 200)
+
     def test_refused(self):
         before = self.rows("SELECT COUNT(*) n FROM orders")
         shirt = self.service("قميص")["id"]

@@ -1194,6 +1194,11 @@ def quick_order():
                FROM customers c LEFT JOIN orders o ON o.customer_id=c.id
                WHERE c.business_id=? AND c.deleted_at IS NULL GROUP BY c.id ORDER BY last_at DESC,c.id DESC LIMIT 5000""",
             (business_id,)).fetchall()
+        # opened from a customer's own page: that customer is already chosen
+        chosen = request.args.get("customer", type=int)
+        if chosen and not any(c["id"] == chosen for c in customers):
+            customers += connection.execute("SELECT id,name,COALESCE(display_phone,'') phone,NULL last_at FROM customers WHERE id=? AND business_id=? AND deleted_at IS NULL",
+                                            (chosen, business_id)).fetchall()
         currency = business_profile(connection)["currency"]
     return render_template("quick.html", pieces=pieces, customers=[[c["id"], c["name"], c["phone"], (c["last_at"] or "")[:10]] for c in customers],
                            default_prefix=CURRENCY_PHONE_PREFIX.get(currency, "970"), today_iso=today())
