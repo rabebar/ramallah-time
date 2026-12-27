@@ -423,3 +423,37 @@ document.querySelectorAll('[data-tick-all]').forEach(button=>button.addEventList
   if(back?.dataset.page==='order_detail'){const from=store();if(from.startsWith('/')&&!from.startsWith('//'))back.setAttribute('href',from)}
   else if(document.body.dataset.signedIn){store(new URLSearchParams(location.search).has('new_order')||document.getElementById('quick')?location.pathname:here);window.addEventListener('hashchange',()=>store(location.pathname+location.search+location.hash))}
 })();
+
+// Invoice as a PDF: on phones it opens the phone's share menu (WhatsApp and the rest); on computers it is downloaded.
+// The file is prepared from the first touch, because iPhone opens the menu only right after a tap.
+const flexPdfs=new Map();
+const flexPdf=link=>{
+  if(!flexPdfs.has(link.href))flexPdfs.set(link.href,fetch(link.href).then(r=>{if(!r.ok||r.redirected)throw 0;return r.blob()}).then(b=>new File([b],link.dataset.sharePdf,{type:'application/pdf'})).catch(()=>{flexPdfs.delete(link.href);return null}));
+  return flexPdfs.get(link.href);
+};
+document.addEventListener('pointerdown',event=>{const link=event.target.closest?.('[data-share-pdf]');if(link)flexPdf(link)},{passive:true});
+document.addEventListener('click',async event=>{
+  const link=event.target.closest?.('[data-share-pdf]');
+  if(!link)return;
+  event.preventDefault();
+  if(link.dataset.busy)return;
+  link.dataset.busy='1';
+  const label=link.dataset.label||(link.dataset.label=link.textContent);
+  const say=(text,back)=>{link.textContent=text;if(back)setTimeout(()=>{link.textContent=label},back)};
+  const slow=setTimeout(()=>say('لحظة…'),350);
+  const file=await flexPdf(link);
+  clearTimeout(slow);
+  try{
+    if(!file)say('تعذّر تجهيز الفاتورة. تحقق من الإنترنت',4000);
+    else if(document.documentElement.classList.contains('m')&&navigator.canShare&&navigator.canShare({files:[file]})){
+      say(label);
+      try{await navigator.share({files:[file]})}catch(e){if(e.name==='NotAllowedError')say('الفاتورة جاهزة، اضغط للمشاركة');else if(e.name!=='AbortError')location.href=link.href}
+    }else{
+      const save=document.createElement('a');save.href=URL.createObjectURL(file);save.download=file.name;document.body.append(save);save.click();save.remove();
+      setTimeout(()=>URL.revokeObjectURL(save.href),60000);
+      say('تم تنزيل الفاتورة، أرفقها في واتساب',5000);
+    }
+  }finally{delete link.dataset.busy}
+});
+// an edited invoice must never be shared from the copy prepared before the edit
+window.addEventListener('pageshow',()=>flexPdfs.clear());

@@ -405,3 +405,6 @@
 .m .cash-ledger-panel .panel-head { flex-direction: row; align-items: center; justify-content: space-between; }
 
 .m .invoice-actions .whatsapp-button { grid-column: 1 / -1; display: grid; place-items: center; }
+.m .invoice-actions .labels-link { grid-column: auto; display: grid; place-items: center; }
+.m .invoice-actions .invoice-text { display: grid; place-items: center; text-align: center; }
+.m .invoice-actions .labels-link:last-child:nth-child(5) { grid-column: 1 / -1; }

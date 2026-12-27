@@ -80,7 +80,24 @@ class QuickOrderTest(unittest.TestCase):
         self.assertEqual(self.send({"id": saved["customer"]["id"]}).json["invoice"], link)
         none = self.send({"name": "بلا رقم"}, token="t2").json
         self.assertEqual(none["invoice"], "")
-        self.assertNotIn("إرسال الفاتورة عبر واتساب", self.c.get(f"/orders/{none['id']}").get_data(as_text=True))
+        self.assertNotIn("إرسال نص عبر واتساب", self.c.get(f"/orders/{none['id']}").get_data(as_text=True))
+
+    def test_invoice_pdf(self):
+        with self.m.db() as k:
+            k.execute("UPDATE businesses SET address='رام الله',invoice_note='شكرًا\nلثقتكم'")
+        saved = self.send({"name": "بلا رقم" + "طويل" * 40}, paid=5, lines=[{"id": self.service("قميص")["id"], "quantity": 2, "note": "بقعة كبيرة " * 15}] * 25).json
+        page = self.c.get(f"/orders/{saved['id']}").get_data(as_text=True)
+        self.assertIn(saved["pdf"], page)  # offered to customers without a number too
+        self.assertIn(f'data-share-pdf="{saved["order_no"]}.pdf"', page)
+        for currency in self.m.CURRENCIES:
+            with self.m.db() as k:
+                k.execute("UPDATE businesses SET currency=?", (currency,))
+            file = self.c.get(saved["pdf"])
+            self.assertEqual((file.status_code, file.mimetype, file.headers["Cache-Control"]), (200, "application/pdf", "no-store"))
+            self.assertTrue(file.data.startswith(b"%PDF"))
+            self.assertIn(b"/Count 1\n", file.data)
+        self.assertEqual(self.c.get("/orders/999/invoice.pdf").status_code, 404)
+        self.assertEqual(self.m.app.test_client().get(saved["pdf"]).status_code, 302)  # signed-in only
 
     def test_refused(self):
         before = self.rows("SELECT COUNT(*) n FROM orders")

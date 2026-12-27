@@ -1262,7 +1262,7 @@ def save_quick_order():
                    JOIN customers c ON c.id=o.customer_id WHERE o.business_id=? AND o.quick_token=?""", (business_id, token)).fetchone()
             if saved:
                 return jsonify(id=saved["id"], order_no=saved["order_no"], total=saved["total"], url=url_for("order_detail", order_id=saved["id"]),
-                               invoice=whatsapp_invoice_link(connection, saved["id"]),
+                               invoice=whatsapp_invoice_link(connection, saved["id"]), pdf=url_for("invoice_file", order_id=saved["id"]),
                                customer={"id": saved["customer_id"], "name": saved["name"], "phone": saved["phone"]})
             lines = []
             for service_id, quantity, note in wanted:
@@ -1295,7 +1295,7 @@ def save_quick_order():
             invoice = whatsapp_invoice_link(connection, order_id)
     except ValueError as problem:
         return jsonify(error=str(problem)), 400
-    return jsonify(id=order_id, order_no=order_no, total=total, url=url_for("order_detail", order_id=order_id), customer=customer, invoice=invoice)
+    return jsonify(id=order_id, order_no=order_no, total=total, url=url_for("order_detail", order_id=order_id), customer=customer, invoice=invoice, pdf=url_for("invoice_file", order_id=order_id))
 
 
 @app.post("/customers/<int:customer_id>/phone")
@@ -1581,6 +1581,35 @@ def whatsapp_invoice_link(connection, order_id):
     if profile["invoice_note"]:
         text += ["", profile["invoice_note"].strip()]
     return customer_whatsapp(order["customer_phone"], "\n".join(text) + "\n\n")
+
+
+@app.get("/orders/<int:order_id>/invoice.pdf")
+@login_required
+def invoice_file(order_id):
+    """The invoice to share from the phone's own share menu, WhatsApp included."""
+    from flex_dryclean.invoice import invoice_pdf
+    with db() as connection:
+        order = connection.execute("SELECT o.*,c.name customer_name FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=? AND o.business_id=?",
+                                   (order_id, current_business_id())).fetchone()
+        if not order:
+            return message_page("الطلب غير موجود"), 404
+        items = connection.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
+        profile = business_profile(connection)
+        currency = connection.execute("SELECT currency FROM businesses WHERE id=?", (current_business_id(),)).fetchone()["currency"]
+        logo = connection.execute("SELECT image FROM business_logos WHERE business_id=?", (current_business_id(),)).fetchone()
+    totals = [("المجموع قبل الخصم", money(order["total"] + order["discount"]), False), ("الخصم", money(order["discount"]), False)] if order["discount"] else []
+    totals.append(("الإجمالي", money(order["total"]), True))
+    totals += [("المدفوع", money(order["paid"]), False), ("المتبقي", money(order["total"] - order["paid"]), False)]
+    pdf = invoice_pdf({
+        "logo": logo["image"] if logo else None, "business": profile["business_name"], "phone": profile["business_phone"],
+        "address": profile["business_address"], "customer": order["customer_name"], "order_no": order["order_no"],
+        "date": date_dmy(order["created_at"]), "due": date_dmy(order["due_date"]) if order["due_date"] else "",
+        "items": [{"name": item["service_name"].replace(" — ", "، "), "note": item["item_note"],
+                   "quantity": qty(item["quantity"]) if item["unit"] == "قطعة" else f"{qty(item['quantity'])} {item['unit']}",
+                   "price": money(item["unit_price"]), "total": money(item["line_total"])} for item in items],
+        # the font has no shekel sign, so the word is written
+        "totals": totals, "currency": "شيقل" if currency == "ILS" else profile["currency_symbol"], "note": profile["invoice_note"].strip()})
+    return Response(pdf, mimetype="application/pdf", headers={"Content-Disposition": f'inline; filename="{order["order_no"]}.pdf"', "Cache-Control": "no-store"})
 
 
 def ready_pieces(count):
