@@ -1286,3 +1286,9 @@ a.outline.labels-link { display: inline-flex; align-items: center; justify-conte
 .message-page a { min-width: 150px; padding: 13px 18px; border-radius: 12px; font-size: 18px; font-weight: 800; text-decoration: none; }
 
 @media print { .invoice-actions { display: none !important; } }
+
+dialog.pdf-saved { width: min(420px, calc(100vw - 32px)); padding: 24px; border: 2.5px solid #0d3a52; border-radius: 18px; background: #fff; color: #0d3a52; text-align: center; margin: auto; }
+dialog.pdf-saved[open] { display: grid; gap: 14px; }
+.pdf-saved h2, .pdf-saved p { margin: 0; }
+.pdf-saved p { font-size: 17px; line-height: 1.6; }
+.pdf-saved .whatsapp-button { justify-content: center; min-height: 52px; font-size: 17px; }
