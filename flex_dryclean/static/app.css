@@ -1284,3 +1284,5 @@ a.outline.labels-link { display: inline-flex; align-items: center; justify-conte
 .message-page p { margin: 0 0 22px; font-size: 18px; line-height: 1.7; }
 .message-page div { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .message-page a { min-width: 150px; padding: 13px 18px; border-radius: 12px; font-size: 18px; font-weight: 800; text-decoration: none; }
+
+@media print { .invoice-actions { display: none !important; } }

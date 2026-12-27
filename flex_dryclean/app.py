@@ -1262,6 +1262,7 @@ def save_quick_order():
                    JOIN customers c ON c.id=o.customer_id WHERE o.business_id=? AND o.quick_token=?""", (business_id, token)).fetchone()
             if saved:
                 return jsonify(id=saved["id"], order_no=saved["order_no"], total=saved["total"], url=url_for("order_detail", order_id=saved["id"]),
+                               invoice=whatsapp_invoice_link(connection, saved["id"]),
                                customer={"id": saved["customer_id"], "name": saved["name"], "phone": saved["phone"]})
             lines = []
             for service_id, quantity, note in wanted:
@@ -1291,9 +1292,10 @@ def save_quick_order():
                     (order_id, service["id"], name, quantity, service["unit"], service["price"], line_total, note))
             order_no, total = close_new_order(connection, business_id, order_id, subtotal, 0, max(paid, 0), method)
             customer = {"id": customer["id"], "name": customer["name"], "phone": customer["phone"]}
+            invoice = whatsapp_invoice_link(connection, order_id)
     except ValueError as problem:
         return jsonify(error=str(problem)), 400
-    return jsonify(id=order_id, order_no=order_no, total=total, url=url_for("order_detail", order_id=order_id), customer=customer)
+    return jsonify(id=order_id, order_no=order_no, total=total, url=url_for("order_detail", order_id=order_id), customer=customer, invoice=invoice)
 
 
 @app.post("/customers/<int:customer_id>/phone")
@@ -1548,10 +1550,37 @@ def delete_customer(customer_id):
 
 
 # WhatsApp messages to customers never carry prices, amounts, order numbers or any hint of money, by the product owner's decision.
+# The one exception is the invoice itself, sent only when the laundry taps "send the invoice" (whatsapp_invoice_link).
 def customer_whatsapp(phone, text):
     from urllib.parse import quote
     digits = re.sub(r"\D", "", phone or "")
-    return f"https://wa.me/{digits}?text={quote(text + ' أهلا وسهلا.')}" if len(digits) >= 8 else ""
+    return f"https://wa.me/{digits}?text={quote(text.rstrip(' ') + ('' if text.endswith(chr(10)) else ' ') + 'أهلا وسهلا.')}" if len(digits) >= 8 else ""
+
+
+def whatsapp_invoice_link(connection, order_id):
+    """The whole invoice as a message to its customer; empty when the customer has no number."""
+    order = connection.execute(
+        """SELECT o.*,c.name customer_name,COALESCE(c.display_phone,c.phone) customer_phone
+           FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?""", (order_id,)).fetchone()
+    profile = business_profile(connection)
+    symbol = profile["currency_symbol"]
+    text = [f"مرحبا {order['customer_name'].split()[0]}، هاي فاتورتك من {profile['business_name']}.", "",
+            f"رقم الطلب: {order['order_no']}", f"التاريخ: {date_dmy(order['created_at'])}", ""]
+    for item in connection.execute("SELECT * FROM order_items WHERE order_id=? ORDER BY id", (order_id,)):
+        amount = f"العدد {qty(item['quantity'])}" if item["unit"] == "قطعة" else f"{qty(item['quantity'])} {item['unit']}"
+        text.append(f"{item['service_name'].replace(' — ', '، ')}: {amount}، السعر {money(item['line_total'])} {symbol}"
+                    + (f" (ملاحظة: {item['item_note']})" if item["item_note"] else ""))
+    text.append("")
+    if order["discount"]:
+        text.append(f"الخصم: {money(order['discount'])} {symbol}")
+    text.append(f"الإجمالي: {money(order['total'])} {symbol}")
+    if order["paid"]:
+        text += [f"المدفوع: {money(order['paid'])} {symbol}", f"المتبقي: {money(order['total'] - order['paid'])} {symbol}"]
+    if order["due_date"] and order["status"] != "تم التسليم":
+        text.append(f"موعد التسليم: {date_dmy(order['due_date'])}")
+    if profile["invoice_note"]:
+        text += ["", profile["invoice_note"].strip()]
+    return customer_whatsapp(order["customer_phone"], "\n".join(text) + "\n\n")
 
 
 def ready_pieces(count):
@@ -1612,6 +1641,7 @@ def order_detail(order_id):
         history = connection.execute("SELECT * FROM order_deliveries WHERE order_id=? ORDER BY batch DESC,id", (order_id,)).fetchall()
         payments = connection.execute("SELECT amount,paid_at,payment_method,created_by FROM payments WHERE order_id=? ORDER BY id", (order_id,)).fetchall()
         profile = business_profile(connection)
+        invoice_link = whatsapp_invoice_link(connection, order_id)
         locations = recent_locations(connection, current_business_id())
     by_staff = bool(order["created_by"]) or any(payment["created_by"] for payment in payments)
     ready = is_ready(order)
@@ -1627,7 +1657,7 @@ def order_detail(order_id):
     return render_template("order.html", order=order, items=items, batches=batches, remaining=remaining, partly=partly,
                            delivered_total=qty(delivered_total), payments=payments if by_staff and not staff_name() else [],
                            show_recorder=by_staff and not staff_name(),
-                           ready=ready, locations=locations,
+                           ready=ready, locations=locations, invoice_link=invoice_link,
                            whatsapp=whatsapp_ready_link({**dict(order), "left_text": partly, "left_pieces": left_pieces}, profile) if ready else "")
 
 

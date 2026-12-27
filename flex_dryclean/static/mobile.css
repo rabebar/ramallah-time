@@ -403,3 +403,5 @@
 .m #expenses .panel-head { flex-direction: row; align-items: center; }
 .m .cash-day-end { font-size: 15px; line-height: 1.3; }
 .m .cash-ledger-panel .panel-head { flex-direction: row; align-items: center; justify-content: space-between; }
+
+.m .invoice-actions .whatsapp-button { grid-column: 1 / -1; display: grid; place-items: center; }

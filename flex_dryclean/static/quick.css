@@ -92,3 +92,4 @@
 
 .add-phone { display: grid; gap: 12px; margin-bottom: 16px; }
 @media (prefers-reduced-motion: reduce) { #quick .q-options { animation: none; } }
+#quick .q-done .q-wa { background: #0f7a41; }

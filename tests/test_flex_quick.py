@@ -66,6 +66,22 @@ class QuickOrderTest(unittest.TestCase):
         self.assertEqual(self.c.get(f"/quick?customer={first}").status_code, 200)
         self.assertEqual(self.c.get("/quick?customer=999").status_code, 200)
 
+    def test_invoice_by_whatsapp(self):
+        from html import unescape
+        from urllib.parse import unquote
+        rug = self.service("سجاد", "حسب الوصف")
+        saved = self.send({"name": "ليث سالم", "phone": "0599555123", "prefix": "970"}, paid=5, lines=[
+            {"id": self.service("قميص")["id"], "quantity": 3, "note": "بقعة"}, {"id": rug["id"], "quantity": 6.5}]).json
+        link, text = saved["invoice"], unquote(saved["invoice"])
+        self.assertTrue(link.startswith("https://wa.me/970599555123?text="))
+        for part in ("مرحبا ليث", saved["order_no"], "قميص، غسيل وكوي: العدد 3", "(ملاحظة: بقعة)", "سجاد: 6.5 متر مربع", "الإجمالي", "المدفوع: 5.00", "موعد التسليم: 05/01/2030"):
+            self.assertIn(part, text)
+        self.assertIn(link, unescape(self.c.get(f"/orders/{saved['id']}").get_data(as_text=True)))
+        self.assertEqual(self.send({"id": saved["customer"]["id"]}).json["invoice"], link)
+        none = self.send({"name": "بلا رقم"}, token="t2").json
+        self.assertEqual(none["invoice"], "")
+        self.assertNotIn("إرسال الفاتورة عبر واتساب", self.c.get(f"/orders/{none['id']}").get_data(as_text=True))
+
     def test_refused(self):
         before = self.rows("SELECT COUNT(*) n FROM orders")
         shirt = self.service("قميص")["id"]

@@ -13,6 +13,7 @@ class WhatsAppTest(unittest.TestCase):
 
     def message(self, path):
         texts = [unquote(t) for t in re.findall(r'wa\.me/970599111111\?text=([^"]+)"', self.c.get(path).get_data(as_text=True))]
+        texts = [text for text in texts if "هاي فاتورتك" not in text]  # the invoice is a separate button and does carry prices
         self.assertEqual(len(texts), 1, path)
         self.assertNotRegex(texts[0], r"₪|شيكل|مبلغ|حساب|دين|دفع|فاتورة|تذكير|FLEX|رقم|\d\.\d|\b(70|50|20)\b")
         return texts[0]
