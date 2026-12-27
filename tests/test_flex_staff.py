@@ -40,6 +40,7 @@ class StaffTest(unittest.TestCase):
         # all of /settings except the price list belongs to the owner, including pages added later
         closed = [r for r in self.m.app.url_map.iter_rules()
                   if r.rule.startswith("/settings/") and not r.rule.startswith("/settings/services")]
+        closed += [r for r in self.m.app.url_map.iter_rules() if r.rule.startswith("/subscription/")]  # paying is the owner's too
         self.assertEqual({r.endpoint for r in closed}, self.m.OWNER_ENDPOINTS)
         with self.m.db() as k:
             before = "\n".join(k.iterdump())

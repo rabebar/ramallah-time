@@ -39,6 +39,7 @@ app.register_blueprint(visits.visits_bp)
 import flex_agents
 app.register_blueprint(flex_agents.agents_bp)
 import flex_billing
+from flex_dryclean import pricing
 app.register_blueprint(flex_billing.billing_bp)
 import stats_api  # صفحة الإحصائيات للقراءة فقط: /stats/<STATS_TOKEN>
 app.register_blueprint(stats_api.stats_bp)
@@ -303,6 +304,7 @@ def super_admin():
             flex_account['days_left'] = (flex_end - flex_today).days
         except ValueError:
             flex_account['days_left'] = None
+        flex_billing.account_prices(flex_account)
 
     return render_template('superadmin.html',
                            visit_stats=visits.summary(),
@@ -421,29 +423,19 @@ def super_admin_update_flex_subscription(business_id):
             else:
                 flash('هذه المغسلة مشتركة أو أخذت التجربة المجانية من قبل.', 'error')
         else:
-            base = datetime.now()
-            if account['subscription_end']:
-                try:
-                    current_end = datetime.fromisoformat(account['subscription_end'])
-                    if current_end > base:
-                        base = current_end
-                except ValueError:
-                    pass
-            subscription_end = base + timedelta(days=months * 30)
-            flex_connection.execute(
-                "UPDATE businesses SET subscription_status='active',subscription_end=?,setup_paid=1 WHERE id=?",
-                (subscription_end.isoformat(timespec='minutes'), business_id),
-            )
+            currency = pricing.quote(flex_connection, business_id)['currency']
+            pricing.extend(flex_connection, business_id, months)
             paid = request.form.get('paid')
             collected = 0
-            if paid in ('sub', 'both') and months in flex_agents.PLANS:
-                collected = flex_agents.PLANS[months]
-                flex_billing.record(flex_connection, account, 'sub', collected, months, request.form.get('method'))
+            prices = pricing.PRICES[currency]
+            if paid in ('sub', 'both') and months in pricing.MONTHS:
+                collected = prices[months]
+                flex_billing.record(flex_connection, account, 'sub', collected, months, request.form.get('method'), currency=currency)
                 if paid == 'both' and not flex_billing.setup_fee_paid(flex_connection, business_id):
-                    flex_billing.record(flex_connection, account, 'setup', flex_agents.SETUP_PRICE, method=request.form.get('method'))
-                    collected += flex_agents.SETUP_PRICE
+                    flex_billing.record(flex_connection, account, 'setup', prices['setup'], method=request.form.get('method'), currency=currency)
+                    collected += prices['setup']
             flash(f"تم تفعيل FLEX لمغسلة {account['name']} لمدة {months} أشهر. "
-                  + (f"وتسجّل {flex_billing.usd(collected)}$ في حسابات الاشتراكات." if collected else 'لم يُسجَّل أي مبلغ.'), 'success')
+                  + (f"وتسجّل {pricing.show(collected, currency)} في حسابات الاشتراكات." if collected else 'لم يُسجَّل أي مبلغ.'), 'success')
     return redirect(url_for('super_admin') + '#flex-management')
 
 

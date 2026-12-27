@@ -1292,3 +1292,9 @@ dialog.pdf-saved[open] { display: grid; gap: 14px; }
 .pdf-saved h2, .pdf-saved p { margin: 0; }
 .pdf-saved p { font-size: 17px; line-height: 1.6; }
 .pdf-saved .whatsapp-button { justify-content: center; min-height: 52px; font-size: 17px; }
+
+.sub-notice { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 16px; padding: 12px 18px; border: 2.5px solid #b45309; border-radius: 15px; background: #fff4dc; color: #5c2b03; font-size: 17px; font-weight: 700; text-decoration: none; line-height: 1.5; }
+.sub-notice b { flex: none; padding: 9px 18px; border-radius: 11px; background: #b45309; color: #fff; font-size: 16px; }
+.sub-notice.waiting { border-color: #0c6283; background: #e6f2f7; color: #0d3a52; }
+.sub-notice.waiting b { background: #0c6283; }
+@media print { .sub-notice { display: none !important; } }

@@ -21,6 +21,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from flex_dryclean import pricing
+
 
 BASE_DIR = Path(__file__).resolve().parent
 # Never inside a folder the web server publishes. On Render the persistent disk is /var/data.
@@ -227,7 +229,7 @@ def delete_business_account(connection, business_id):
     phones = [row[0] for row in connection.execute("SELECT phone FROM users WHERE business_id=?", (business_id,))]
     for phone in phones:
         connection.execute("DELETE FROM login_failures WHERE phone=?", (phone,))
-    for table in ("business_logos", "orders", "customers", "services", "expenses", "audit_log", "cash_days", "users"):
+    for table in ("business_logos", "orders", "customers", "services", "expenses", "audit_log", "cash_days", "flex_claims", "users"):
         connection.execute(f"DELETE FROM {table} WHERE business_id=?", (business_id,))
     return connection.execute("DELETE FROM businesses WHERE id=?", (business_id,)).rowcount
 
@@ -398,6 +400,7 @@ def init_db():
     """
     with db() as connection:
         connection.executescript(schema)
+        connection.executescript(pricing.TABLES)
         business_columns = {row[1] for row in connection.execute("PRAGMA table_info(businesses)")}
         if "subscription_status" not in business_columns:
             connection.execute("ALTER TABLE businesses ADD COLUMN subscription_status TEXT NOT NULL DEFAULT 'active'")
@@ -683,7 +686,10 @@ STAFF_LIMIT = 1  # worker accounts per laundry, besides the owner's
 OWNER_ENDPOINTS = {
     "business_settings", "save_business_settings", "save_business_logo", "delete_business_logo",
     "change_password", "create_staff", "manage_staff",
+    "subscription_pay", "subscription_claim", "cancel_claim", "payment_qr",
 }
+# Open even when the subscription has ended: this is where it is renewed.
+SUBSCRIPTION_ENDPOINTS = {"subscription", "subscription_pay", "subscription_claim", "cancel_claim", "payment_qr"}
 
 
 def staff_name():
@@ -763,7 +769,7 @@ def enforce_business_subscription():
     if g.staff_name and request.endpoint in OWNER_ENDPOINTS:
         flash("هذه الصفحة لصاحب المغسلة فقط.", "error")
         return redirect(url_for("dashboard"))
-    if request.endpoint == "subscription":
+    if request.endpoint in SUBSCRIPTION_ENDPOINTS:
         return None
     with db() as connection:
         business = connection.execute(
@@ -806,6 +812,29 @@ def page_missing(_error):
     return message_page("الصفحة غير موجودة"), 404
 
 
+RENEW_NOTICE_DAYS = 3
+
+
+def days_to(end):
+    try:
+        return (datetime.fromisoformat(end).date() - datetime.now().date()).days
+    except (TypeError, ValueError):
+        return None
+
+
+def subscription_notice(connection):
+    """The strip on top of every page: the subscription ends within days, or a payment waits for confirmation. Owner only."""
+    if not session.get("user_id") or staff_name() or request.endpoint in SUBSCRIPTION_ENDPOINTS:
+        return None
+    row = connection.execute("SELECT subscription_status,subscription_end,setup_paid,trial_started_at FROM businesses WHERE id=?", (current_business_id(),)).fetchone()
+    left = days_to(row["subscription_end"]) if row and row["subscription_status"] == "active" else None
+    if left is None or left > RENEW_NOTICE_DAYS:
+        return None
+    waiting = connection.execute("SELECT 1 FROM flex_claims WHERE business_id=? AND status='waiting'", (current_business_id(),)).fetchone()
+    when = "اليوم" if left <= 0 else "غدًا" if left == 1 else "بعد يومين" if left == 2 else f"بعد {left} أيام"
+    return {"when": when, "trial": bool(row["trial_started_at"] and not row["setup_paid"]), "waiting": bool(waiting)}
+
+
 @app.context_processor
 def inject_business_profile():
     with db() as connection:
@@ -816,7 +845,9 @@ def inject_business_profile():
                 deliveries_count = sum(1 for r in today_deliveries(connection, current_business_id()) if r["status"] != "تم التسليم")
             except sqlite3.Error:
                 deliveries_count = 0
+        notice = subscription_notice(connection)
     return {
+        "subscription_notice": notice,
         "deliveries_count": deliveries_count,
         "staff_name": staff_name(),
         "business": profile,
@@ -922,18 +953,98 @@ def register_post():
     return redirect(url_for("subscription"))
 
 
+def pay_month():
+    months = request.values.get("months", type=int)
+    return months if months in pricing.MONTHS else None
+
+
 @app.get("/subscription")
 @login_required
 def subscription():
     with db() as connection:
-        business = connection.execute(
-            "SELECT * FROM businesses WHERE id=?", (current_business_id(),)
-        ).fetchone()
-        try:
-            setup_done = connection.execute("SELECT 1 FROM flex_payments WHERE business_id=? AND kind='setup'", (current_business_id(),)).fetchone()
-        except sqlite3.OperationalError:  # FLEX running on its own, without RT Studio's accounts
-            setup_done = None
-    return render_template("subscription.html", subscription=business, setup_done=bool(setup_done))
+        business = connection.execute("SELECT * FROM businesses WHERE id=?", (current_business_id(),)).fetchone()
+        quote = pricing.quote(connection, current_business_id())
+        claim = connection.execute("SELECT * FROM flex_claims WHERE business_id=? ORDER BY id DESC LIMIT 1", (current_business_id(),)).fetchone()
+    trial = bool(business["trial_started_at"] and not business["setup_paid"])
+    return render_template("subscription.html", subscription=business, quote=quote, trial=trial, left=days_to(business["subscription_end"]),
+                           claim=claim if claim and claim["status"] in ("waiting", "rejected") else None, claim_link=claim_whatsapp(business, claim) if claim else "",
+                           help_link=rt_whatsapp(f"مرحبا، بدي أسأل عن اشتراك FLEX. المغسلة: {business['name']}"))
+
+
+def rt_whatsapp(text):
+    from urllib.parse import quote
+    return f"https://wa.me/{pricing.WHATSAPP}?text={quote(text)}"
+
+
+def claim_whatsapp(business, claim):
+    plan = pricing.plan_name(claim["months"]) + (" مع رسوم التأسيس" if claim["setup"] else "")
+    return rt_whatsapp(f"مرحبا، حوّلت {pricing.show(claim['amount'], claim['currency'], word=True)} لاشتراك FLEX.\n"
+                       f"المغسلة: {business['name']}\nالاشتراك: {plan}\nرمز التحويل: {pricing.transfer_code(business['id'])}")
+
+
+@app.get("/subscription/pay")
+@login_required
+def subscription_pay():
+    months = pay_month()
+    if not months:
+        return redirect(url_for("subscription"))
+    with db() as connection:
+        business = connection.execute("SELECT id,name,subscription_status FROM businesses WHERE id=?", (current_business_id(),)).fetchone()
+        if business["subscription_status"] == "suspended" or connection.execute(
+                "SELECT 1 FROM flex_claims WHERE business_id=? AND status='waiting'", (current_business_id(),)).fetchone():
+            return redirect(url_for("subscription"))
+        quote = pricing.quote(connection, current_business_id())
+        # instant transfer works inside Palestine only
+        details = pricing.payment_details(connection) if quote["currency"] == "ILS" else None
+    plan = next(plan for plan in quote["plans"] if plan["months"] == months)
+    text = (f"مرحبا، بدي أدفع اشتراك FLEX: {plan['name']}{' مع رسوم التأسيس' if quote['setup'] else ''}، {pricing.show(plan['total'], quote['currency'], word=True)}.\n"
+            f"المغسلة: {business['name']}")
+    claim = {"months": months, "setup": bool(quote["setup"]), "amount": plan["total"], "currency": quote["currency"]}
+    return render_template("subscription_pay.html", quote=quote, plan=plan, details=details, code=pricing.transfer_code(business["id"]),
+                           iban=pricing.spaced(details["iban"]) if details else "", ask_link=rt_whatsapp(text), claim_link=claim_whatsapp(business, claim))
+
+
+@app.post("/subscription/claim")
+@login_required
+def subscription_claim():
+    """The owner says the money was sent. Nothing is switched on here: RT Studio does that after seeing the money."""
+    months = pay_month()
+    if not months:
+        return redirect(url_for("subscription"))
+    with db() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        business_id = current_business_id()
+        quote = pricing.quote(connection, business_id)
+        waiting = connection.execute("SELECT 1 FROM flex_claims WHERE business_id=? AND status='waiting'", (business_id,)).fetchone()
+        suspended = connection.execute("SELECT 1 FROM businesses WHERE id=? AND subscription_status='suspended'", (business_id,)).fetchone()
+        if not waiting and not suspended and quote["currency"] == "ILS" and pricing.payment_details(connection):
+            plan = next(plan for plan in quote["plans"] if plan["months"] == months)
+            connection.execute("INSERT INTO flex_claims(business_id,months,setup,amount,currency,created_at) VALUES(?,?,?,?,?,local_now())",
+                               (business_id, months, int(bool(quote["setup"])), plan["total"], quote["currency"]))
+    return redirect(url_for("subscription"))
+
+
+@app.post("/subscription/claim/cancel")
+@login_required
+def cancel_claim():
+    with db() as connection:
+        connection.execute("UPDATE flex_claims SET status='cancelled',decided_at=local_now() WHERE business_id=? AND status='waiting'", (current_business_id(),))
+    return redirect(url_for("subscription"))
+
+
+@app.get("/subscription/qr.png")
+@login_required
+def payment_qr():
+    with db() as connection:
+        row = connection.execute("SELECT qr FROM rt_payment_details WHERE id=1").fetchone()
+    if not row or not row["qr"]:
+        return ("", 404)
+    return Response(row["qr"], mimetype="image/png", headers={"Cache-Control": "no-store"})
+
+
+@app.template_filter("pay")
+def pay_amount(value, currency="USD", word=False):
+    return pricing.show(value, currency, word)
 
 
 @app.post("/logout")

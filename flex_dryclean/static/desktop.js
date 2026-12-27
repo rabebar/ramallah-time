@@ -2,7 +2,7 @@
 // Runs only when <html> has the class "d" (see base.html); phones use mobile.js.
 // Added elements carry the "hidden" attribute and are revealed by desktop.css (screen only), so they never print.
 if(document.documentElement.classList.contains('d'))(()=>{
-  const {page,newCustomer}=document.currentScript.dataset;
+  const {page,newCustomer,subscription}=document.currentScript.dataset;
   const $=(selector,root=document)=>root.querySelector(selector);
   const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
   const make=(tag,className,html='')=>{const node=document.createElement(tag);node.className=`d-ui ${className}`;node.hidden=true;node.innerHTML=html;if(tag==='button')node.type='button';return node};
@@ -14,6 +14,7 @@ if(document.documentElement.classList.contains('d'))(()=>{
     cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.500 9.500v.01M17.500 14.500v.01"/>',
     tag:'<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.5" cy="8.5" r="1.2"/>',
     debt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+    card:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
     shop:'<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5"/>',
   };
   const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -31,7 +32,8 @@ if(document.documentElement.classList.contains('d'))(()=>{
       tile(menu('الديون'),'debt','الديون')+
       tile(menu('الصندوق'),'cash','الصندوق')+
       tile(menu('الأسعار'),'tag','الأسعار')+
-      tile(menu('بيانات المغسلة'),'shop','بيانات المغسلة'));
+      tile(menu('بيانات المغسلة'),'shop','بيانات المغسلة')+
+      tile(subscription,'card','اشتراكي'));
     $('.shell > .hero-row').after(home);
   }
 

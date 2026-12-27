@@ -3,7 +3,7 @@
 // Everything it adds carries the "hidden" attribute and is revealed by mobile.css, so it never prints.
 if(document.documentElement.classList.contains('m'))(()=>{
   const page=document.currentScript.dataset.page;
-  const newCustomer=document.currentScript.dataset.newCustomer;
+  const {newCustomer,subscription}=document.currentScript.dataset;
   const $=(selector,root=document)=>root.querySelector(selector);
   const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
   const make=(tag,className,html='')=>{const node=document.createElement(tag);node.className=`m-ui ${className}`;node.hidden=true;node.innerHTML=html;if(tag==='button')node.type='button';return node};
@@ -17,6 +17,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
     tag:'<path d="M4 4h8l8 8-8 8-8-8z"/><circle cx="8.500" cy="8.500" r="1.200"/>',
     debt:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
     shop:'<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5"/>',
+    card:'<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M3 10h18M7 15h4"/>',
     home:'<path d="M4 11l8-7 8 7v9H4zM10 20v-5h4v5"/>',
   };
   const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -52,7 +53,8 @@ if(document.documentElement.classList.contains('m'))(()=>{
       tile(links.debts,'debt','الديون','من عليه مبلغ')+
       tile(links.cash,'cash','الصندوق','المقبوض والمصروف')+
       tile(links.prices,'tag','الأسعار','القطع والخدمات')+
-      tile(links.shop,'shop','بيانات المغسلة','الشعار وحساب الموظف'));
+      tile(links.shop,'shop','بيانات المغسلة','الشعار وحساب الموظف')+
+      tile(subscription,'card','اشتراكي','المدة والدفع','wide low'));
     const foot=make('div','m-foot');
     const install=$('[data-flex-install]');
     if(install&&!install.hidden){

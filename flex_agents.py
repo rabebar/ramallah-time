@@ -15,10 +15,12 @@ from flask import Blueprint, abort, flash, redirect, request, session, url_for
 
 agents_bp = Blueprint('flex_agents', __name__)
 
-SETUP_PRICE = 61.0
+from flex_dryclean.pricing import PRICES
+
+SETUP_PRICE = PRICES['USD']['setup']  # agents' accounts are kept in dollars
 SETUP_COMMISSION = 20.0
 COMMISSION_RATE = 0.35
-PLANS = {3: 46.0, 6: 91.0, 12: 152.0}
+PLANS = {months: PRICES['USD'][months] for months in (3, 6, 12)}
 COUNTRIES = ['فلسطين', 'الأردن', 'سوريا', 'الكويت']
 RENEW_SOON_DAYS = 14
 

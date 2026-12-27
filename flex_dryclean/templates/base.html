@@ -42,6 +42,7 @@
   <main class="shell">
     {% set back_to = {'order_labels': url_for('order_detail', order_id=request.view_args.order_id) if request.endpoint=='order_labels', 'order_detail': url_for('debts') if request.args.get('back')=='debts' else url_for('cash_accounts',date=request.args.get('day')) if request.args.get('back')=='cash' else url_for('dashboard'), 'debts': url_for('dashboard'), 'customer_detail': url_for('customers'), 'customers': url_for('dashboard'), 'quick_order': url_for('dashboard'), 'deliveries_today': url_for('dashboard'), 'service_settings': url_for('dashboard'), 'cash_accounts': url_for('dashboard'), 'business_settings': url_for('dashboard')}.get(request.endpoint) %}
     {% if back_to and session.get('user_id') %}<a class="back-link" href="{{ back_to }}" data-page="{{ request.endpoint }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>رجوع</a>{% endif %}
+    {% if subscription_notice %}<a class="sub-notice no-print{{ ' waiting' if subscription_notice.waiting }}" href="{{ url_for('subscription') }}">{% if subscription_notice.waiting %}<span>دفعتك بانتظار التأكيد. ينتهي الاشتراك الحالي {{ subscription_notice.when }}.</span><b>التفاصيل</b>{% else %}<span>{{ 'تنتهي الفترة التجريبية' if subscription_notice.trial else 'ينتهي اشتراكك' }} {{ subscription_notice.when }}.</span><b>ادفع الآن</b>{% endif %}</a>{% endif %}
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category,message in messages %}<div class="toast {{ category }}">{{ message }}</div>{% endfor %}
     {% endwith %}
@@ -49,8 +50,8 @@
   </main>
   {% if session.get('user_id') %}<dialog id="flex-alerts" aria-label="الإشعارات"><div class="alerts-box"><div class="alerts-head"><h2>الإشعارات</h2><button type="button" class="icon-close" aria-label="إغلاق">×</button></div><div class="alerts-list"></div></div></dialog>{% endif %}
   <script src="{{ url_for('static', filename='app.js') }}"></script>
-  <script src="{{ url_for('static', filename='mobile.js') }}" data-page="{{ request.endpoint }}" data-new-customer="{{ url_for('customers', new=1) }}"></script>
-  <script src="{{ url_for('static', filename='desktop.js') }}" data-page="{{ request.endpoint }}" data-new-customer="{{ url_for('customers', new=1) }}"></script>
+  <script src="{{ url_for('static', filename='mobile.js') }}" data-subscription="{{ url_for('subscription') if not staff_name }}" data-page="{{ request.endpoint }}" data-new-customer="{{ url_for('customers', new=1) }}"></script>
+  <script src="{{ url_for('static', filename='desktop.js') }}" data-subscription="{{ url_for('subscription') if not staff_name }}" data-page="{{ request.endpoint }}" data-new-customer="{{ url_for('customers', new=1) }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

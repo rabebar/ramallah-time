@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}دفع الاشتراك — FLEX{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='pay.css') }}">
+<section class="pay" id="pay">
+  <div class="pay-amount"><span>المبلغ المطلوب<small>{{ plan.name }}{% if quote.setup %}: {{ plan.price|pay(quote.currency) }} + التأسيس {{ quote.setup|pay(quote.currency) }}{% endif %}</small></span><b>{{ plan.total|pay(quote.currency,True) }}</b></div>
+  {% if details %}
+  {% if details.has_qr %}<div class="pay-box pay-center pay-qr"><img src="{{ url_for('payment_qr') }}" alt="رمز الدفع QR"><b>امسح الرمز من تطبيق بنكك</b><small>تحويل فوري عبر iBURAQ من أي بنك أو محفظة</small></div>{% endif %}
+  <div class="pay-box pay-lines">
+    {% macro line(label,value,copy) %}<div><span><small>{{ label }}</small><bdi dir="auto">{{ value }}</bdi></span><button type="button" class="outline" data-copy="{{ copy }}">نسخ</button></div>{% endmacro %}
+    {% if details.phone %}{{ line('حوّل إلى رقم الجوال', details.phone, details.phone) }}{% endif %}
+    {% if details.iban %}{{ line('رقم الآيبان', iban, details.iban) }}{% endif %}
+    <div><span><small>اسم صاحب الحساب</small><bdi dir="auto">{{ details.holder }}</bdi></span></div>
+    {{ line('اكتب في ملاحظة التحويل', code, code) }}
+  </div>
+  <p class="pay-note pay-center">تأكد أن اسم صاحب الحساب في تطبيق البنك هو <b>{{ details.holder }}</b> قبل التحويل.</p>
+  <form method="post" action="{{ url_for('subscription_claim') }}" data-whatsapp="{{ claim_link }}"><input type="hidden" name="months" value="{{ plan.months }}"><button class="whatsapp-button pay-big">حوّلت المبلغ، أبلغكم عبر واتساب</button></form>
+  {% else %}
+  <div class="pay-box pay-center"><b>نتفق على طريقة الدفع عبر واتساب</b><p>أرسل الرسالة الجاهزة، ونرد عليك بطريقة الدفع المناسبة لبلدك. يعمل البرنامج فور تأكيد الدفع.</p></div>
+  <a class="whatsapp-button pay-big" href="{{ ask_link }}" target="_blank" rel="noopener">إتمام الدفع عبر واتساب</a>
+  {% endif %}
+  <a class="outline pay-big" href="{{ url_for('subscription') }}">تغيير المدة</a>
+</section>
+{% endblock %}
+{% block scripts %}<script>
+document.querySelectorAll('[data-copy]').forEach(button=>button.addEventListener('click',async()=>{
+  const text=button.dataset.copy;let done=true;
+  try{await navigator.clipboard.writeText(text)}catch(e){const area=document.createElement('textarea');area.value=text;area.style.cssText='position:fixed;opacity:0';document.body.append(area);area.select();done=document.execCommand('copy');area.remove()}
+  button.textContent=done?'تم النسخ':'انسخه يدويًا';button.classList.add('copied');setTimeout(()=>{button.textContent='نسخ';button.classList.remove('copied')},2000);
+}));
+// one tap does both: the ready message opens in WhatsApp, and the payment is registered here
+document.querySelector('form[data-whatsapp]')?.addEventListener('submit',event=>{const form=event.currentTarget;if(form.dataset.sent){event.preventDefault();return}form.dataset.sent='1';window.open(form.dataset.whatsapp,'_blank','noopener')});
+window.addEventListener('pageshow',()=>{const form=document.querySelector('form[data-whatsapp]');if(form)delete form.dataset.sent});
+</script>{% endblock %}

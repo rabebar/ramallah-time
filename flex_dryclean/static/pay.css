@@ -1,0 +1,46 @@
+/* The subscription and payment window. Everything is inside #pay. */
+#pay { width: min(560px, 100%); margin: 8px auto 40px; display: grid; gap: 14px; color: #0d3a52; }
+#pay h1 { margin: 0; font-size: 28px; color: #0d3a52; line-height: 1.35; }
+#pay p { margin: 0; line-height: 1.7; font-size: 17px; }
+#pay form { margin: 0; display: grid; gap: 14px; }
+#pay .pay-head p { color: #40606f; margin-top: 4px; }
+#pay .pay-center { text-align: center; }
+#pay .pay-box { background: #fff; border: 2px solid #0d3a52; border-radius: 18px; padding: 16px 18px; box-shadow: 0 3px 0 rgba(13, 58, 82, .15); margin: 0; }
+#pay .pay-big { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; font-size: 19px; font-weight: 800; border-radius: 15px; text-align: center; text-decoration: none; box-sizing: border-box; }
+#pay .pay-link { display: block; width: 100%; background: none; border: 0; box-shadow: none; min-height: 44px; padding: 8px; text-align: center; color: #0c6283; font-size: 16px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+#pay .pay-plans { display: grid; gap: 12px; }
+#pay .pay-plan { display: flex; align-items: center; gap: 14px; cursor: pointer; min-height: 64px; }
+#pay .pay-plan input { appearance: none; flex: none; width: 28px; height: 28px; min-height: 0; margin: 0; padding: 0; border: 2.5px solid #0d3a52; border-radius: 50%; background: #fff; box-shadow: none; }
+#pay .pay-plan input:checked { border: 9px solid #15713f; }
+#pay .pay-plan:has(input:checked) { background: #eaf7ef; border-color: #15713f; }
+#pay .pay-plan:has(input:focus-visible) { outline: 3px solid #f08a24; outline-offset: 2px; }
+#pay .pay-plan b { display: block; font-size: 20px; line-height: 1.35; }
+#pay small { display: block; color: #486777; font-size: 15px; font-weight: 500; margin: 0; line-height: 1.5; }
+#pay .pay-plan strong { margin-inline-start: auto; font-size: 23px; font-weight: 800; white-space: nowrap; }
+#pay .pay-note { font-size: 16px; }
+#pay .pay-box.pay-note { background: #f4f9fb; }
+#pay .pay-good { background: #eaf7ef; border-color: #15713f; font-weight: 700; }
+#pay .pay-bad { background: #fff1ee; border-color: #a5311f; font-weight: 700; }
+#pay .pay-amount { display: flex; align-items: center; justify-content: space-between; gap: 14px; background: #0d3a52; color: #fff; border-radius: 18px; padding: 16px 20px; font-size: 18px; font-weight: 700; }
+#pay .pay-amount small { color: #cfe3ec; }
+#pay .pay-amount b { font-size: 32px; font-weight: 800; white-space: nowrap; line-height: 1.2; }
+#pay .pay-qr { display: grid; justify-items: center; gap: 4px; }
+#pay .pay-qr img { width: min(230px, 62vw); height: auto; margin-bottom: 8px; }
+#pay .pay-qr b { font-size: 19px; }
+#pay .pay-lines > div { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1.5px solid #d5e0e6; }
+#pay .pay-lines > div:first-child { border: 0; padding-top: 0; }
+#pay .pay-lines > div:last-child { padding-bottom: 0; }
+#pay .pay-lines span { flex: 1; min-width: 0; }
+#pay .pay-lines bdi { display: block; font-size: 19px; font-weight: 800; overflow-wrap: anywhere; text-align: right; line-height: 1.45; }
+#pay .pay-lines button { flex: none; min-width: 84px; min-height: 48px; padding: 6px 14px; font-size: 16px; }
+#pay .pay-lines button.copied { background: #15713f; color: #fff; border-color: #15713f; }
+#pay .pay-wait i { width: 92px; height: 92px; margin: 6px auto 12px; border: 4px solid #e0a500; border-radius: 50%; background: #fff6da; display: grid; place-items: center; }
+#pay .pay-wait svg { width: 48px; height: 48px; fill: none; stroke: #8f6600; stroke-width: 2.3; stroke-linecap: round; }
+#pay .pay-steps { list-style: none; counter-reset: s; display: grid; gap: 14px; }
+#pay .pay-steps li { counter-increment: s; display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 700; }
+#pay .pay-steps li::before { content: counter(s); flex: none; width: 32px; height: 32px; box-sizing: border-box; border: 2px solid #0d3a52; border-radius: 50%; display: grid; place-items: center; font-size: 16px; }
+#pay .pay-steps li.done::before { content: "✓"; background: #15713f; border-color: #15713f; color: #fff; }
+#pay button { font-family: inherit; }
+/* on a phone the numbers come first: it cannot scan a code shown on its own screen */
+.m #pay .pay-amount { order: -2; }
+.m #pay .pay-lines { order: -1; }

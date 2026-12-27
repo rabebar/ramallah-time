@@ -325,6 +325,9 @@
         .bill-list strong { display: block; color: var(--navy); } .bill-list small { color: var(--text-muted); font-size: 13px; }
         .bill-list b { color: #15803D; font-size: 18px; direction: ltr; }
         .bill-list form { margin: 0; }
+        .bill-claims li { border-inline-start: 5px solid #f59e0b; } .bill-claims small b { font-size: 13px; }
+        .bill-acts { display: flex; gap: 8px; } .bill-acts button { min-height: 42px; }
+        @media (max-width: 760px) { .bill-claims li { grid-template-columns: 1fr; gap: 8px; } .bill-claims li > b { justify-self: start; } .bill-acts form:first-child { flex: 1; } .bill-acts form:first-child button { width: 100%; } }
         .fx-menu form:not(:has(select)) .btn-sm { width: 100%; text-align: start; }
         .flex-table td:nth-child(2) .l1, .flex-table td:nth-child(2) .l2 { max-width: 190px; }
         .flex-table td.c-owner .l1 { max-width: 150px; }
@@ -487,6 +490,7 @@
             </a>
             <a href="#flex-billing" class="nav-item" data-panel-link="billing">
                 <i data-lucide="wallet"></i> <span>حسابات الاشتراكات</span>
+                {% if billing_claims %}<b class="nav-count">{{ billing_claims|length }}</b>{% endif %}
             </a>
             <a href="#flex-agents" class="nav-item" data-panel-link="agents">
                 <i data-lucide="handshake"></i>
@@ -613,7 +617,7 @@
         <section class="table-container admin-panel" data-admin-panel="flex" id="flex-management">
             <div class="table-title">إدارة اشتراكات FLEX للمغاسل</div>
             <div class="logs-toolbar">
-                <p>رسوم التأسيس 61$ مرة واحدة · 3 أشهر 46$ · 6 أشهر 91$ · سنة 152$. فعّل الحساب بعد التحقق من الدفع.</p>
+                <p>فلسطين: تأسيس 200 ₪ مرة واحدة · 3 أشهر 150 ₪ · 6 أشهر 280 ₪ · سنة 500 ₪. باقي الدول: 61$ · 46$ · 91$ · 152$. فعّل الحساب بعد التحقق من الدفع.</p>
                 <a class="logs-copy" href="/products/flex" target="_blank">فتح صفحة المنتج</a>
             </div>
             {% if flex_new_account %}
@@ -660,7 +664,7 @@
                         <td class="muted">{{ loop.index }}</td>
                         <td><div class="l1" title="{{ account.name }}">{{ account.name }}</div><div class="l2" dir="ltr">{{ account.phone or '—' }}</div></td>
                         <td class="c-owner"><div class="l1" title="{{ account.owner_name or '' }}">{{ account.owner_name or '—' }}</div><div class="l2" dir="ltr">{{ account.login_phone or '' }}</div></td>
-                        <td><span class="fx-st fx-{{ st }}">{{ {'active':'نشط','pending':'بانتظار الدفع','expired':'منتهي','suspended':'موقوف'}[st] }}</span><div class="l2">{% if account.trial_started_at and not account.setup_paid %}تجربة مجانية · {% endif %}{% if billing_paid_by and billing_paid_by.get(account.id) %}قبضت {{ billing_paid_by[account.id]|usd }}${% else %}ما في دفعات{% endif %}</div></td>
+                        <td><span class="fx-st fx-{{ st }}">{{ {'active':'نشط','pending':'بانتظار الدفع','expired':'منتهي','suspended':'موقوف'}[st] }}</span><div class="l2">{% if account.trial_started_at and not account.setup_paid %}تجربة مجانية · {% endif %}{% if billing_paid_by and billing_paid_by.get(account.id) %}قبضت {{ billing_paid_by[account.id] }}{% else %}ما في دفعات{% endif %}</div></td>
                         <td>{% if account.subscription_end %}<div class="l1">{{ account.subscription_end[8:10] }}/{{ account.subscription_end[5:7] }}/{{ account.subscription_end[:4] }}</div><div class="l2 {{ 'warn' if account.days_left is not none and account.days_left <= 7 else '' }}">{% if account.days_left is none %}{% elif account.days_left >= 0 %}باقي {{ account.days_left }} يوم{% else %}انتهى قبل {{ -account.days_left }} يوم{% endif %}</div>{% else %}<div class="l1 muted">—</div>{% endif %}</td>
                         <td class="c-seen">{% if account.last_seen %}<div class="l1">{{ account.last_seen[8:10] }}/{{ account.last_seen[5:7] }}/{{ account.last_seen[:4] }}</div><div class="l2">الساعة {{ account.last_seen[11:16] }}</div>{% else %}<div class="l1 muted">لم يدخل بعد</div>{% endif %}</td>
                         <td class="num"><div class="l1 {{ '' if account.real_orders else 'zero' }}">{{ account.real_orders }}</div>{% if account.demo_customers %}<div class="l2"><span class="fx-demo">وهمي</span></div>{% endif %}</td>
@@ -674,24 +678,24 @@
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                                     <input type="hidden" name="action" value="activate">
                                     <select name="months">
-                                        <option value="3">3 أشهر · 46$</option>
-                                        <option value="6">6 أشهر · 91$</option>
-                                        <option value="12">سنة · 152$</option>
+                                        <option value="3">3 أشهر · {{ account.pay_text[3] }}</option>
+                                        <option value="6">6 أشهر · {{ account.pay_text[6] }}</option>
+                                        <option value="12">سنة · {{ account.pay_text[12] }}</option>
                                     </select>
                                     <select name="paid" required aria-label="المبلغ">
                                         <option value="" disabled selected>قبضت المبلغ؟</option>
                                         <option value="sub">آه، ثمن الاشتراك</option>
-                                        {% if account.id not in (billing_setup_done or []) %}<option value="both">آه، الاشتراك + التأسيس 61$</option>{% endif %}
+                                        {% if account.id not in (billing_setup_done or []) %}<option value="both">آه، الاشتراك + التأسيس {{ account.pay_text.setup }}</option>{% endif %}
                                         <option value="none">لا، بدون دفع</option>
                                     </select>
                                     <button class="btn-sm btn-approve">{% if account.subscription_status == 'pending' %}تفعيل بعد الدفع{% else %}تجديد{% endif %}</button>
                                 </form>
                                 {% if account.id not in (billing_setup_done or []) %}
-                                <form method="POST" action="/superadmin/flex/payments" onsubmit="return confirm('قبضت 61$ رسوم التأسيس من هذه المغسلة اليوم؟')">
+                                <form method="POST" action="/superadmin/flex/payments" onsubmit="return confirm('قبضت {{ account.pay_text.setup }} رسوم التأسيس من هذه المغسلة اليوم؟')">
                                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                                     <input type="hidden" name="business_id" value="{{ account.id }}">
                                     <input type="hidden" name="what" value="setup">
-                                    <button class="btn-sm">قبضت رسوم التأسيس 61$</button>
+                                    <button class="btn-sm">قبضت رسوم التأسيس {{ account.pay_text.setup }}</button>
                                 </form>
                                 {% endif %}
                                 {% if not account.setup_paid and not account.trial_started_at %}
@@ -773,12 +777,25 @@
         <section class="table-container admin-panel" data-admin-panel="billing" id="flex-billing">
             <div class="table-title">حسابات اشتراكات FLEX</div>
             <div class="bill-cards">
-                <div class="main"><small>قبضت هذا الشهر</small><b>{{ billing_totals.month|usd }}$</b></div>
-                <div><small>المجموع من البداية</small><b>{{ billing_totals.all|usd }}$</b></div>
-                <div><small>رسوم تأسيس</small><b>{{ billing_totals.setup|usd }}$</b></div>
-                <div><small>اشتراكات</small><b>{{ billing_totals.sub|usd }}$</b></div>
-                {% if billing_totals.agent %}<div><small>حصتك من الوكلاء (وصلت)</small><b>{{ billing_totals.agent|usd }}$</b></div>{% endif %}
+                <div class="main"><small>قبضت هذا الشهر</small><b>{{ billing_totals.month }}</b></div>
+                <div><small>المجموع من البداية</small><b>{{ billing_totals.all }}</b></div>
+                <div><small>رسوم تأسيس</small><b>{{ billing_totals.setup }}</b></div>
+                <div><small>اشتراكات</small><b>{{ billing_totals.sub }}</b></div>
+                {% if billing_totals.agent != '0' %}<div><small>حصتك من الوكلاء (وصلت)</small><b>{{ billing_totals.agent }}</b></div>{% endif %}
             </div>
+            {% if billing_confirmed %}
+            <div class="flex-created" role="status"><strong>{{ 'اشتراك «' ~ billing_confirmed.name ~ '» صار فعّال' if billing_confirmed.ok else 'مبلغ «' ~ billing_confirmed.name ~ '» ما وصل' }}</strong><p>{{ billing_confirmed.text }}</p>
+                <a class="btn-sm btn-approve" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener noreferrer" href="https://wa.me/{{ billing_confirmed.phone }}?text={{ billing_confirmed.text|urlencode }}">بلّغ المغسلة عبر واتساب</a></div>
+            {% endif %}
+            {% if billing_claims %}
+            <h3 class="bill-h">دفعات بانتظار التأكيد</h3>
+            <p style="margin:0 0 10px;color:var(--text-muted);font-size:14px">افتح حساب البنك أول، وتأكد إنه المبلغ وصل فعلًا. صورة الوصل لحالها ما بتكفي.</p>
+            <ul class="bill-list bill-claims">
+                {% for c in billing_claims %}<li><div><strong>{{ c.name }}</strong><small>{{ c.what }} · رمز التحويل <b dir="ltr">{{ c.code }}</b> · {{ c.created_at[8:10] }}/{{ c.created_at[5:7] }} الساعة {{ c.created_at[11:16] }}</small></div><b>{{ c.text }}</b>
+                    <span class="bill-acts"><form method="POST" action="/superadmin/flex/claims/{{ c.id }}/confirm" onsubmit="return confirm('شفت {{ c.text }} بحساب البنك؟ بيتفعّل الاشتراك وبيتسجّل المبلغ.')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><button class="btn-sm btn-approve">وصل المبلغ، فعّل</button></form>
+                    <form method="POST" action="/superadmin/flex/claims/{{ c.id }}/reject" onsubmit="return confirm('المبلغ ما وصل؟ الاشتراك ما بيتغير، والمغسلة بيطلعلها إنه التحويل ما وصل.')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><button class="btn-sm btn-reject">ما وصل</button></form></span></li>{% endfor %}
+            </ul>
+            {% endif %}
             {% if billing_due %}
             <h3 class="bill-h">قرّب موعد الدفع</h3>
             <ul class="bill-due">
@@ -790,8 +807,9 @@
                 <form method="POST" action="/superadmin/flex/payments">
                     <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
                     <label>المغسلة<select name="business_id" required><option value="" disabled selected>اختر المغسلة</option>{% for a in billing_accounts %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>
-                    <label>شو دفع؟<select name="what"><option value="setup">رسوم التأسيس · {{ billing_setup_price|usd }}$</option>{% for m, p in billing_plans.items() %}<option value="{{ m }}">اشتراك {{ 'سنة' if m == 12 else m ~ ' أشهر' }} · {{ p|usd }}$</option>{% endfor %}</select></label>
-                    <label>المبلغ بالدولار (إذا غير السعر)<input name="amount" inputmode="decimal" dir="ltr" placeholder="اتركه فاضي للسعر العادي"></label>
+                    <label>شو دفع؟<select name="what"><option value="setup">رسوم التأسيس · {{ billing_show(billing_prices.ILS.setup,'ILS') }} / {{ billing_show(billing_prices.USD.setup,'USD') }}</option>{% for m, p in billing_plans.items() %}<option value="{{ m }}">اشتراك {{ 'سنة' if m == 12 else m ~ ' أشهر' }} · {{ billing_show(billing_prices.ILS[m],'ILS') }} / {{ billing_show(p,'USD') }}</option>{% endfor %}</select></label>
+                    <label>العملة<select name="currency"><option value="">حسب المغسلة</option><option value="ILS">شيقل</option><option value="USD">دولار</option></select></label>
+                    <label>المبلغ (إذا غير السعر)<input name="amount" inputmode="decimal" dir="ltr" placeholder="اتركه فاضي للسعر العادي"></label>
                     <label>تاريخ القبض<input name="paid_on" type="date" value="{{ billing_today }}" max="{{ billing_today }}" required></label>
                     <label>طريقة الدفع<select name="method">{% for m in billing_methods %}<option>{{ m }}</option>{% endfor %}</select></label>
                     <label>ملاحظة<input name="note" maxlength="200" placeholder="اختيارية"></label>
@@ -799,14 +817,27 @@
                 </form>
                 <p style="margin:0;padding:0 16px 16px;color:var(--text-muted);font-size:13px">هون بيتسجل المبلغ بس، ومدة الاشتراك ما بتتغير. لما يدفع اشتراك جديد، جدّد من «FLEX للمغاسل» واختار «آه، ثمن الاشتراك»، وبيتسجل المبلغ لحاله.</p>
             </details>
+            <details class="flex-create" {{ 'open' if not billing_details.get('holder') }}>
+                <summary>بيانات الدفع اللي بتشوفها مغاسل فلسطين{{ '' if billing_details.get('holder') else ' (لسه مش معبّاية)' }}</summary>
+                <form method="POST" action="/superadmin/flex/payment-details" enctype="multipart/form-data" autocomplete="off">
+                    <input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}">
+                    <label>اسم صاحب الحساب (زي ما هو بالبنك)<input name="holder" maxlength="120" value="{{ billing_details.get('holder','') }}" required></label>
+                    <label>رقم الجوال المربوط بـ iBURAQ<input name="phone" inputmode="tel" dir="ltr" value="{{ billing_details.get('phone','') }}" placeholder="0591234567"></label>
+                    <label>رقم الآيبان<input name="iban" dir="ltr" maxlength="40" value="{{ billing_iban }}" placeholder="PS.. .... ...."></label>
+                    <label>صورة رمز QR من تطبيق البنك<input name="qr" type="file" accept="image/png,image/jpeg"></label>
+                    <button class="btn-sm btn-approve">حفظ بيانات الدفع</button>
+                </form>
+                {% if billing_details.get('has_qr') %}<p style="margin:0;padding:0 16px 12px"><img src="/superadmin/flex/payment-qr.png?v={{ billing_details.updated_at|urlencode }}" alt="رمز QR المحفوظ" style="width:150px;border:1px solid var(--border);border-radius:10px;padding:8px;background:#fff"></p>{% endif %}
+                <p style="margin:0;padding:0 16px 16px;color:var(--text-muted);font-size:13px;line-height:1.8">قصّ صورة QR بحيث يطلع الرمز لحاله. وقبل ما تعتمد عليها، امسحها من جوال ثاني وحوّل شيقل واحد وتأكد إنه وصلك. طول ما الخانات فاضية، المغسلة بتشوف زر واتساب بدل نافذة الدفع.</p>
+            </details>
             <h3 class="bill-h">كل الدفعات</h3>
             <ul class="bill-list">
-                {% for r in billing_rows %}<li><div><strong>{{ r.business_name }}</strong><small>{{ r.what }} · {{ r.paid_on[8:10] }}/{{ r.paid_on[5:7] }}/{{ r.paid_on[:4] }} · {{ r.method }}{% if r.note and r.kind != 'agent' %} · {{ r.note }}{% endif %}</small></div><b>{{ r.amount|usd }}$</b>{% if r.id %}<form method="POST" action="/superadmin/flex/payments/{{ r.id }}/delete" onsubmit="return confirm('حذف هذه الدفعة من الحسابات؟ مدة الاشتراك لا تتغير.')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><button class="btn-sm btn-reject">حذف</button></form>{% else %}<span></span>{% endif %}</li>
+                {% for r in billing_rows %}<li><div><strong>{{ r.business_name }}</strong><small>{{ r.what }} · {{ r.paid_on[8:10] }}/{{ r.paid_on[5:7] }}/{{ r.paid_on[:4] }} · {{ r.method }}{% if r.note and r.kind != 'agent' %} · {{ r.note }}{% endif %}</small></div><b>{{ r.text }}</b>{% if r.id %}<form method="POST" action="/superadmin/flex/payments/{{ r.id }}/delete" onsubmit="return confirm('حذف هذه الدفعة من الحسابات؟ مدة الاشتراك لا تتغير.')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><button class="btn-sm btn-reject">حذف</button></form>{% else %}<span></span>{% endif %}</li>
                 {% else %}<li><small>ما في دفعات مسجّلة بعد.</small></li>{% endfor %}
             </ul>
             {% if billing_months|length > 1 %}
             <h3 class="bill-h">حسب الشهر</h3>
-            <ul class="bill-list">{% for m in billing_months %}<li><strong>{{ m.label }}</strong><small>{{ m.count }} دفعة</small><b>{{ m.total|usd }}$</b></li>{% endfor %}</ul>
+            <ul class="bill-list">{% for m in billing_months %}<li><strong>{{ m.label }}</strong><small>{{ m.count }} دفعة</small><b>{{ m.total }}</b></li>{% endfor %}</ul>
             {% endif %}
         </section>
 
@@ -1188,7 +1219,7 @@
       kids:["عالم الأطفال","الكتب والتطبيقات التعليمية للأطفال وطلباتها"],
       flex:["FLEX للمغاسل","حسابات المغاسل واشتراكاتها"],
       agents:["وكلاء FLEX","الوكلاء ودفعاتهم وعمولاتهم"],
-      billing:["حسابات الاشتراكات","كل دولار قبضته من فليكس"],
+      billing:["حسابات الاشتراكات","كل اللي قبضته من فليكس"],
       visits:["زيارات الموقع","زوار الصفحة الرئيسية لـ RT Studio"],
       security:["أمان لوحة RT Studio","كلمة المرور والجلسات الإدارية"],
     };

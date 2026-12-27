@@ -1,40 +1,32 @@
 {% extends 'base.html' %}
 {% block title %}اشتراك FLEX{% endblock %}
 {% block content %}
-<section class="subscription-gate">
-  <div class="subscription-card">
-    <img src="{{ url_for('static',filename='flex-logo-light.png') }}" alt="FLEX">
-    {% if subscription.subscription_status == 'active' %}
-      <span class="subscription-state active">{{ 'تجربة مجانية' if subscription.trial_started_at and not subscription.setup_paid else 'الاشتراك فعّال' }}</span>
-      <h1>برنامج FLEX جاهز للعمل</h1>
-      <p>يمكنك الآن إدارة الزبائن والطلبات والفواتير من حساب المغسلة.</p>
-      {% if subscription.subscription_end %}<div class="subscription-date">صالح حتى {{ subscription.subscription_end|date_dmy }}</div>{% endif %}
-      <a class="primary" href="{{ url_for('dashboard') }}">الدخول إلى البرنامج</a>
-    {% elif subscription.subscription_status == 'expired' and (subscription.setup_paid or not subscription.trial_started_at) %}
-      <span class="subscription-state expired">انتهى الاشتراك</span>
-      <h1>جدّد الاشتراك للعودة إلى العمل</h1>
-      <p>بيانات المغسلة محفوظة، ويعود البرنامج للعمل فور تأكيد التجديد.</p>
-      <a class="primary" href="https://wa.me/970592776784?text=مرحبًا،%20أرغب%20بتجديد%20اشتراك%20FLEX" target="_blank" rel="noopener">طلب التجديد عبر واتساب</a>
-    {% else %}
-      {% if subscription.subscription_status == 'expired' %}
-      <span class="subscription-state expired">انتهت التجربة المجانية</span>
-      <h1>اشترك وتابع عملك من حيث توقفت</h1>
-      <p>زبائنك وطلباتك محفوظة، ويعود البرنامج للعمل فور تفعيل الاشتراك.</p>
-      {% else %}
-      <span class="subscription-state pending">بانتظار التفعيل</span>
-      <h1>حساب المغسلة تم إنشاؤه</h1>
-      <p>بعد إتمام الدفع، يراجع RT Studio الطلب ويمنح الحساب إذن تشغيل FLEX.</p>
-      {% endif %}
-      <div class="subscription-plans">
-        <div><b>3 أشهر</b><span>46$</span>{% if not setup_done %}<small>الإجمالي أول مرة 107$</small>{% endif %}</div>
-        <div><b>6 أشهر</b><span>91$</span>{% if not setup_done %}<small>الإجمالي أول مرة 152$</small>{% endif %}</div>
-        <div class="featured"><b>سنة</b><span>152$</span>{% if not setup_done %}<small>الإجمالي أول مرة 213$</small>{% endif %}</div>
-      </div>
-      <p class="setup-note">{{ "رسوم التأسيس مدفوعة. المتبقي ثمن الاشتراك فقط." if setup_done else "تشمل الدفعة الأولى 61$ رسوم تأسيس وإعداد تدفع مرة واحدة فقط." }}</p>
-      <a class="primary" href="https://wa.me/970592776784?text=مرحبًا،%20أنشأت%20حساب%20FLEX%20وأرغب%20بإتمام%20الاشتراك" target="_blank" rel="noopener">إتمام الاشتراك عبر واتساب</a>
-    {% endif %}
-    <small>اسم المغسلة: {{ subscription.name }} · رقم الحساب: <bdi class="phone-ltr">{{ subscription.phone }}</bdi></small>
-    <form method="post" action="{{ url_for('logout') }}"><button class="outline full">تسجيل الخروج</button></form>
-  </div>
+<link rel="stylesheet" href="{{ url_for('static',filename='pay.css') }}">
+{% set state = subscription.subscription_status %}
+<section class="pay" id="pay">
+{% if staff_name %}
+  <div class="pay-box pay-center"><h1>{{ 'البرنامج جاهز للعمل' if state=='active' else 'انتهى اشتراك المغسلة' }}</h1><p>{{ 'الاشتراك يديره صاحب المغسلة.' if state=='active' else 'بيانات المغسلة محفوظة. يعود البرنامج للعمل بعد أن يجدد صاحب المغسلة الاشتراك.' }}</p></div>
+{% elif state=='suspended' %}
+  <div class="pay-box pay-center"><h1>الحساب متوقف</h1><p>بيانات المغسلة محفوظة. تواصل معنا لإعادة تشغيله.</p><a class="whatsapp-button pay-big" href="{{ help_link }}" target="_blank" rel="noopener">مراسلتنا عبر واتساب</a></div>
+{% elif claim and claim.status=='waiting' %}
+  <div class="pay-center pay-wait"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg></i><h1>بانتظار تأكيد وصول المبلغ</h1><p>نتأكد من وصول التحويل، ثم نفعّل اشتراكك.</p></div>
+  <ol class="pay-box pay-steps"><li class="done">اخترت الاشتراك: {{ {3:'3 شهور',6:'6 شهور',12:'سنة كاملة'}[claim.months] }}</li><li class="done">أبلغتنا بالتحويل: {{ claim.amount|pay(claim.currency,True) }}</li><li>نؤكد وصول المبلغ إلى الحساب</li><li>نبلغك عبر واتساب: اشتراكك فعّال</li></ol>
+  <p class="pay-box pay-good">{% if state=='active' %}يمكنك متابعة عملك الآن. ينتهي اشتراكك الحالي في {{ subscription.subscription_end|date_dmy }}.{% else %}بيانات المغسلة محفوظة، ويعود البرنامج للعمل فور تأكيد وصول المبلغ.{% endif %}</p>
+  <a class="whatsapp-button pay-big" href="{{ claim_link }}" target="_blank" rel="noopener">إرسال رسالة التحويل عبر واتساب</a>
+  {% if state=='active' %}<a class="primary pay-big" href="{{ url_for('dashboard') }}">العودة إلى العمل</a>{% endif %}
+  <form method="post" action="{{ url_for('cancel_claim') }}" onsubmit="return confirm('إلغاء البلاغ والعودة إلى اختيار المدة؟')"><button class="pay-link">لم أحوّل المبلغ بعد</button></form>
+{% else %}
+  <div class="pay-head"><h1>اشتراكك في FLEX</h1>
+  <p>{% if state=='active' %}{{ 'الفترة التجريبية' if trial else 'الاشتراك' }} حتى <b>{{ subscription.subscription_end|date_dmy }}</b>{% if left is not none and left<=30 %}، {% if left<=0 %}أي اليوم{% elif left==1 %}أي غدًا{% elif left==2 %}أي بعد يومين{% else %}أي بعد {{ left }} {{ 'أيام' if left<=10 else 'يومًا' }}{% endif %}{% endif %}. إذا دفعت الآن، تُضاف المدة الجديدة إلى ما بقي.{% elif state=='expired' %}{{ 'انتهت الفترة التجريبية' if trial else 'انتهى الاشتراك' }}. زبائنك وطلباتك محفوظة، ويعود البرنامج للعمل فور تفعيل الاشتراك.{% else %}بانتظار التفعيل. اختر المدة المناسبة، ويبدأ البرنامج فور تأكيد الدفع.{% endif %}</p></div>
+  {% if claim %}<p class="pay-box pay-bad">لم يصلنا التحويل السابق ({{ claim.amount|pay(claim.currency,True) }}). تحقق من تطبيق البنك، أو راسلنا عبر واتساب.</p>{% endif %}
+  <form method="get" action="{{ url_for('subscription_pay') }}">
+    <div class="pay-plans">{% for plan in quote.plans %}<label class="pay-box pay-plan"><input type="radio" name="months" value="{{ plan.months }}" {{ 'checked' if plan.months==6 }}><span><b>{{ plan.name }}</b><small>{{ {3:'تجديد كل ثلاثة شهور',6:'تجديد مرتين في السنة',12:'تجديد مرة في السنة'}[plan.months] }}</small></span><strong>{{ plan.price|pay(quote.currency,True) }}</strong></label>{% endfor %}</div>
+    {% if quote.setup %}<p class="pay-box pay-note">تُضاف إلى الدفعة الأولى رسوم التأسيس، مرة واحدة فقط: <b>{{ quote.setup|pay(quote.currency,True) }}</b></p>{% endif %}
+    <button class="primary pay-big">متابعة إلى الدفع</button>
+  </form>
+  {% if state=='active' %}<a class="outline pay-big" href="{{ url_for('dashboard') }}">العودة إلى العمل</a>{% endif %}
+  <a class="pay-link" href="{{ help_link }}" target="_blank" rel="noopener">لديك سؤال؟ راسلنا عبر واتساب</a>
+{% endif %}
+{% if state!='active' %}<form method="post" action="{{ url_for('logout') }}"><button class="pay-link">تسجيل الخروج</button></form>{% endif %}
 </section>
 {% endblock %}

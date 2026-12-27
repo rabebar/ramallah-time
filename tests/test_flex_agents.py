@@ -38,6 +38,10 @@ class FlexAgentsTest(unittest.TestCase):
             s["superadmin_session_version"] = 1
         return client
 
+    def rows(self, query):
+        with self.flex.db() as c:
+            return [tuple(r) for r in c.execute(query)]
+
     def test_demo_data_comes_and_goes_without_touching_real_data(self):
         from datetime import datetime
         from flex_dryclean.demo_data import fill_demo
@@ -153,7 +157,7 @@ class FlexAgentsTest(unittest.TestCase):
         self.stub_panel()
         admin = self.admin()
         with self.flex.db() as c:
-            bid, uid = self.flex.create_business_account(c, "مغسلة محمود", "محمود", "+970500000999", "ILS", "x")
+            bid, uid = self.flex.create_business_account(c, "مغسلة محمود", "محمود", "+962500000999", "JOD", "x")
             c.execute("DELETE FROM flex_payments")
             c.execute("DELETE FROM agent_commissions")
         send = lambda path, **data: admin.post(path, data={"_csrf_token": "tok", **data})
@@ -205,7 +209,104 @@ class FlexAgentsTest(unittest.TestCase):
             bid, _ = self.flex.create_business_account(c, "مغسلة كاملة", "مالك", "+970500000998", "ILS", "x")
         admin.post(f"/superadmin/flex/accounts/{bid}/subscription", data={"_csrf_token": "tok", "action": "activate", "months": "6", "paid": "both"})
         with self.flex.db() as c:
-            self.assertEqual([(r[0], r[1]) for r in c.execute("SELECT kind,amount FROM flex_payments WHERE business_id=? ORDER BY id", (bid,))], [("sub", 91), ("setup", 61)])
+            self.assertEqual([(r[0], r[1]) for r in c.execute("SELECT kind,amount FROM flex_payments WHERE business_id=? ORDER BY id", (bid,))], [("sub", 280), ("setup", 200)])
+            self.assertEqual({r[0] for r in c.execute("SELECT currency FROM flex_payments WHERE business_id=?", (bid,))}, {"ILS"})
+
+    def test_laundry_pays_by_transfer_and_admin_confirms(self):
+        import io
+        from PIL import Image
+        self.stub_panel()
+        admin, flex = self.admin(), self.flex
+        send = lambda path, **data: admin.post(path, data={"_csrf_token": "tok", **data})
+        with flex.db() as c:
+            for table in ("flex_payments", "agent_commissions", "flex_claims", "rt_payment_details"):
+                c.execute(f"DELETE FROM {table}")
+
+        def laundry(name, phone, currency):
+            with flex.db() as c:
+                bid, uid = flex.create_business_account(c, name, "مالك", phone, currency, "x")
+            client = flex.app.test_client()
+            with client.session_transaction() as s:
+                s.update(user_id=uid, business_id=bid, pw=flex.password_fingerprint("x"))
+            return bid, client
+        bid, shop = laundry("مغسلة البيرة", "+970500000555", "ILS")
+        look = lambda path="/subscription", client=shop: client.get(path).get_data(as_text=True)
+        claims = lambda: self.rows("SELECT business_id,months,setup,amount,currency,status FROM flex_claims ORDER BY id")
+        self.assertIn("280 شيقل", look())
+        self.assertIn("200 شيقل", look())  # the setup fee, once
+        # until the account details are filled in, the payment is arranged on WhatsApp and nothing can be claimed
+        self.assertIn("إتمام الدفع عبر واتساب", look("/subscription/pay?months=6"))
+        shop.post("/subscription/claim", data={"months": "6"})
+        self.assertEqual(claims(), [])
+
+        good = "PS92PALS000000000400123456702"
+        details = "/superadmin/flex/payment-details"
+        self.assertEqual(self.m.app.test_client().post(details, data={"holder": "x", "phone": "0590000000"}).status_code, 403)
+        send(details, holder="ربيع", iban=good[:-1] + "3")  # one wrong digit
+        send(details, holder="ربيع")
+        send(details, phone="0590000000")
+        self.assertEqual(self.rows("SELECT * FROM rt_payment_details"), [])
+        picture = io.BytesIO()
+        Image.new("L", (1500, 1500), 255).save(picture, "PNG")
+        send(details, holder="ربيع البرغوثي", phone="059-0000000", iban="ps92 pals 0000 0000 0400 1234 5670 2", qr=(io.BytesIO(picture.getvalue()), "qr.png"))
+        send(details, holder="ربيع البرغوثي", phone="0590000000", iban=good, qr=(io.BytesIO(b"not a picture"), "qr.png"))
+        self.assertEqual(self.rows("SELECT holder,phone,iban FROM rt_payment_details"), [("ربيع البرغوثي", "0590000000", good)])
+
+        page = look("/subscription/pay?months=6")
+        for part in ("480 شيقل", "ربيع البرغوثي", f'data-copy="{good}"', f'data-copy="FLEX {bid}"', "/subscription/qr.png"):
+            self.assertIn(part, page)
+        self.assertEqual(shop.get("/subscription/qr.png").mimetype, "image/png")
+        self.assertEqual(self.m.app.test_client().get("/superadmin/flex/payment-qr.png").status_code, 403)
+        self.assertEqual(flex.app.test_client().get("/subscription/qr.png").status_code, 302)
+        for _ in range(2):  # tapped twice
+            shop.post("/subscription/claim", data={"months": "6", "amount": "1"})
+        self.assertEqual(claims(), [(bid, 6, 1, 480.0, "ILS", "waiting")])
+        self.assertIn("بانتظار تأكيد وصول المبلغ", look())
+        self.assertEqual(shop.get("/").status_code, 302)  # saying it was paid opens nothing
+        self.assertEqual(self.rows("SELECT * FROM flex_payments"), [])
+
+        claim = self.rows("SELECT id FROM flex_claims")[0][0]
+        url = f"/superadmin/flex/claims/{claim}"
+        self.assertEqual(self.m.app.test_client().post(f"{url}/confirm").status_code, 403)
+        self.assertIn("وصل المبلغ، فعّل", admin.get("/superadmin").get_data(as_text=True))
+        send(f"{url}/reject")
+        self.assertIn("ما وصل", admin.get("/superadmin").get_data(as_text=True))
+        self.assertIn("لم يصلنا التحويل السابق", look())
+        send(f"{url}/confirm")  # already decided
+        self.assertEqual(self.rows("SELECT * FROM flex_payments"), [])
+
+        shop.post("/subscription/claim", data={"months": "12"})
+        url = f"/superadmin/flex/claims/{claim + 1}"
+        for _ in range(2):
+            send(f"{url}/confirm")
+        self.assertEqual(self.rows("SELECT kind,months,amount,currency FROM flex_payments ORDER BY id"), [("sub", 12, 500.0, "ILS"), ("setup", None, 200.0, "ILS")])
+        self.assertEqual(shop.get("/").status_code, 200)
+        self.assertNotIn("sub-notice", look("/"))
+        self.assertNotIn("رسوم التأسيس", look())  # owed once
+        page = admin.get("/superadmin").get_data(as_text=True)
+        self.assertIn("<b>700 ₪</b>", page)
+
+        # three days before the end a strip appears, for the owner only
+        with flex.db() as c:
+            from datetime import datetime, timedelta
+            c.execute("UPDATE businesses SET subscription_end=? WHERE id=?", ((datetime.now() + timedelta(days=3)).isoformat(timespec="minutes"), bid))
+        self.assertIn("ينتهي اشتراكك بعد 3 أيام", look("/"))
+        shop.post("/subscription/claim", data={"months": "3"})
+        self.assertIn("دفعتك بانتظار التأكيد", look("/"))
+        shop.post("/subscription/claim/cancel")
+        self.assertIn("150 شيقل", look())
+
+        # other countries: dollars, and no Palestinian bank details
+        for number, (phone, currency) in enumerate((("+962790000555", "JOD"), ("+963950000555", "ILS"))):
+            other, abroad = laundry(f"مغسلة {number}", phone, currency)
+            self.assertIn("91$", look(client=abroad))
+            page = look("/subscription/pay?months=6", abroad)
+            self.assertIn("152$", page)
+            self.assertNotIn(good, page)
+            abroad.post("/subscription/claim", data={"months": "6"})
+        self.assertEqual(len(claims()), 3)
+        send("/superadmin/flex/payments", business_id=other, what="setup")
+        self.assertIn("<b>700 ₪ + 61$</b>", admin.get("/superadmin").get_data(as_text=True))  # never one number
 
     def test_paid_by_mistake_becomes_a_two_week_trial(self):
         from datetime import datetime
