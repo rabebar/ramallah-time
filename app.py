@@ -4,6 +4,7 @@ RT Studio — platform core.
 Products served by this app:
 - Kids World (عالم الأطفال): educational books (PDF) and apps for children — kids_world.py
 - FLEX for laundries — mounted under /flex (flex_dryclean)
+- DebtFlex for shops' debts — mounted under /debtflex (debtflex)
 - Al-Mizan — mizan_app.py
 - Custom websites service page
 Plus the public homepage and the super admin panel.
@@ -41,6 +42,8 @@ app.register_blueprint(flex_agents.agents_bp)
 import flex_billing
 from flex_dryclean import pricing
 app.register_blueprint(flex_billing.billing_bp)
+from debtflex import admin as debtflex_admin
+app.register_blueprint(debtflex_admin.admin_bp)
 import stats_api  # صفحة الإحصائيات للقراءة فقط: /stats/<STATS_TOKEN>
 app.register_blueprint(stats_api.stats_bp)
 
@@ -87,7 +90,9 @@ from flex_dryclean.app import (
     temporary_password,
 )
 from flex_dryclean.demo_data import DEMO_MARK, clear_demo, fill_demo
-app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/flex": flex_app})
+# So does DebtFlex, with its own database, accounts and cookie.
+from debtflex.app import app as debtflex_app
+app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/flex": flex_app, "/debtflex": debtflex_app})
 
 MASTER_PASSWORD = required_runtime_secret('MASTER_PASSWORD')
 
@@ -243,6 +248,7 @@ def join():
 def render_public_product(product, lang):
     paths = {
         'flex': {'ar': '/products/flex', 'en': '/en/products/flex'},
+        'debtflex': {'ar': '/products/debtflex', 'en': '/en/products/debtflex'},
         'custom': {'ar': '/services/custom-websites', 'en': '/en/services/custom-websites'},
     }
     return render_template(
@@ -259,6 +265,12 @@ def render_public_product(product, lang):
 @app.route('/en/products/flex', defaults={'lang': 'en'})
 def flex_product(lang):
     return render_public_product('flex', lang)
+
+
+@app.route('/products/debtflex', defaults={'lang': 'ar'})
+@app.route('/en/products/debtflex', defaults={'lang': 'en'})
+def debtflex_product(lang):
+    return render_public_product('debtflex', lang)
 
 
 @app.route('/services/custom-websites', defaults={'lang': 'ar'})
@@ -317,6 +329,7 @@ def super_admin():
                            **kids_world.superadmin_context(),
                            **flex_agents.superadmin_context(),
                            **flex_billing.superadmin_context(),
+                           **debtflex_admin.superadmin_context(),
                            now=datetime.utcnow())
 
 
@@ -562,8 +575,10 @@ def sitemap_xml():
         'https://www.rtstudio.store/',
         'https://www.rtstudio.store/kids-world',
         'https://www.rtstudio.store/products/flex',
+        'https://www.rtstudio.store/products/debtflex',
         'https://www.rtstudio.store/services/custom-websites',
         'https://www.rtstudio.store/en/products/flex',
+        'https://www.rtstudio.store/en/products/debtflex',
         'https://www.rtstudio.store/en/services/custom-websites',
     ]
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n'

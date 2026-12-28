@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}الاشتراك | DebtFlex{% endblock %}
+{% block content %}
+{% if not owner %}<div class="card"><h2>الاشتراك يديره صاحب المحل</h2></div>
+{% elif shop.status=='suspended' %}<div class="card"><h2>الحساب متوقف</h2><p>ديونك محفوظة. تواصل معنا لإعادة تشغيله.</p><a class="btn wa" target="_blank" rel="noopener" href="{{ help_link }}">راسلنا عبر واتساب</a></div>
+{% elif claim and claim.status=='waiting' %}
+<div class="card"><h2>بانتظار تأكيد وصول المبلغ</h2><p>أبلغتنا بتحويل <b>{{ claim.amount }} شيقل</b> ({{ names[claim.months] }}). نتأكد من وصوله، ثم نفعّل اشتراكك ونبلغك عبر واتساب.</p>
+<a class="btn wa" target="_blank" rel="noopener" href="{{ claim_link }}">أرسل رسالة التحويل عبر واتساب</a><a class="btn" href="{{ url_for('home') }}">العودة إلى الديون</a></div>
+<form method="post" action="{{ url_for('cancel_claim') }}" class="center" data-confirm="إلغاء البلاغ والعودة إلى اختيار المدة؟"><button class="link">لم أحوّل المبلغ بعد</button></form>
+{% else %}
+<h2>اختر مدة الاشتراك</h2>
+<p>{% if open %}{{ 'التجربة المجانية' if shop.trial else 'اشتراكك' }} حتى <b>{{ shop.ends_at|day }}</b>. إذا دفعت الآن، تُضاف المدة الجديدة إلى ما بقي.{% else %}{{ 'انتهت التجربة المجانية' if shop.trial else 'انتهى الاشتراك' }}. ديونك محفوظة، وتعود إضافة الفواتير فور تفعيل الاشتراك.{% endif %}</p>
+{% if saved.n %}<p class="note">مسجّل عندك الآن {{ saved.n }} من فواتير الدين، بمجموع <b>{{ saved.total|money }} شيقل</b>.</p>{% endif %}
+{% if claim %}<p class="note bad">لم يصلنا التحويل السابق ({{ claim.amount }} شيقل). تحقق من تطبيق البنك، أو راسلنا عبر واتساب.</p>{% endif %}
+<form method="get" action="{{ url_for('pay') }}" class="stack">
+{% for months,price in prices.items() %}<label class="plan"><input type="radio" name="months" value="{{ months }}" {{ 'checked' if months==6 }}><span><b>{{ names[months] }}</b><small>{{ {1:'تجدده كل شهر',6:'ادفع 5 شهور وخذ السادس مجاناً',12:'توفر 80 شيقل عن الدفع الشهري'}[months] }}</small></span><strong>{{ price }} شيقل</strong></label>{% endfor %}
+<button class="btn main">متابعة إلى الدفع</button></form>
+<p class="center"><a class="link" target="_blank" rel="noopener" href="{{ help_link }}">لديك سؤال؟ راسلنا عبر واتساب</a></p>
+{% endif %}
+{% endblock %}

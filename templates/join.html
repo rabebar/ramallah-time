@@ -593,6 +593,17 @@ body { background: #F5F8F9; }
     <b data-ar="انضم ←" data-en="Join →">انضم ←</b>
    </a>
   </article>
+  <article class="service-choice-card debtflex-product">
+   <span class="product-label" data-ar="للسوبرماركت والمحلات" data-en="For Shops">للسوبرماركت والمحلات</span>
+   <img class="service-icon" src="/debtflex/static/icons/icon-192.png" alt="" width="56" height="56">
+   <h3 data-ar="DebtFlex لديون الزبائن" data-en="DebtFlex for Customer Debts">DebtFlex لديون الزبائن</h3>
+   <p data-ar="صوّر فاتورة الدين واختر اسم الزبون. يحسب لك مجموع ما على كل زبون، ويجهّز كشف حسابه لواتساب." data-en="Photograph the credit invoice and pick the customer. It adds up what everyone owes and prepares a WhatsApp statement.">صوّر فاتورة الدين واختر اسم الزبون. يحسب لك مجموع ما على كل زبون، ويجهّز كشف حسابه لواتساب.</p>
+   <div class="product-price"><strong data-ar="30 شيقل" data-en="30 ILS">30 شيقل</strong><span data-ar="في الشهر · 3 أيام تجربة مجانية" data-en="per month · 3-day free trial">في الشهر · 3 أيام تجربة مجانية</span></div>
+   <div class="product-actions">
+    <a class="service-choice-action" href="/debtflex/register" data-ar="ابدأ التجربة" data-en="Start Free Trial">ابدأ التجربة</a>
+    <a class="product-link" href="/products/debtflex" data-ar="صفحة المنتج" data-en="Product Page">صفحة المنتج</a>
+   </div>
+  </article>
   <article class="service-choice-card kids-product">
    <span class="product-label" data-ar="للأطفال" data-en="For Kids">للأطفال</span>
    <img class="service-icon" src="/static/brand/products/kids-world.svg" alt="" width="56" height="56">
@@ -656,6 +667,7 @@ function setLang(lang) {
  const isAr = lang === 'ar';
  const localizedRoutes = {
   '/products/flex': '/en/products/flex',
+  '/products/debtflex': '/en/products/debtflex',
   '/services/custom-websites': '/en/services/custom-websites'
  };
  document.documentElement.lang = lang;

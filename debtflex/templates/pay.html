@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}دفع الاشتراك | DebtFlex{% endblock %}
+{% block content %}
+<div class="card row" style="display:flex"><span>المبلغ المطلوب<br><span class="dim">اشتراك {{ name }}</span></span><b style="font-size:28px">{{ amount }} شيقل</b></div>
+{% if details %}
+{% if details.has_qr %}<div class="card center"><img src="{{ url_for('payment_qr') }}" alt="رمز الدفع QR" style="width:min(230px,80%);margin:auto"><b>امسح الرمز من تطبيق بنكك</b><span class="dim">تحويل فوري عبر iBURAQ من أي بنك أو محفظة</span></div>{% endif %}
+<div class="card">
+{% macro line(label,value,copy) %}<div class="line"><span><small>{{ label }}</small><bdi dir="auto">{{ value }}</bdi></span>{% if copy %}<button type="button" class="mini" data-copy="{{ copy }}">نسخ</button>{% endif %}</div>{% endmacro %}
+{% if details.phone %}{{ line('حوّل إلى رقم الجوال',details.phone,details.phone) }}{% endif %}
+{% if details.iban %}{{ line('رقم الآيبان',details.iban_text,details.iban) }}{% endif %}
+{{ line('اسم صاحب الحساب',details.holder,'') }}
+{{ line('اكتب في ملاحظة التحويل',code,code) }}</div>
+<p class="note">قبل التحويل، تأكد أن الاسم الظاهر في تطبيق البنك هو <b>{{ details.holder }}</b>.</p>
+<form method="post" action="{{ url_for('claim') }}" data-whatsapp="{{ link }}"><input type="hidden" name="months" value="{{ months }}"><button class="btn wa">حوّلت المبلغ، أبلغكم عبر واتساب</button></form>
+{% else %}
+<div class="card"><b>نتفق على طريقة الدفع عبر واتساب</b><p>أرسل الرسالة الجاهزة، ونرد عليك بطريقة الدفع. يعمل الاشتراك فور تأكيد الدفع.</p></div><a class="btn wa" target="_blank" rel="noopener" href="{{ ask }}">إتمام الدفع عبر واتساب</a>
+{% endif %}
+<a class="btn" href="{{ url_for('subscription') }}">تغيير المدة</a>
+{% endblock %}

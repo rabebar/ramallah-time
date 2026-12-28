@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, current_app, request, session
 
 visits_bp = Blueprint('visits', __name__)
-PAGES = {'home': 'الصفحة الرئيسية', 'flex': 'صفحة FLEX', 'kids': 'صفحة عالم الأطفال', 'websites': 'صفحة تصميم المواقع'}
+PAGES = {'home': 'الصفحة الرئيسية', 'flex': 'صفحة FLEX', 'debtflex': 'صفحة DebtFlex', 'kids': 'صفحة عالم الأطفال', 'websites': 'صفحة تصميم المواقع'}
 BOTS = ('bot', 'crawl', 'spider', 'slurp', 'preview', 'facebookexternalhit', 'headless', 'python', 'curl', 'wget', 'monitor', 'uptime',
         'phantom', 'selenium', 'puppeteer', 'playwright', 'lighthouse', 'scrap', 'http-client', 'okhttp', 'go-http')
 _ready = False

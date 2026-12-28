@@ -6,3 +6,4 @@ __pycache__/
 static/uploads/*
 !static/uploads/.gitkeep
 private_uploads/
+debtflex_photos/

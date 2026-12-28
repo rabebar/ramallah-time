@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% import '_fields.html' as f %}
+{% block title %}حساب جديد | DebtFlex{% endblock %}
+{% block content %}
+<form method="post" class="card"><h2>جرّب 3 أيام مجاناً</h2><p class="dim">يبدأ حسابك فوراً. لا يُطلب منك أي دفع الآن.</p>
+<label class="field">اسم المحل<input type="text" name="shop_name" maxlength="80" placeholder="سوبرماركت الحارة" value="{{ form.get('shop_name','') }}" required></label>
+<label class="field">اسمك<input type="text" name="full_name" maxlength="80" autocomplete="name" value="{{ form.get('full_name','') }}" required></label>
+<label class="field">رقم الجوال<input type="tel" name="phone" dir="ltr" style="text-align:right" autocomplete="username" placeholder="0599000111" value="{{ form.get('phone','') }}" required></label>
+{{ f.cc(form.get('cc','970')) }}
+{{ f.password('pw','password','كلمة المرور (8 خانات على الأقل)','new-password') }}
+{{ f.password('pw2','password_confirm','اكتب كلمة المرور مرة أخرى','new-password') }}
+<button class="btn main">ابدأ التجربة</button>
+<p class="dim">بيانات زبائنك لمحلك فقط، ولا يراها أي محل آخر.</p></form>
+<a class="btn" href="{{ url_for('login') }}">عندي حساب، تسجيل الدخول</a>
+{% endblock %}

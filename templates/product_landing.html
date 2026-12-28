@@ -21,6 +21,27 @@
       ('Daily income and expenses', 'Review daily receipts, expenses, and cash figures from one dashboard.'),
       ('Maintenance and updates', 'The subscription includes hosting, general updates, maintenance, and routine support.')
     ] %}
+  {% elif product == 'debtflex' %}
+    {% set page_title = 'DebtFlex: Customer Debts for Shops' %}
+    {% set eyebrow = 'For supermarkets, groceries and shops' %}
+    {% set headline = 'Photograph the credit invoice and know what every customer owes' %}
+    {% set summary = 'Instead of a box of paper invoices: take a picture, DebtFlex reads the printed total, and you pick the customer. See each customer\'s balance at once and send a statement on WhatsApp.' %}
+    {% set price = '3-day free trial · 30 ILS monthly · 150 ILS for 6 months · 280 ILS yearly · no setup fee' %}
+    {% set primary_url = '/debtflex/register' %}
+    {% set primary_label = 'Start the 3-Day Trial' %}
+    {% set login_url = '/debtflex/login' %}
+    {% set login_label = 'DebtFlex Login' %}
+    {% set accent = '#0b6484' %}
+    {% set hero_visual = '/static/assets/product-debtflex.webp' %}
+    {% set hero_visual_alt = 'DebtFlex phone screens: total debts and confirming an invoice amount' %}
+    {% set features = [
+      ('Invoice pictures', 'Put the total inside the frame and it is read for you. Correct it before saving if needed.'),
+      ('No customer forms', 'A name is enough. The phone number is optional and can be added later.'),
+      ('A balance for everyone', 'What each customer owes, how many invoices, and the oldest unpaid one.'),
+      ('Partial payments', 'Payments settle the oldest invoice first and can be undone.'),
+      ('WhatsApp statements', 'A ready message with dates, amounts and the total. You press send.'),
+      ('Staff accounts', 'Staff add invoices; you decide who may record payments.')
+    ] %}
   {% else %}
     {% set page_title = 'Custom Website and Web System Design' %}
     {% set eyebrow = 'Made-to-order development' %}
@@ -64,6 +85,27 @@
     ('الدخل والمصروفات اليومية', 'متابعة المقبوضات والمصروفات وحركة اليوم من لوحة واحدة.'),
     ('الصيانة والتحديثات', 'يشمل الاشتراك الاستضافة والتحديثات العامة والصيانة والدعم المعتاد.')
   ] %}
+{% elif product == 'debtflex' %}
+  {% set page_title = 'DebtFlex لديون السوبرماركت والمحلات' %}
+  {% set eyebrow = 'للسوبرماركت والبقالات والمحلات' %}
+  {% set headline = 'صوّر فاتورة الدين، واعرف ما على كل زبون' %}
+  {% set summary = 'بدل علبة الفواتير: تصوّر الفاتورة، يقرأ DebtFlex المبلغ المطبوع، وتختار اسم الزبون. تعرف فوراً مجموع ما على كل زبون، وترسل له كشف حسابه عبر واتساب.' %}
+  {% set price = '3 أيام تجربة مجانية · شهر 30 شيقل · 6 شهور 150 · سنة 280 · بدون رسوم تأسيس' %}
+  {% set primary_url = '/debtflex/register' %}
+  {% set primary_label = 'جرّب 3 أيام مجاناً' %}
+  {% set login_url = '/debtflex/login' %}
+  {% set login_label = 'دخول DebtFlex' %}
+  {% set accent = '#0b6484' %}
+  {% set hero_visual = '/static/assets/product-debtflex.webp' %}
+  {% set hero_visual_alt = 'شاشات DebtFlex على الهاتف: مجموع الديون، وتأكيد مبلغ الفاتورة' %}
+  {% set features = [
+    ('تصوير الفاتورة', 'ضع المجموع داخل الإطار، فيقرأه البرنامج. وتصحح المبلغ قبل الحفظ إن لزم.'),
+    ('بدون تسجيل زبائن', 'يكفي الاسم. رقم الجوال اختياري، وتضيفه متى شئت.'),
+    ('مجموع كل زبون', 'ما عليه الآن، وعدد فواتيره، وأقدم فاتورة لم تُسدد.'),
+    ('الدفعات الجزئية', 'تُخصم الدفعة من أقدم فاتورة أولاً، ويمكن إلغاؤها إذا سُجلت بالخطأ.'),
+    ('كشف حساب عبر واتساب', 'رسالة جاهزة بالتواريخ والمبالغ والمجموع، ترسلها أنت بضغطة.'),
+    ('حسابات للموظفين', 'الموظف يضيف الفواتير، وأنت تقرر إن كان يسجل الدفعات.')
+  ] %}
 {% else %}
   {% set page_title = 'تصميم موقع أو نظام خاص' %}
   {% set eyebrow = 'خدمة تطوير حسب الطلب' %}
@@ -104,7 +146,7 @@
   <style>
     :root{--accent:{{ accent }};--ink:#17221f;--muted:#68746f;--line:#e1e7e4;--soft:#f5f8f7;--gold:#c49a43}*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth}body{font-family:"Cairo",sans-serif;color:var(--ink);background:#fbfdfc}body.ltr{font-family:"Inter",sans-serif}.wrap{width:min(1080px,calc(100% - 36px));margin:auto}
     header{border-bottom:1px solid var(--line);background:#fff}.nav{height:70px;display:flex;align-items:center;gap:12px}.brand{display:flex;align-items:center;gap:9px;font-weight:800;text-decoration:none;color:var(--ink)}.mark{width:37px;height:37px;display:grid;place-items:center;border-radius:10px;background:var(--accent);color:#fff}.back{margin-inline-start:auto;text-decoration:none;font-size:12px;font-weight:700;color:#58655f}.lang-switch{min-width:52px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--accent);text-align:center;text-decoration:none;font-size:11px;font-weight:800}
-    .hero{padding:72px 0 66px;background:radial-gradient(circle at 15% 5%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 35%)}.hero-inner{display:grid;grid-template-columns:minmax(0,.9fr) minmax(420px,1.1fr);align-items:center;gap:42px}.hero-copy{text-align:right}.eyebrow{display:inline-block;padding:6px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent) 10%,white);color:var(--accent);font-size:11px;font-weight:800}.hero h1{font-size:clamp(36px,4.7vw,62px);line-height:1.22;margin:16px 0}.hero p{max-width:650px;color:var(--muted);font-size:14px;line-height:2}.price{margin-top:18px;color:var(--accent);font-size:15px;font-weight:800}.hero .actions{justify-content:flex-start}.hero-visual{position:relative;isolation:isolate}.hero-visual:before{content:"";position:absolute;inset:8% -4% -7% 9%;z-index:-1;border-radius:32px;background:color-mix(in srgb,var(--accent) 12%,#fff);transform:rotate(2deg)}.hero-visual img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:26px;box-shadow:0 24px 70px color-mix(in srgb,var(--accent) 22%,transparent)}.actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:24px}.btn{min-height:50px;display:inline-flex;align-items:center;justify-content:center;padding:0 21px;border-radius:12px;text-decoration:none;font-size:12px;font-weight:800}.btn.primary{background:var(--accent);color:#fff}.btn.secondary{border:1px solid var(--line);background:#fff;color:var(--accent)}
+    .hero{padding:72px 0 66px;background:radial-gradient(circle at 15% 5%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 35%)}.hero-inner{display:grid;grid-template-columns:minmax(0,.9fr) minmax(420px,1.1fr);align-items:center;gap:42px}.hero-copy{text-align:right}.eyebrow{display:inline-block;padding:6px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent) 10%,white);color:var(--accent);font-size:11px;font-weight:800}.hero h1{font-size:clamp(36px,4.7vw,62px);line-height:1.22;margin:16px 0}.hero p{max-width:650px;color:var(--muted);font-size:14px;line-height:2}.price{margin-top:18px;color:var(--accent);font-size:15px;font-weight:800}.hero .actions{justify-content:flex-start}.hero-visual{position:relative;isolation:isolate}.hero-visual:before{content:"";position:absolute;inset:8% -4% -7% 9%;z-index:-1;border-radius:32px;background:color-mix(in srgb,var(--accent) 12%,#fff);transform:rotate(2deg)}.hero-visual img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:26px;box-shadow:0 24px 70px color-mix(in srgb,var(--accent) 22%,transparent)}.actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:24px}.btn{min-height:50px;display:inline-flex;align-items:center;justify-content:center;padding:0 21px;border-radius:12px;text-decoration:none;font-size:12px;font-weight:800}.btn.primary{background:var(--accent);color:#fff}.btn.secondary{border:1px solid var(--line);background:#fff;color:var(--accent)}
     .features{padding:60px 0}.section-head{text-align:center;margin-bottom:25px}.section-head small{color:var(--gold);font-weight:800}.section-head h2{font-size:32px;margin-top:6px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{padding:23px;border:1px solid var(--line);border-radius:18px;background:#fff}.card span{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:color-mix(in srgb,var(--accent) 9%,white);color:var(--accent);font-weight:800}.card h3{font-size:15px;margin:13px 0 7px}.card p{color:var(--muted);font-size:11px;line-height:1.9}
     .work{display:grid;grid-template-columns:.9fr 1.1fr;overflow:hidden;margin:25px auto 65px;border-radius:23px;background:#102e27;color:#fff}.work img{width:100%;height:100%;min-height:350px;object-fit:cover;object-position:top}.work-copy{padding:35px;display:flex;flex-direction:column;justify-content:center}.work-copy small{color:#e0c476;font-weight:800}.work h2{font-size:29px;margin:7px 0}.work p{color:#c8d7d1;font-size:12px;line-height:1.9}.work a{align-self:flex-start;margin-top:17px;color:#102e27;background:#dec475;padding:11px 16px;border-radius:10px;text-decoration:none;font-size:11px;font-weight:800}
     .hero-visual.flex-product-visual{display:grid;place-items:center;min-height:430px;overflow:hidden;border-radius:28px;background:linear-gradient(145deg,#e8f8fc,#fff 62%,#d9f1f8);box-shadow:0 24px 70px color-mix(in srgb,var(--accent) 20%,transparent)}.hero-visual.flex-product-visual:before{inset:7%;background:radial-gradient(circle,#fff,rgba(255,255,255,.2));transform:none}.hero-visual.flex-product-visual>img{position:relative;width:88%;height:auto;aspect-ratio:auto;object-fit:contain;border-radius:0;box-shadow:none}
@@ -130,6 +172,6 @@
   </main>
   <footer><img class="rt-footer-logo" src="/static/brand/rt-logo.png" alt="RT Studio — Software Solutions for Small Businesses" width="624" height="204">© 2026 RT Studio · {{ 'Made in Palestine' if is_en else 'صُنع في فلسطين' }}</footer>
   <script>localStorage.setItem('rt_lang','{{ lang|default("ar") }}');</script>
-{% with page='flex' if product=='flex' else 'websites' %}{% include '_visit.html' %}{% endwith %}
+{% with page=product if product in ('flex','debtflex') else 'websites' %}{% include '_visit.html' %}{% endwith %}
 </body>
 </html>
