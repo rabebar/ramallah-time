@@ -19,7 +19,7 @@ from debtflex.store import clean_name, db, money, norm, stamp, units
 
 app = Flask(__name__)
 WHATSAPP = "970592776784"
-VERSION = "2"  # changes with every release, so phones load the new files
+VERSION = "3"  # changes with every release, so phones load the new files
 
 
 def secret_key():
@@ -717,7 +717,7 @@ def export():
 @app.get("/manifest.webmanifest")
 def manifest():
     base = url_for("home")
-    icon = lambda size, purpose: {"src": url_for("static", filename=f"icons/icon-{size}.png"), "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
+    icon = lambda size, purpose: {"src": url_for("static", filename=f"icons/wallet-{size}.png"), "sizes": f"{size}x{size}", "type": "image/png", "purpose": purpose}
     response = jsonify(name="DebtFlex", short_name="DebtFlex", id=base, start_url=base, scope=base, display="standalone", lang="ar", dir="rtl",
                        background_color="#0f1b3d", theme_color="#0f1b3d", icons=[icon(192, "any"), icon(512, "any"), icon(512, "maskable")])
     response.mimetype = "application/manifest+json"

@@ -1,5 +1,5 @@
 // الواجهة تفتح حتى مع اتصال ضعيف. بيانات الديون لا تُحفظ هنا أبداً.
-const CACHE='debtflex-v2';
+const CACHE='debtflex-v3';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./'].map(u=>new Request(u,{cache:'reload'}))).catch(()=>{})))});
 self.addEventListener('activate',e=>e.waitUntil(Promise.all([caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('debtflex-')&&x!==CACHE).map(x=>caches.delete(x)))),self.clients.claim()])));
 self.addEventListener('fetch',e=>{

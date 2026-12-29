@@ -77,7 +77,7 @@ function installTip(){
 }
 function home(){
   const n=S.customers.filter(x=>has(x.owe)).length;
-  draw(`<header class="top"><div class="row"><div class="brand"><img src="static/icons/icon-192.png" alt=""><div><h1 dir="ltr">Debt<em>Flex</em></h1><span>${esc(S.shop)}</span></div></div>${S.owner?'<a class="back" href="settings">الإعدادات</a>':''}</div><p class="big-sum">${big(sum())}</p><p>${n?`مجموع الديون على ${n===1?'زبون واحد':n===2?'زبونين':n<11?n+' زبائن':n+' زبوناً'}`:'لا توجد ديون مسجّلة'}</p></header>${strip()}
+  draw(`<header class="top"><div class="row"><div class="brand"><h1><img src="static/icons/logo.webp" alt="DebtFlex" width="180" height="60"></h1><span>${esc(S.shop)}</span></div>${S.owner?'<a class="back" href="settings">الإعدادات</a>':''}</div><p class="big-sum">${big(sum())}</p><p>${n?`مجموع الديون على ${n===1?'زبون واحد':n===2?'زبونين':n<11?n+' زبائن':n+' زبوناً'}`:'لا توجد ديون مسجّلة'}</p></header>${strip()}
   ${Q.length?`<button class="strip" style="width:calc(100% - 32px)" data-a="resume"><span>${Q.length===1?'فاتورة مصوّرة لم تُحفظ بعد.':`${Q.length} فواتير مصوّرة لم تُحفظ بعد.`}</span><b>أكمل الحفظ</b></button>`:''}
   ${S.customers.length?`<div class="pad stack"><input type="search" id="find" placeholder="ابحث عن اسم" aria-label="ابحث عن اسم" value="${esc(find)}"><div class="seg"><button data-a="sort" data-id="big" aria-pressed="${sort==='big'}">الأكبر ديناً</button><button data-a="sort" data-id="old" aria-pressed="${sort==='old'}">الأقدم ديناً</button></div></div><div id="rows">${rows()}</div>`
   :`<div class="pad stack"><div class="card"><h2>ابدأ من علبة الفواتير</h2><p>صوّر فواتير الدين الموجودة عندك واحدة وراء الأخرى، ثم اختر اسم الزبون لكل فاتورة. يظهر لك فوراً مجموع ما على كل زبون.</p></div></div>`}
@@ -295,7 +295,7 @@ let hiddenAt=0;document.addEventListener('visibilitychange',async()=>{
 });
 async function boot(){
   try{await load();await recall();show()}
-  catch(e){if(e.message)draw(`<header class="top"><div class="brand"><img src="static/icons/icon-192.png" alt=""><h1 dir="ltr">Debt<em>Flex</em></h1></div></header><div class="pad stack"><p class="note bad">${esc(e.message)}</p><button class="btn main" data-a="retry">حاول مرة أخرى</button></div>`)}
+  catch(e){if(e.message)draw(`<header class="top"><div class="brand"><h1><img src="static/icons/logo.webp" alt="DebtFlex" width="180" height="60"></h1></div></header><div class="pad stack"><p class="note bad">${esc(e.message)}</p><button class="btn main" data-a="retry">حاول مرة أخرى</button></div>`)}
 }
 boot();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});

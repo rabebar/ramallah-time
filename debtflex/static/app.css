@@ -17,11 +17,11 @@ h1,h2,p{margin:0}h2{font-size:18px;font-weight:800}
 .btn svg{width:26px;height:26px;flex:none}.btn:disabled{opacity:.45;cursor:default}
 input[type=text],input[type=search],input[type=tel],input[type=password]{width:100%;min-height:54px;padding:10px 14px;border:2px solid var(--navy);border-radius:14px;background:var(--bg);font-size:17px}
 label.field{display:grid;gap:6px;font-weight:700}
-.top{background:var(--rt);color:#fff;border-bottom:4px solid var(--teal);padding:16px 16px 20px;padding-top:max(16px,env(safe-area-inset-top))}
+.top{background:var(--rt);color:#fff;border-bottom:4px solid #e0ac45;padding:16px 16px 20px;padding-top:max(16px,env(safe-area-inset-top))}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .top h1{font-size:21px;font-weight:800;overflow-wrap:anywhere}
-.brand{display:flex;align-items:center;gap:12px}.brand span{font-size:15px;color:#c9d8ea;overflow-wrap:anywhere}
-.brand img{width:48px;height:48px;border-radius:12px;flex:none;box-shadow:0 0 0 2px #ffffff59}.brand h1{font-size:25px;line-height:1.15;text-align:right}
+.brand{display:grid;gap:4px;min-width:0}.brand span{font-size:16px;color:#dbe6f2;overflow-wrap:anywhere}
+.brand h1{line-height:0}.brand img{width:180px;height:auto}
 .big-sum{font-size:clamp(42px,14vw,62px);font-weight:800;line-height:1.1;margin-top:10px}
 .back{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:2px solid #fff;border-radius:12px;background:none;color:#fff;font-weight:700;flex:none;text-decoration:none}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
@@ -83,7 +83,6 @@ footer img{width:32px;height:32px;border-radius:8px}footer a{color:var(--act);fo
 .check{display:flex;gap:10px;align-items:center;font-weight:700;min-height:44px}.check input{width:24px;height:24px;accent-color:var(--act);flex:none}
 @media (min-width:560px){.page{border-inline:2px solid var(--line)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.brand h1 em{font-style:normal;color:#5eead4}
 select{font:inherit;color:inherit;font-weight:700;min-height:54px;width:100%;padding:8px 12px;border:2px solid var(--navy);border-radius:14px;background:var(--bg)}
 .amt select{width:auto;max-width:46%;min-height:48px;flex:none;border-radius:10px;background:var(--soft);font-size:16px}
 .big-sum small{display:block;font-size:.52em;line-height:1.35}

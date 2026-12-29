@@ -10,15 +10,15 @@
   <link rel="stylesheet" href="{{ url_for('static',filename='app.css') }}?v={{ version }}">
   <link rel="manifest" href="{{ url_for('manifest') }}">
   <meta name="theme-color" content="#0f1b3d">
-  <link rel="icon" type="image/png" href="{{ url_for('static',filename='icons/icon-192.png') }}">
-  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static',filename='icons/icon-180.png') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static',filename='icons/wallet-192.png') }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static',filename='icons/wallet-180.png') }}">
   <meta name="apple-mobile-web-app-title" content="DebtFlex">
 </head>
 <body>
 {% macro foot() %}<img src="{{ url_for('static',filename='icons/rt.png') }}" alt=""><span>© 2026 RT Studio. جميع الحقوق محفوظة</span><a href="https://www.rtstudio.store" dir="ltr">rtstudio.store</a>{% endmacro %}
 {% block body %}
 <main class="page">
-  <header class="top"><div class="row"><div class="brand"><img src="{{ url_for('static',filename='icons/icon-192.png') }}" alt=""><div><h1 dir="ltr">Debt<em>Flex</em></h1><span>{% block sub %}{{ shop.name if shop else 'ديون الزبائن من صور الفواتير' }}{% endblock %}</span></div></div>{% if user %}<a class="back" href="{{ url_for('home') }}">رجوع</a>{% endif %}</div></header>
+  <header class="top"><div class="row"><div class="brand"><h1><img src="{{ url_for('static',filename='icons/logo.webp') }}" alt="DebtFlex" width="180" height="60"></h1><span>{% block sub %}{{ shop.name if shop else 'ديون الزبائن من صور الفواتير' }}{% endblock %}</span></div>{% if user %}<a class="back" href="{{ url_for('home') }}">رجوع</a>{% endif %}</div></header>
   <div class="pad stack">
   {% for kind,text in get_flashed_messages(with_categories=true) %}<p class="note {{ 'ok' if kind=='ok' else 'bad' }}" role="alert">{{ text }}</p>{% endfor %}
   {% block content %}{% endblock %}

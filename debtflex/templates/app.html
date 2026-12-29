@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block body %}
-<main id="app" class="page"><header class="top"><div class="brand"><img src="{{ url_for('static',filename='icons/icon-192.png') }}" alt=""><h1 dir="ltr">Debt<em>Flex</em></h1></div></header><p class="pad dim">جارٍ التحميل…</p></main>
+<main id="app" class="page"><header class="top"><div class="brand"><h1><img src="{{ url_for('static',filename='icons/logo.webp') }}" alt="DebtFlex" width="180" height="60"></h1></div></header><p class="pad dim">جارٍ التحميل…</p></main>
 <template id="foot">{{ foot() }}</template>
 <input id="one" type="file" accept="image/*" capture="environment" hidden aria-label="تصوير فاتورة">
 <input id="many" type="file" accept="image/*" multiple hidden aria-label="اختيار صور فواتير">
