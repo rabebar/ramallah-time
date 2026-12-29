@@ -15,11 +15,11 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from debtflex import store
-from debtflex.store import agorot, clean_name, db, money, norm, stamp
+from debtflex.store import clean_name, db, money, norm, stamp, units
 
 app = Flask(__name__)
 WHATSAPP = "970592776784"
-VERSION = "1"  # changes with every release, so phones load the new files
+VERSION = "2"  # changes with every release, so phones load the new files
 
 
 def secret_key():
@@ -121,7 +121,7 @@ def headers(response):
 
 @app.context_processor
 def common():
-    return {"version": VERSION, "shop": g.get("shop"), "user": g.get("user"), "owner": g.get("owner")}
+    return {"version": VERSION, "currencies": store.CURRENCIES, "shop": g.get("shop"), "user": g.get("user"), "owner": g.get("owner")}
 
 
 def fingerprint(password_hash):
@@ -211,7 +211,7 @@ def register_post():
             elif connection.execute("SELECT 1 FROM users WHERE phone=?", (phone,)).fetchone():
                 problem = "رقم الجوال مسجّل من قبل. سجّل الدخول، أو تواصل معنا إذا نسيت كلمة المرور."
             else:
-                _, user_id = store.create_shop(connection, shop_name, owner, phone, request.form.get("cc"), password)
+                _, user_id = store.create_shop(connection, shop_name, owner, phone, request.form.get("cc"), password, currency=request.form.get("currency"))
                 record(connection, key)
                 password_hash = connection.execute("SELECT password_hash FROM users WHERE id=?", (user_id,)).fetchone()[0]
     if problem:
@@ -238,10 +238,11 @@ def settings():
 @app.post("/settings/shop")
 def save_shop():
     name = clean_name(request.form.get("shop_name"))
-    if name:
+    currency = request.form.get("currency", g.shop["currency"])
+    if name and currency in store.CURRENCIES:
         with db(write=True) as connection:
-            connection.execute("UPDATE shops SET name=? WHERE id=?", (name, g.shop["id"]))
-        flash("حُفظ اسم المحل. سيظهر في كشوف الواتساب.", "ok")
+            connection.execute("UPDATE shops SET name=?,currency=? WHERE id=?", (name, currency, g.shop["id"]))
+        flash("حُفظت بيانات المحل. الديون المسجلة سابقاً تبقى بعملتها.", "ok")
     else:
         flash("اكتب اسم المحل.")
     return redirect(url_for("settings"))
@@ -343,8 +344,9 @@ def waiting_claim(connection):
 def subscription():
     with db() as connection:
         last = waiting_claim(connection)
-        saved = connection.execute("SELECT COUNT(*) n,COALESCE(SUM(amount-paid),0) total FROM invoices WHERE shop_id=? AND settled_at IS NULL AND deleted_at IS NULL",
-                                   (g.shop["id"],)).fetchone()
+        rows = connection.execute("SELECT currency,COUNT(*) n,SUM(amount-paid) total FROM invoices WHERE shop_id=? AND settled_at IS NULL AND deleted_at IS NULL GROUP BY currency",
+                                  (g.shop["id"],)).fetchall()
+        saved = {"n": sum(row["n"] for row in rows), "total": " و ".join(money(total, code) for code, total in store.totals(rows))}
     return render_template("subscription.html", open=store.is_open(g.shop), prices=store.PRICES, names=store.PLAN_NAMES, saved=saved,
                            claim=last if last and last["status"] in ("waiting", "rejected") else None,
                            claim_link=claim_link(g.shop, last["months"], last["amount"]) if last else "",
@@ -433,6 +435,13 @@ def token_from(value):
 OPEN_DEBT = "settled_at IS NULL AND deleted_at IS NULL"
 
 
+def currency_from(value, default):
+    value = value or default
+    if value not in store.CURRENCIES:
+        raise Problem("العملة غير معروفة.")
+    return value
+
+
 def subscription_state():
     shop = g.shop
     end = store.parse(shop["ends_at"])
@@ -445,26 +454,33 @@ def state():
     with db() as connection:
         rows = connection.execute(
             f"""SELECT c.id,c.name n,c.tel,COUNT(i.id) uses,
-                       COALESCE(SUM(CASE WHEN i.settled_at IS NULL THEN i.amount-i.paid END),0) owe,
                        COUNT(CASE WHEN i.settled_at IS NULL THEN i.id END) count,
                        MIN(CASE WHEN i.settled_at IS NULL THEN i.created_at END) oldest
                 FROM customers c LEFT JOIN invoices i ON i.customer_id=c.id AND i.deleted_at IS NULL
                 WHERE c.shop_id=? GROUP BY c.id ORDER BY uses DESC,c.id""", (g.shop["id"],)).fetchall()
+        owed = {}
+        for row in connection.execute(f"SELECT customer_id,currency,SUM(amount-paid) total FROM invoices WHERE shop_id=? AND {OPEN_DEBT} GROUP BY customer_id,currency", (g.shop["id"],)):
+            owed.setdefault(row["customer_id"], []).append(row)
         waiting = connection.execute("SELECT 1 FROM claims WHERE shop_id=? AND status='waiting'", (g.shop["id"],)).fetchone()
-    return jsonify(ok=True, me=g.user["id"], shop=g.shop["name"], owner=g.owner, can_pay=bool(g.user["can_pay"]), customers=[dict(row) for row in rows],
+    return jsonify(ok=True, me=g.user["id"], shop=g.shop["name"], owner=g.owner, can_pay=bool(g.user["can_pay"]), cur=g.shop["currency"],
+                   currencies={code: {"n": name, "s": sign, "d": places} for code, (name, sign, places) in store.CURRENCIES.items()},
+                   customers=[{**dict(row), "owe": dict(store.totals(owed.get(row["id"], [])))} for row in rows],
                    sub={**subscription_state(), "waiting": bool(waiting)}, today=stamp()[:10])
 
 
 def invoice_json(row):
-    return {"id": row["id"], "amount": row["amount"], "paid": row["paid"], "at": row["created_at"], "photo": bool(row["photo"]), "settled": row["settled_at"]}
+    return {"id": row["id"], "cur": row["currency"], "amount": row["amount"], "paid": row["paid"], "at": row["created_at"], "photo": bool(row["photo"]), "settled": row["settled_at"]}
 
 
 def customer_json(connection, customer):
     invoices = connection.execute(f"SELECT * FROM invoices WHERE customer_id=? AND {OPEN_DEBT} ORDER BY created_at,id", (customer["id"],)).fetchall()
     settled = connection.execute("SELECT * FROM invoices WHERE customer_id=? AND settled_at IS NOT NULL AND deleted_at IS NULL ORDER BY settled_at DESC,id DESC LIMIT 30",
                                  (customer["id"],)).fetchall()
-    payments = connection.execute("SELECT id,amount,created_at at FROM payments WHERE customer_id=? AND undone_at IS NULL ORDER BY id DESC LIMIT 30", (customer["id"],)).fetchall()
-    return {"id": customer["id"], "n": customer["name"], "tel": customer["tel"], "owe": sum(row["amount"] - row["paid"] for row in invoices),
+    payments = connection.execute("SELECT id,amount,currency cur,got_amount got,got_currency got_cur,created_at at FROM payments WHERE customer_id=? AND undone_at IS NULL ORDER BY id DESC LIMIT 30", (customer["id"],)).fetchall()
+    owe = {}
+    for row in invoices:
+        owe[row["currency"]] = owe.get(row["currency"], 0) + row["amount"] - row["paid"]
+    return {"id": customer["id"], "n": customer["name"], "tel": customer["tel"], "owe": {code: owe[code] for code in store.CURRENCIES if code in owe},
             "open": [invoice_json(row) for row in invoices], "settled": [invoice_json(row) for row in settled], "payments": [dict(row) for row in payments]}
 
 
@@ -508,7 +524,8 @@ def delete_customer(customer_id):
 @app.post("/api/invoices")
 def add_invoice():
     token = token_from(request.form.get("token"))
-    amount = agorot(request.form.get("amount"))
+    currency = currency_from(request.form.get("currency"), g.shop["currency"])
+    amount = units(request.form.get("amount"), currency)
     if not amount:
         raise Problem("المبلغ غير صحيح.")
     customer_id = request.form.get("customer_id", type=int)
@@ -543,8 +560,8 @@ def add_invoice():
                         raise Problem("يوجد زبون بهذا الاسم. اختره من القائمة، أو أضف كلمة تميّز الشخص الآخر.", 409)
                     customer_id = connection.execute("INSERT INTO customers(shop_id,name,norm,tel,created_at) VALUES(?,?,?,?,?)",
                                                      (g.shop["id"], name, norm(name), tel or "", stamp())).lastrowid
-                connection.execute("INSERT INTO invoices(shop_id,customer_id,amount,photo,token,created_at,created_by) VALUES(?,?,?,?,?,?,?)",
-                                   (g.shop["id"], customer_id, amount, photo, token, stamp(), g.user["id"]))
+                connection.execute("INSERT INTO invoices(shop_id,customer_id,amount,currency,photo,token,created_at,created_by) VALUES(?,?,?,?,?,?,?,?)",
+                                   (g.shop["id"], customer_id, amount, currency, photo, token, stamp(), g.user["id"]))
             invoice_id = connection.execute("SELECT id FROM invoices WHERE shop_id=? AND token=?", (g.shop["id"], token)).fetchone()["id"]
             result = customer_json(connection, customer_or_404(connection, customer_id))
     except BaseException:
@@ -564,17 +581,21 @@ def may_change(row):
 
 @app.post("/api/invoices/<int:invoice_id>")
 def edit_invoice(invoice_id):
-    amount = agorot(body().get("amount"))
-    if not amount:
-        raise Problem("المبلغ غير صحيح.")
+    data = body()
     with db(write=True) as connection:
         row = invoice_or_404(connection, invoice_id)
         may_change(row)
+        currency = currency_from(data.get("currency"), row["currency"])
+        amount = units(data.get("amount"), currency)
+        if not amount:
+            raise Problem("المبلغ غير صحيح.")
+        if currency != row["currency"] and row["paid"]:
+            raise Problem("سُجّلت دفعة على هذه الفاتورة، فلا تتغير عملتها. ألغِ الدفعة أولاً.")
         if row["deleted_at"] or row["settled_at"]:
             raise Problem("هذه الفاتورة مغلقة.")
         if amount <= row["paid"]:
-            raise Problem(f"دُفع من هذه الفاتورة {money(row['paid'])} شيقل. المبلغ يجب أن يكون أكبر.")
-        connection.execute("UPDATE invoices SET amount=? WHERE id=?", (amount, invoice_id))
+            raise Problem(f"دُفع من هذه الفاتورة {money(row['paid'], currency)}. المبلغ يجب أن يكون أكبر.")
+        connection.execute("UPDATE invoices SET amount=?,currency=? WHERE id=?", (amount, currency, invoice_id))
         return jsonify(ok=True, customer=customer_json(connection, customer_or_404(connection, row["customer_id"])))
 
 
@@ -593,19 +614,23 @@ def remove_invoice(invoice_id, action):
 def add_payment(customer_id):
     need_money_right()
     data = body()
-    token, amount = token_from(data.get("token")), agorot(data.get("amount"))
-    if not amount:
+    token, currency = token_from(data.get("token")), currency_from(data.get("currency"), g.shop["currency"])
+    amount = units(data.get("amount"), currency)
+    # Paid in another currency: the shop says both what it received and what goes off the debt. Nothing is converted here.
+    got_currency = currency_from(data.get("got_currency"), currency)
+    got = units(data.get("got_amount"), got_currency) if got_currency != currency else None
+    if not amount or (got_currency != currency and not got):
         raise Problem("اكتب مبلغ الدفعة.")
     with db(write=True) as connection:
         customer_or_404(connection, customer_id)
         payment = connection.execute("SELECT id FROM payments WHERE shop_id=? AND token=?", (g.shop["id"], token)).fetchone()
         if not payment:
-            invoices = connection.execute(f"SELECT * FROM invoices WHERE customer_id=? AND {OPEN_DEBT} ORDER BY created_at,id", (customer_id,)).fetchall()
+            invoices = connection.execute(f"SELECT * FROM invoices WHERE customer_id=? AND currency=? AND {OPEN_DEBT} ORDER BY created_at,id", (customer_id, currency)).fetchall()
             owed = sum(row["amount"] - row["paid"] for row in invoices)
             if amount > owed:
-                raise Problem(f"المبلغ أكبر من الدين ({money(owed)} شيقل).")
-            payment_id = connection.execute("INSERT INTO payments(shop_id,customer_id,amount,token,created_at,created_by) VALUES(?,?,?,?,?,?)",
-                                            (g.shop["id"], customer_id, amount, token, stamp(), g.user["id"])).lastrowid
+                raise Problem(f"المبلغ أكبر من الدين ({money(owed, currency)}).")
+            payment_id = connection.execute("INSERT INTO payments(shop_id,customer_id,amount,currency,got_amount,got_currency,token,created_at,created_by) VALUES(?,?,?,?,?,?,?,?,?)",
+                                            (g.shop["id"], customer_id, amount, currency, got, got_currency if got else None, token, stamp(), g.user["id"])).lastrowid
             left = amount
             for row in invoices:  # oldest first
                 part = min(left, row["amount"] - row["paid"])
@@ -653,28 +678,33 @@ def export():
     safe = lambda text: "'" + text if text[:1] in "=+-@\t\r" else text  # never runs as a formula
     with db() as connection:
         rows = connection.execute(
-            f"""SELECT c.name,c.tel,i.amount,i.paid,i.created_at FROM invoices i JOIN customers c ON c.id=i.customer_id
+            f"""SELECT c.name,c.tel,i.amount,i.paid,i.created_at,i.currency FROM invoices i JOIN customers c ON c.id=i.customer_id
                 WHERE i.shop_id=? AND i.settled_at IS NULL AND i.deleted_at IS NULL ORDER BY c.name,i.created_at""", (g.shop["id"],)).fetchall()
-    totals = {}
+    part = lambda row: 10 ** store.CURRENCIES[row["currency"]][2]
+    people, sums = {}, {}
     for row in rows:
-        entry = totals.setdefault(row["name"], [row["tel"], 0, 0])
+        left = (row["amount"] - row["paid"]) / part(row)
+        entry = people.setdefault((row["name"], row["currency"]), [row["tel"], 0, 0])
         entry[1] += 1
-        entry[2] += row["amount"] - row["paid"]
+        entry[2] = round(entry[2] + left, 3)
+        sums[row["currency"]] = round(sums.get(row["currency"], 0) + left, 3)
     book = Workbook()
     sheet, detail = book.active, book.create_sheet("الفواتير")
     sheet.title = "الديون"
-    sheet.append(["الزبون", "الجوال", "عدد الفواتير", "مجموع الدين"])
-    for name, (tel, count, owed) in sorted(totals.items(), key=lambda item: -item[1][2]):
-        sheet.append([safe(name), tel, count, owed / 100])
-    sheet.append(["المجموع", "", len(rows), sum(entry[2] for entry in totals.values()) / 100])
-    detail.append(["الزبون", "التاريخ", "المبلغ", "دُفع منه", "الباقي"])
+    sheet.append(["الزبون", "الجوال", "عدد الفواتير", "مجموع الدين", "العملة"])
+    for (name, currency), (tel, count, owed) in sorted(people.items(), key=lambda item: (list(store.CURRENCIES).index(item[0][1]), -item[1][2])):
+        sheet.append([safe(name), tel, count, owed, store.CURRENCIES[currency][0]])
+    for currency in store.CURRENCIES:
+        if currency in sums:
+            sheet.append(["المجموع", "", sum(row["currency"] == currency for row in rows), sums[currency], store.CURRENCIES[currency][0]])
+    detail.append(["الزبون", "التاريخ", "المبلغ", "دُفع منه", "الباقي", "العملة"])
     for row in rows:
-        detail.append([safe(row["name"]), row["created_at"][:10], row["amount"] / 100, row["paid"] / 100, (row["amount"] - row["paid"]) / 100])
+        detail.append([safe(row["name"]), row["created_at"][:10], row["amount"] / part(row), row["paid"] / part(row), (row["amount"] - row["paid"]) / part(row), store.CURRENCIES[row["currency"]][0]])
     for page in (sheet, detail):
         page.sheet_view.rightToLeft = True
         for cell in page[1]:
             cell.font = Font(bold=True)
-        for letter, width in zip("ABCDE", (28, 18, 14, 14, 14)):
+        for letter, width in zip("ABCDEF", (28, 18, 14, 14, 14, 14)):
             page.column_dimensions[letter].width = width
     out = io.BytesIO()
     book.save(out)

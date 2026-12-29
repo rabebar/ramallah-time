@@ -6,6 +6,7 @@
 <label class="field">اسمك<input type="text" name="full_name" maxlength="80" autocomplete="name" value="{{ form.get('full_name','') }}" required></label>
 <label class="field">رقم الجوال<input type="tel" name="phone" dir="ltr" style="text-align:right" autocomplete="username" placeholder="0599000111" value="{{ form.get('phone','') }}" required></label>
 {{ f.cc(form.get('cc','970')) }}
+{{ f.currency(currencies,form.get('currency','ILS')) }}
 {{ f.password('pw','password','كلمة المرور (8 خانات على الأقل)','new-password') }}
 {{ f.password('pw2','password_confirm','اكتب كلمة المرور مرة أخرى','new-password') }}
 <button class="btn main">ابدأ التجربة</button>

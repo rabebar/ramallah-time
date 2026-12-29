@@ -1,6 +1,7 @@
 """DebtFlex data: shops, their customers, debts, payments and invoice pictures.
 
-Money is kept in agorot (whole numbers), so sums never drift. Used by the app itself and by RT Studio's admin panel.
+Money is kept in the smallest part of its currency (agorot, fils) as whole numbers, so sums never drift.
+Currencies are never converted: every debt and payment stays in the currency it was written in. Used by the app itself and by RT Studio's admin panel.
 """
 from __future__ import annotations
 
@@ -29,6 +30,10 @@ TIMEZONE = ZoneInfo("Asia/Hebron")
 TRIAL_DAYS = 3
 PRICES = {1: 30, 6: 150, 12: 280}  # shekels
 MONTHS = tuple(PRICES)
+CURRENCIES = {  # code: (name, sign, decimals)
+    "ILS": ("شيقل", "₪", 2), "JOD": ("دينار أردني", "د.أ", 3), "USD": ("دولار", "$", 2),
+    "SYP": ("ليرة سورية", "ل.س", 2), "KWD": ("دينار كويتي", "د.ك", 3),
+}
 PLAN_NAMES = {1: "شهر", 6: "6 شهور", 12: "سنة كاملة"}
 KEEP_PHOTO_DAYS = 30  # after the debt is settled or removed
 # The disk is shared with FLEX, so pictures stop long before it fills. The debt itself is always saved.
@@ -44,7 +49,8 @@ CREATE TABLE IF NOT EXISTS shops (
     trial INTEGER NOT NULL DEFAULT 1,
     ends_at TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    last_seen TEXT
+    last_seen TEXT,
+    currency TEXT NOT NULL DEFAULT 'ILS'
 );
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -78,6 +84,7 @@ CREATE TABLE IF NOT EXISTS invoices (
     created_by INTEGER,
     settled_at TEXT,
     deleted_at TEXT,
+    currency TEXT NOT NULL DEFAULT 'ILS',
     UNIQUE(shop_id, token)
 );
 CREATE INDEX IF NOT EXISTS invoices_customer ON invoices(customer_id);
@@ -91,6 +98,9 @@ CREATE TABLE IF NOT EXISTS payments (
     created_at TEXT NOT NULL,
     created_by INTEGER,
     undone_at TEXT,
+    currency TEXT NOT NULL DEFAULT 'ILS',  -- of the debt that went down
+    got_amount INTEGER,                    -- what was handed over, when it was in another currency
+    got_currency TEXT,
     UNIQUE(shop_id, token)
 );
 CREATE INDEX IF NOT EXISTS payments_customer ON payments(customer_id);
@@ -145,6 +155,16 @@ def init_db():
     connection = sqlite3.connect(DB_PATH, timeout=15)
     try:
         connection.executescript(SCHEMA)
+        # Databases made before currencies: everything in them is in shekels.
+        for table, column, kind in (("shops", "currency", "TEXT NOT NULL DEFAULT 'ILS'"), ("invoices", "currency", "TEXT NOT NULL DEFAULT 'ILS'"),
+                                    ("payments", "currency", "TEXT NOT NULL DEFAULT 'ILS'"), ("payments", "got_amount", "INTEGER"), ("payments", "got_currency", "TEXT")):
+            if column not in {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}:
+                try:
+                    connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+                except sqlite3.OperationalError as error:  # another worker added it at the same moment
+                    if "duplicate column" not in str(error):
+                        raise
+        connection.commit()
     finally:
         connection.close()
 
@@ -181,18 +201,32 @@ def norm(name):
     return text.translate(str.maketrans("أإآٱةى", "ااااهي"))
 
 
-def agorot(value):
-    """'44.5' -> 4450, or None when it is not a sensible amount."""
+def units(value, currency="ILS"):
+    """'44.5' -> 4450 in shekels, '12.750' -> 12750 in dinars. None when it is not a sensible amount."""
     text = str(value if value is not None else "").translate(ARABIC_DIGITS).strip().replace(",", ".")
-    if not re.fullmatch(r"\d{1,6}(\.\d{1,2})?", text):
+    places = CURRENCIES[currency][2]
+    if not re.fullmatch(r"\d{1,9}(\.\d{1,3})?", text):
         return None
     whole, _, part = text.partition(".")
-    total = int(whole) * 100 + int((part + "00")[:2])
-    return total or None
+    if part[places:].strip("0"):
+        return None
+    return (int(whole) * 10 ** places + int((part + "000")[:places])) or None
 
 
-def money(value):
-    return f"{(value or 0) / 100:,.2f}".removesuffix(".00")
+def money(value, currency="ILS"):
+    """4450 -> '44.50 ₪', 4400 -> '44 ₪'"""
+    _, sign, places = CURRENCIES[currency]
+    whole, part = divmod(value or 0, 10 ** places)
+    part = f"{part:0{places}d}"
+    if places == 3 and part.endswith("0"):
+        part = part[:2]
+    return f"{whole:,}" + (f".{part}" if part.strip("0") else "") + f" {sign}"
+
+
+def totals(rows):
+    """[(currency, amount)] in the fixed order of CURRENCIES."""
+    found = {row["currency"]: row["total"] for row in rows}
+    return [(code, found[code]) for code in CURRENCIES if found.get(code)]
 
 
 def local_phone(value):
@@ -226,10 +260,10 @@ def new_password():
 
 
 # ---------- shops ----------
-def create_shop(connection, shop_name, owner, phone, cc, password, days=TRIAL_DAYS):
+def create_shop(connection, shop_name, owner, phone, cc, password, days=TRIAL_DAYS, currency="ILS"):
     start = now()
-    shop_id = connection.execute("INSERT INTO shops(name,trial,ends_at,created_at) VALUES(?,1,?,?)",
-                                 (shop_name, stamp(start + timedelta(days=days)), stamp(start))).lastrowid
+    shop_id = connection.execute("INSERT INTO shops(name,trial,ends_at,created_at,currency) VALUES(?,1,?,?,?)",
+                                 (shop_name, stamp(start + timedelta(days=days)), stamp(start), currency if currency in CURRENCIES else "ILS")).lastrowid
     user_id = connection.execute(
         "INSERT INTO users(shop_id,full_name,phone,cc,password_hash,role,can_pay,created_at) VALUES(?,?,?,?,?,'owner',1,?)",
         (shop_id, owner, phone, cc if cc in ("970", "972") else "970", generate_password_hash(password), stamp(start))).lastrowid

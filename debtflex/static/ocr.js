@@ -1,7 +1,7 @@
 /* قراءة الرقم المطبوع: نقص الجزء المحدد، نكبّره ونوضحه، ثم نقرأ الأرقام فقط. كل ذلك على الهاتف نفسه. */
 const OCR=(()=>{
   const BASE=new URL('static/ocr/',document.baseURI.replace(/[^/]*([?#].*)?$/,'')).href;
-  let engine=null,busy=Promise.resolve();
+  let engine=null,busy=Promise.resolve(),places=2;
   const wait=(p,s)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),s*1000))]);
   function start(){
     return engine||(engine=(async()=>{
@@ -58,12 +58,13 @@ const OCR=(()=>{
     return{c,count:row.length,clipped};
   }
   function parse(data,p){
-    const t=(data.words||[]).map(x=>x.text).join('').replace(/^[.,]+|[.,]+$/g,'').replace(/,(?=\d{3}(\D|$))/g,'').replace(',','.');
-    const v=(t.match(/\./g)||[]).length>1?0:Math.round((parseFloat(t)||0)*100)/100,digits=t.replace(/\D/g,'').length;
+    const all=(data.words||[]).map(x=>x.text).join(''),t=all.replace(/^[.,]+|[.,]+$/g,'').replace(/,(?=\d{3}(\D|$))/g,'').replace(',','.');
+    const v=(t.match(/\./g)||[]).length>1?0:Math.round((parseFloat(t)||0)*1000)/1000,digits=t.replace(/\D/g,'').length;
     let c=v?Math.min(...data.words.map(x=>x.confidence)):0;
     if(digits!==p.count)c=Math.min(c,55); // عدد الأرقام المقروءة يخالف عدد الأشكال: قراءة مشكوك فيها
     if(p.clipped)c=Math.min(c,35);
-    if(/\.\d$|\.\d{3,}$/.test(t))c=Math.min(c,60);
+    if(/\.\d$|\.\d{4,}$/.test(t)||places<3&&/\.\d{3}$/.test(t))c=Math.min(c,60);
+    if(places>2&&/,\d{3}$/.test(all))c=Math.min(c,55); // 12,750 بالدينار: فاصلة آلاف أم كسر؟
     return{t,v:v<1e6?v:0,c};
   }
   function read(im,b,near){
@@ -85,5 +86,5 @@ const OCR=(()=>{
     };
     const mine=busy.catch(()=>{}).then(()=>wait(job(),60));busy=mine;return mine;
   }
-  return{read,start,get ready(){return !!engine}};
+  return{read,start,get ready(){return !!engine},set places(n){places=n}};
 })();

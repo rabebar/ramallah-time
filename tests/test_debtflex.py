@@ -85,26 +85,26 @@ class DebtFlexTest(unittest.TestCase):
         self.debt(30, customer=cid)
         self.debt("20.25", customer=cid)
         paid = self.post(f"customers/{cid}/pay", {"amount": "50", "token": self.token()})
-        self.assertEqual(paid["customer"]["owe"], 4475)
+        self.assertEqual(paid["customer"]["owe"], {"ILS": 4475})
         self.assertEqual([(i["amount"], i["paid"]) for i in paid["customer"]["open"]], [(3000, 550), (2025, 0)])
         self.assertEqual(len(paid["customer"]["settled"]), 1)
         back = self.post(f"payments/{paid['payment_id']}/undo")
-        self.assertEqual((back["customer"]["owe"], len(back["customer"]["open"]), back["customer"]["payments"]), (9475, 3, []))
+        self.assertEqual((back["customer"]["owe"], len(back["customer"]["open"]), back["customer"]["payments"]), ({"ILS": 9475}, 3, []))
         self.post(f"payments/{paid['payment_id']}/undo")
-        self.assertEqual(self.c.get("/api/state").json["customers"][0]["owe"], 9475)
+        self.assertEqual(self.c.get("/api/state").json["customers"][0]["owe"], {"ILS": 9475})
         self.post(f"customers/{cid}/pay", {"amount": "94.76", "token": self.token()}, code=400)
         done = self.post(f"customers/{cid}/pay", {"amount": "94.75", "token": self.token()})
-        self.assertEqual((done["customer"]["owe"], done["customer"]["open"]), (0, []))
+        self.assertEqual((done["customer"]["owe"], done["customer"]["open"]), ({}, []))
 
     def test_sent_twice_is_saved_once(self):
         a = self.debt(10, "سامي", token="same-token-1234", photo=picture())
         b = self.debt(10, "سامي", token="same-token-1234", photo=picture())
-        self.assertEqual((a["invoice_id"], b["customer"]["owe"]), (b["invoice_id"], 1000))
+        self.assertEqual((a["invoice_id"], b["customer"]["owe"]), (b["invoice_id"], {"ILS": 1000}))
         cid = a["customer"]["id"]
         self.assertEqual(len(list(self.store.PHOTO_DIR.glob("*/*.webp"))), 2)
         for _ in range(2):
             r = self.post(f"customers/{cid}/pay", {"amount": 4, "token": "same-token-pay-1"})
-        self.assertEqual(r["customer"]["owe"], 600)
+        self.assertEqual(r["customer"]["owe"], {"ILS": 600})
 
     def test_same_name_is_one_customer(self):
         self.debt(10, "أحمد النجار")
@@ -114,10 +114,67 @@ class DebtFlexTest(unittest.TestCase):
 
     def test_amounts(self):
         s = self.store
-        self.assertEqual([s.agorot(v) for v in ("44.5", "٣٥", "0.05", "12,75", "0", "", "abc", "-5", "1.234", "1e5", "9999999", None)],
+        self.assertEqual([s.units(v) for v in ("44.5", "٣٥", "0.05", "12,75", "0", "", "abc", "-5", "1.234", "1e5", "9999999999", None)],
                          [4450, 3500, 5, 1275, None, None, None, None, None, None, None, None])
         for bad in ("0", "abc", "-4"):
             self.debt(bad, "سامي", code=400)
+
+    def test_currencies_are_never_mixed(self):
+        s = self.store
+        self.assertEqual([s.units("12.750", "JOD"), s.units("0.5", "KWD"), s.units("1.234", "USD"), s.units("2500000", "SYP")], [12750, 500, None, 250000000])
+        self.assertEqual([s.money(12750, "JOD"), s.money(12755, "JOD"), s.money(5000, "KWD"), s.money(4450)], ["12.75 د.أ", "12.755 د.أ", "5 د.ك", "44.50 ₪"])
+        add = lambda amount, cur, cid, code=200: self.post_form(amount, cur, cid, code)
+        cid = self.debt(100, "سامي")["customer"]["id"]
+        add("12.750", "JOD", cid)
+        owe = add("20", "USD", cid)["customer"]["owe"]
+        self.assertEqual(owe, {"ILS": 10000, "JOD": 12750, "USD": 2000})
+        add("5", "EUR", cid, 400)
+        add("5.125", "ILS", cid, 400)
+        # A dinar payment goes off the dinar debt only
+        paid = self.post(f"customers/{cid}/pay", {"amount": "2.75", "currency": "JOD", "token": self.token()})
+        self.assertEqual(paid["customer"]["owe"], {"ILS": 10000, "JOD": 10000, "USD": 2000})
+        self.post(f"customers/{cid}/pay", {"amount": "11", "currency": "JOD", "token": self.token()}, code=400)
+        # Dinars received for a shekel debt: both numbers are the shop's own
+        self.post(f"customers/{cid}/pay", {"amount": "50", "currency": "ILS", "got_currency": "JOD", "token": self.token()}, code=400)
+        cross = self.post(f"customers/{cid}/pay", {"amount": "50", "currency": "ILS", "got_amount": "10", "got_currency": "JOD", "token": self.token()})
+        self.assertEqual(cross["customer"]["owe"], {"ILS": 5000, "JOD": 10000, "USD": 2000})
+        last = next(p for p in cross["customer"]["payments"] if p["id"] == cross["payment_id"])
+        self.assertEqual((last["amount"], last["cur"], last["got"], last["got_cur"]), (5000, "ILS", 10000, "JOD"))
+        self.assertEqual(self.post(f"payments/{cross['payment_id']}/undo")["customer"]["owe"], {"ILS": 10000, "JOD": 10000, "USD": 2000})
+        from openpyxl import load_workbook
+        rows = list(load_workbook(io.BytesIO(self.c.get("/export.xlsx").data))["الديون"].iter_rows(min_row=2, values_only=True))
+        self.assertIn(("سامي", None, 1, 10, "دينار أردني"), [tuple(v or None for v in r) for r in rows])
+        self.assertEqual(sum(r[0] == "المجموع" for r in rows), 3)
+        self.assertIn("100 ₪ و 10 د.أ و 20 $", self.c.get("/subscription").get_data(as_text=True))
+        # The invoice's currency may be corrected until something was paid on it
+        state = self.c.get(f"/api/customers/{cid}").json
+        state = state.get("customer", state)
+        ids = {i["cur"]: i["id"] for i in state["open"]}
+        self.post(f"invoices/{ids['JOD']}", {"amount": "15", "currency": "USD"}, code=400)
+        self.assertEqual(self.post(f"invoices/{ids['USD']}", {"amount": "20", "currency": "KWD"})["customer"]["owe"], {"ILS": 10000, "JOD": 10000, "KWD": 20000})
+
+    def post_form(self, amount, currency, cid, code):
+        r = self.c.post("/api/invoices", data={"amount": amount, "currency": currency, "customer_id": cid, "token": self.token()}, headers=HEAD)
+        self.assertEqual(r.status_code, code, r.json)
+        return r.json
+
+    def test_shop_currency(self):
+        self.c.post("/settings/shop", data={"shop_name": "بقالة", "currency": "JOD"})
+        self.assertEqual(self.c.get("/api/state").json["cur"], "JOD")
+        self.assertEqual(self.debt("3.5", "سامي")["customer"]["owe"], {"JOD": 3500})
+        self.c.post("/settings/shop", data={"shop_name": "بقالة", "currency": "ILS"})
+        self.assertEqual(self.c.get("/api/state").json["customers"][0]["owe"], {"JOD": 3500})
+
+    def test_database_from_before_currencies(self):
+        import sqlite3
+        cid = self.debt(10, "سامي")["customer"]["id"]
+        with sqlite3.connect(os.environ["DEBTFLEX_DB_PATH"]) as c:
+            for table, column in (("shops", "currency"), ("invoices", "currency"), ("payments", "currency"), ("payments", "got_amount"), ("payments", "got_currency")):
+                c.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+        self.store.init_db()
+        self.store.init_db()
+        self.assertEqual(self.c.get("/api/state").json["customers"][0]["owe"], {"ILS": 1000})
+        self.assertEqual(self.post(f"customers/{cid}/pay", {"amount": "4", "token": self.token()})["customer"]["owe"], {"ILS": 600})
 
     def test_phones(self):
         s = self.store
@@ -148,7 +205,7 @@ class DebtFlexTest(unittest.TestCase):
             c.execute("UPDATE shops SET ends_at='2020-01-01 00:00:00'")
         self.debt(5, customer=cid, code=402)
         self.assertEqual(self.c.get("/api/state").json["sub"]["open"], False)
-        self.assertEqual(self.post(f"customers/{cid}/pay", {"amount": 4, "token": self.token()})["customer"]["owe"], 600)
+        self.assertEqual(self.post(f"customers/{cid}/pay", {"amount": 4, "token": self.token()})["customer"]["owe"], {"ILS": 600})
         for page in ("/", "/subscription", "/settings", "/export.xlsx"):
             self.assertEqual(self.c.get(page).status_code, 200, page)
 
@@ -215,9 +272,9 @@ class DebtFlexTest(unittest.TestCase):
     def test_edit_delete_restore(self):
         r = self.debt(10, "سامي")
         cid, iid = r["customer"]["id"], r["invoice_id"]
-        self.assertEqual(self.post(f"invoices/{iid}", {"amount": "12.5"})["customer"]["owe"], 1250)
-        self.assertEqual(self.post(f"invoices/{iid}/delete")["customer"]["owe"], 0)
-        self.assertEqual(self.post(f"invoices/{iid}/restore")["customer"]["owe"], 1250)
+        self.assertEqual(self.post(f"invoices/{iid}", {"amount": "12.5"})["customer"]["owe"], {"ILS": 1250})
+        self.assertEqual(self.post(f"invoices/{iid}/delete")["customer"]["owe"], {})
+        self.assertEqual(self.post(f"invoices/{iid}/restore")["customer"]["owe"], {"ILS": 1250})
         self.post(f"customers/{cid}/pay", {"amount": 5, "token": self.token()})
         self.post(f"invoices/{iid}/delete", code=400)
         self.post(f"invoices/{iid}", {"amount": 5}, code=400)
