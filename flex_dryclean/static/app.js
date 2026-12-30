@@ -1,7 +1,13 @@
 document.querySelectorAll('[data-open]').forEach(button=>button.addEventListener('click',()=>document.getElementById(button.dataset.open)?.showModal()));
 document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>button.closest('dialog')?.close()));
 document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()}));
-document.querySelectorAll('tr[data-href]').forEach(row=>row.addEventListener('click',()=>location.href=row.dataset.href));
+document.querySelectorAll('tr[data-href]').forEach(row=>row.addEventListener('click',event=>{if(!event.target.closest('.msg-cell'))location.href=row.dataset.href}));
+// "your order is ready": remember when it was opened in WhatsApp, and ask before a second time
+document.querySelectorAll('[data-ready-msg]').forEach(link=>link.addEventListener('click',event=>{
+  const box=link.closest('.ready-msg'),note=box.querySelector('small');
+  if(box.classList.contains('is-sent')&&!confirm(`${note.textContent.trim()}\nهل تريد إرسال الرسالة للزبون مرة ثانية؟`)){event.preventDefault();return}
+  fetch(link.dataset.readyMsg,{method:'POST',keepalive:true}).then(r=>r.ok?r.json():Promise.reject()).then(data=>{box.classList.add('is-sent');note.textContent=`تم الإرسال ✓ ${data.sent}`}).catch(()=>{note.textContent='لم يتم حفظ الإرسال. تحقق من الإنترنت.'});
+}));
 document.querySelector('dialog[data-auto-open="1"]')?.showModal();
 document.querySelectorAll('[data-stand]').forEach(button=>button.addEventListener('click',()=>{button.closest('form').elements.location.value=button.dataset.stand}));
 if(location.hash==='#deliver')document.getElementById('deliver-items')?.showModal();

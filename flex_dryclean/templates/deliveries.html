@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% from '_ready_message.html' import ready_message %}
 {% block title %}تسليمات اليوم — FLEX{% endblock %}
 {% block content %}
 <section class="hero-row deliveries-hero"><div><span class="eyebrow">{{ current_date|date_dmy }}</span><h1>تسليمات اليوم</h1><p>{% if pending_count %}بانتظار التسليم: <b>{{ pending_count }}</b>{% else %}لا توجد طلبات بانتظار التسليم{% endif %}{% if delivered_count %} · <span class="ok-text">تم تسليمه اليوم: {{ delivered_count }}</span>{% endif %}</p></div><div class="invoice-actions"><button type="button" class="soft" id="enable-notifications" data-inline>تفعيل التنبيهات</button><button type="button" class="outline" onclick="window.print()">طباعة القائمة</button></div></section>
@@ -19,7 +20,7 @@
         <td class="no-print"><div class="quick-actions">
           {% if item.status!='تم التسليم' and not item.ready %}<form method="post" action="{{ url_for('mark_ready',order_id=item.id) }}" class="quick-ready"><input type="hidden" name="return" value="today"><input name="location" maxlength="20" placeholder="الستاند" aria-label="أين وضعتها؟"><button class="soft">جاهز</button></form>{% endif %}
           {% if item.status!='تم التسليم' %}<form method="post" action="{{ url_for('update_status',order_id=item.id) }}"><input type="hidden" name="status" value="تم التسليم"><input type="hidden" name="return" value="today"><button class="primary">{{ 'تسليم الباقي' if item.left_lines else 'تم التسليم' }}</button></form><a class="soft" href="{{ url_for('order_detail',order_id=item.id) }}#deliver">تسليم جزئي</a>{% endif %}
-          {% if item.whatsapp %}<a class="whatsapp-button" href="{{ item.whatsapp }}" target="_blank" rel="noopener">واتساب: طلبك جاهز</a>{% endif %}
+          {% if item.whatsapp %}{{ ready_message(item,item.whatsapp,'واتساب: الباقي جاهز' if item.left_lines else 'واتساب: طلبك جاهز') }}{% endif %}
         </div></td>
       </tr>
     {% endfor %}

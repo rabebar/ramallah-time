@@ -43,6 +43,30 @@ class ReadyTest(unittest.TestCase):
         self.c.post("/orders/1/status", data={"status": "إعادة تنظيف"})
         self.assertEqual((self.row()["ready_at"], self.row()["location"]), (None, None))
 
+    def test_message_from_the_ready_list_and_when_it_was_sent(self):
+        def sent():
+            return self.c.post("/orders/1/message-sent")
+        self.assertEqual(sent().status_code, 404)  # not ready yet
+        self.ready("A1")
+        page = self.page("/?state=ready")
+        self.assertIn("واتساب: طلبك جاهز", page)
+        self.assertNotIn("تم الإرسال ✓", page)
+        self.assertNotIn("data-ready-msg", self.page("/"))
+        self.assertTrue(sent().json["ok"])
+        for path in ("/?state=ready", "/orders/1"):
+            self.assertIn("تم الإرسال ✓", self.page(path))
+        self.ready("B2")  # only another stand
+        self.c.post("/orders/1/status", data={"status": "جاهز"})
+        self.assertIn("تم الإرسال ✓", self.page("/?state=ready"))
+        self.c.post("/orders/1/status", data={"status": "إعادة تنظيف"})
+        with self.m.db() as k:
+            k.execute("UPDATE orders SET ready_msg_at='2020-01-01 10:00:00'")
+        self.ready()  # ready again after more work: a new message is due
+        self.assertNotIn("تم الإرسال ✓", self.page("/?state=ready"))
+        with self.m.db() as k:
+            k.execute("UPDATE customers SET phone='',display_phone=NULL")
+        self.assertIn("لا يوجد رقم هاتف", self.page("/?state=ready"))
+
     def test_partial_before_and_after_ready(self):
         self.c.post("/orders/1/deliver", data={"deliver_1": "2", "deliver_2": "0", "seen_delivered": "0"})
         self.assertNotIn("واتساب: الباقي جاهز", self.page("/orders/1"))  # the rest is still in work

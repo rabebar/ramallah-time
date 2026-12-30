@@ -436,7 +436,7 @@ def init_db():
                 connection.execute(f"ALTER TABLE {table} ADD COLUMN created_by TEXT")
         # ready_at: the pieces in the shop are ready (also after part of a ready order was taken). location: which stand they hang on.
         order_columns = {row[1] for row in connection.execute("PRAGMA table_info(orders)")}
-        for column in ("ready_at", "location", "quick_token"):  # quick_token: one quick order per tap
+        for column in ("ready_at", "location", "quick_token", "ready_msg_at"):  # quick_token: one quick order per tap. ready_msg_at: "your order is ready" was opened in WhatsApp
             if column not in order_columns:
                 connection.execute(f"ALTER TABLE orders ADD COLUMN {column} TEXT")
         # Name stickers: how this laundry prints them, and the first unused sticker on its A4 sheet.
@@ -1083,10 +1083,14 @@ def dashboard():
             f"SELECT COALESCE(SUM({READY_SQL}),0) ready,COALESCE(SUM(o.status!='تم التسليم' AND NOT {READY_SQL}),0) work FROM orders o WHERE o.business_id=?",
             (business_id,)).fetchone()
         orders = connection.execute(
-            f"""SELECT o.*,{READY_SQL} ready,c.name customer_name,COALESCE(c.display_phone,c.phone) customer_phone
+            f"""SELECT o.*,{READY_SQL} ready,c.name customer_name,COALESCE(c.display_phone,c.phone) customer_phone,
+                  {LEFT_SQL}
                 FROM orders o JOIN customers c ON c.id=o.customer_id
                 {where} ORDER BY o.id DESC LIMIT {500 if state in ("ready", "work") else 80}""", params
         ).fetchall()
+        if state == "ready":
+            profile = business_profile(connection)
+            orders = [{**dict(row), "whatsapp": whatsapp_ready_link(row, profile), "sent_at": message_sent_at(row)} for row in orders]
         order_summary = connection.execute(
             """SELECT COUNT(*) order_count,COALESCE(SUM(total),0) sales
                FROM orders WHERE business_id=? AND date(created_at)=?""", (business_id, selected_date)
@@ -1794,7 +1798,7 @@ def order_detail(order_id):
     delivered_total = sum(item["delivered_qty"] for item in items)
     partly = delivered_total > QTY_EPS and bool(remaining)
     left_pieces = sum(left for _, left in remaining) if all(item["unit"] == "قطعة" for item, _ in remaining) else None
-    return render_template("order.html", order=order, items=items, batches=batches, remaining=remaining, partly=partly,
+    return render_template("order.html", order={**dict(order), "sent_at": message_sent_at(order)}, items=items, batches=batches, remaining=remaining, partly=partly,
                            delivered_total=qty(delivered_total), payments=payments if by_staff and not staff_name() else [],
                            show_recorder=by_staff and not staff_name(),
                            ready=ready, locations=locations, invoice_link=invoice_link,
@@ -2132,7 +2136,8 @@ def update_status(order_id):
             "UPDATE orders SET status=?,delivered_at=CASE WHEN ?='تم التسليم' THEN COALESCE(delivered_at,local_now()) END WHERE id=?",
             (status, status, order_id))
         if status == "جاهز":
-            connection.execute("UPDATE orders SET ready_at=local_now() WHERE id=?", (order_id,))
+            if order["status"] != "جاهز":
+                connection.execute("UPDATE orders SET ready_at=local_now() WHERE id=?", (order_id,))
         elif status != "تم التسليم":  # back to work: not ready, and not on its stand any more
             connection.execute("UPDATE orders SET ready_at=NULL,location=NULL WHERE id=?", (order_id,))
         connection.execute("INSERT INTO audit_log(created_at,business_id,event_type,summary) VALUES(local_now(),?,'status_changed',?)", (business_id, f"تغيير حالة الطلب {order_id} إلى {status}"))
@@ -2187,16 +2192,19 @@ def status_label(status):
     return STATUS_LABELS.get(status, status)
 
 
-def today_deliveries(connection, business_id):
-    """Orders waiting today (due today, or older and still here), plus the ones really handed over today."""
-    return connection.execute(
-        """SELECT o.id,o.order_no,o.status,o.due_date,o.delivered_at,o.total,o.paid,o.ready_at,o.location,c.name customer_name,
-                  COALESCE(c.display_phone,'') customer_phone,
-                  (SELECT GROUP_CONCAT(i.service_name || ' × ' || ROUND(i.quantity-i.delivered_qty,3),'|') FROM order_items i
+LEFT_SQL = """(SELECT GROUP_CONCAT(i.service_name || ' × ' || ROUND(i.quantity-i.delivered_qty,3),'|') FROM order_items i
                    WHERE i.order_id=o.id AND i.quantity-i.delivered_qty>0.0005
                      AND EXISTS(SELECT 1 FROM order_items d WHERE d.order_id=o.id AND d.delivered_qty>0.0005)) left_text,
                   (SELECT CASE WHEN SUM(i.unit!='قطعة')=0 THEN SUM(i.quantity-i.delivered_qty) END FROM order_items i
-                   WHERE i.order_id=o.id AND i.quantity-i.delivered_qty>0.0005) left_pieces,
+                   WHERE i.order_id=o.id AND i.quantity-i.delivered_qty>0.0005) left_pieces"""
+
+
+def today_deliveries(connection, business_id):
+    """Orders waiting today (due today, or older and still here), plus the ones really handed over today."""
+    return connection.execute(
+        f"""SELECT o.id,o.order_no,o.status,o.due_date,o.delivered_at,o.total,o.paid,o.ready_at,o.ready_msg_at,o.location,c.name customer_name,
+                  COALESCE(c.display_phone,'') customer_phone,
+                  {LEFT_SQL},
                   CAST((julianday(o.due_date)-julianday(local_now()))*24*60 AS INTEGER) minutes_left
            FROM orders o JOIN customers c ON c.id=o.customer_id
            WHERE o.business_id=?
@@ -2206,6 +2214,24 @@ def today_deliveries(connection, business_id):
            ORDER BY o.due_date IS NULL, o.due_date, o.id""",
         (business_id,),
     ).fetchall()
+
+
+def message_sent_at(order):
+    """When the customer was told these pieces are ready; empty if they were not, or the order went back to work since."""
+    sent, ready = order["ready_msg_at"], order["ready_at"]
+    return f"{date_dmy(sent)} {sent[11:16]}" if sent and (not ready or sent >= ready) else ""
+
+
+@app.post("/orders/<int:order_id>/message-sent")
+@login_required
+def ready_message_sent(order_id):
+    with db() as connection:
+        order = connection.execute("SELECT * FROM orders WHERE id=? AND business_id=?", (order_id, current_business_id())).fetchone()
+        if not order or not is_ready(order):
+            return jsonify(ok=False), 404
+        connection.execute("UPDATE orders SET ready_msg_at=local_now() WHERE id=?", (order_id,))
+        order = connection.execute("SELECT ready_at,ready_msg_at FROM orders WHERE id=?", (order_id,)).fetchone()
+    return jsonify(ok=True, sent=message_sent_at(order))
 
 
 def whatsapp_ready_link(order, profile):
@@ -2230,6 +2256,7 @@ def deliveries_today():
         item["late"] = row["status"] != "تم التسليم" and row["minutes_left"] is not None and row["minutes_left"] < 0
         item["ready"] = is_ready(row)
         item["whatsapp"] = whatsapp_ready_link(row, profile) if item["ready"] else ""
+        item["sent_at"] = message_sent_at(row)
         items.append(item)
     pending = [i for i in items if i["status"] != "تم التسليم"]
     delivered = sorted((i for i in items if i["status"] == "تم التسليم"), key=lambda i: i["delivered_at"], reverse=True)

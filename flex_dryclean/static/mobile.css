@@ -408,3 +408,8 @@
 .m .invoice-actions .labels-link { grid-column: auto; display: grid; place-items: center; }
 .m .invoice-actions .invoice-text { display: grid; place-items: center; text-align: center; }
 .m .invoice-actions .labels-link:last-child:nth-child(5) { grid-column: 1 / -1; }
+
+.m .m-orders-table td.msg-cell { order: 7; grid-column: 1 / -1; margin-top: 6px; }
+.m .ready-msg { justify-items: stretch; text-align: center; }
+.m .ready-msg small { font-size: 16px; }
+.m .quick-actions .ready-msg .whatsapp-button { white-space: normal; }

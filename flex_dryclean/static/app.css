@@ -1298,3 +1298,15 @@ dialog.pdf-saved[open] { display: grid; gap: 14px; }
 .sub-notice.waiting { border-color: #0c6283; background: #e6f2f7; color: #0d3a52; }
 .sub-notice.waiting b { background: #0c6283; }
 @media print { .sub-notice { display: none !important; } }
+
+/* "your order is ready" message and when it was sent */
+.ready-msg { display: grid; gap: 4px; justify-items: center; }
+.ready-msg .whatsapp-button { justify-content: center; white-space: nowrap; }
+.ready-msg small { font-size: 14px; font-weight: 700; color: #14713f; }
+.ready-msg small:empty, .ready-msg .msg-again, .ready-msg.is-sent .msg-new { display: none; }
+.ready-msg.is-sent .msg-again { display: inline; }
+.ready-msg.is-sent .whatsapp-button, .m .ready-msg.is-sent .whatsapp-button, .d .ready-msg.is-sent .whatsapp-button { background: #fff; color: #0f7a41; border: 2px solid #0f7a41; box-shadow: none; }
+.ready-panel .ready-msg { justify-items: stretch; text-align: center; }
+.ready-panel .ready-msg small { font-size: 16px; }
+td.msg-cell { cursor: default; }
+@media print { .msg-cell { display: none; } }
