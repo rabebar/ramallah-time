@@ -1,10 +1,11 @@
 """Contact requests from the public pages.
 
-TikTok's own browser does not let a page open WhatsApp, so there a WhatsApp button asks for the visitor's name and
-number instead, and the request waits for the admin in /superadmin#contacts, who messages them on WhatsApp.
-Names and numbers show in the admin panel only; the stats feed gets a count.
+TikTok's own browser does not let a page open WhatsApp, so there a WhatsApp button opens a contact form instead
+(name, phone, email, message), and the message waits for the admin in /superadmin#contacts, who answers on WhatsApp.
+Messages show in the admin panel only; the stats feed gets a count.
 """
 import logging
+import re
 import threading
 import time
 from collections import defaultdict
@@ -25,7 +26,7 @@ def _connect():
         with conn.cursor() as cur:
             cur.execute("""CREATE TABLE IF NOT EXISTS contact_requests (
                 id SERIAL PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL, page TEXT NOT NULL,
-                done BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+                email TEXT NOT NULL DEFAULT '', message TEXT NOT NULL DEFAULT '', done BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
         conn.commit()
         _ready = True
     return conn
@@ -62,21 +63,25 @@ def add_request():
     name = ' '.join(str(data.get('name') or '').split())[:80]
     phone = clean_phone(data.get('phone'))
     page = data.get('page') if data.get('page') in PAGES else 'links'
-    if len(name) < 2 or not phone:
-        return jsonify(error='phone' if name else 'name'), 400
+    email = str(data.get('email') or '').strip()[:120]
+    message = str(data.get('message') or '').strip()[:1500]
+    wrong = 'name' if len(name) < 2 else 'phone' if not phone else 'email' if email and not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email) \
+        else 'message' if len(message) < 2 else None
+    if wrong:
+        return jsonify(error=wrong), 400
     if _too_many(request.headers.get('CF-Connecting-IP') or request.remote_addr or ''):
         return jsonify(error='busy'), 429
     conn = None
     try:
         conn = _connect()
         with conn.cursor() as cur:
-            cur.execute("SELECT COUNT(*) n, COUNT(*) FILTER (WHERE phone=%s) same FROM contact_requests WHERE NOT done", (phone,))
+            cur.execute("SELECT COUNT(*) n, COUNT(*) FILTER (WHERE phone=%s AND message=%s) same FROM contact_requests WHERE NOT done", (phone, message))
             waiting = cur.fetchone()
             if waiting['same']:
                 return jsonify(ok=True)
             if waiting['n'] >= MOST_WAITING:
                 return jsonify(error='busy'), 429
-            cur.execute("INSERT INTO contact_requests(name,phone,page) VALUES(%s,%s,%s)", (name, phone, page))
+            cur.execute("INSERT INTO contact_requests(name,phone,page,email,message) VALUES(%s,%s,%s,%s,%s)", (name, phone, page, email, message))
         conn.commit()
         return jsonify(ok=True)
     except Exception as e:

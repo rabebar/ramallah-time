@@ -1,26 +1,29 @@
 {# TikTok opens pages in its own browser, which blocks the jump to WhatsApp ("Action can't be completed"). There, a
-   WhatsApp button asks for the visitor's number and we message them. In every other browser nothing changes. See contacts.py #}
+   WhatsApp button opens this contact form. In every other browser nothing changes. See contacts.py #}
 {% set en = lang is defined and lang == 'en' %}
 <div id="waHelp" role="dialog" aria-modal="true" aria-labelledby="waHelpTitle" hidden>
 <form class="wah-box" dir="{{ 'ltr' if en else 'rtl' }}" novalidate>
-<h2 id="waHelpTitle">{{ 'We will message you on WhatsApp' if en else 'نراسلك نحن على واتساب' }}</h2>
+<h2 id="waHelpTitle">{{ 'Contact us' if en else 'تواصل معنا' }}</h2>
 <div class="wah-form">
 <label>{{ 'Name' if en else 'الاسم' }}<input name="name" autocomplete="name" maxlength="80"></label>
-<label>{{ 'WhatsApp number' if en else 'رقم الواتساب' }}<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="22" dir="ltr" placeholder="{{ '+970 599 123 456' if en else '0599 123 456' }}"></label>
+<label>{{ 'Phone (WhatsApp)' if en else 'رقم الهاتف (واتساب)' }}<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="22" dir="ltr" placeholder="{{ '+970 599 123 456' if en else '0599 123 456' }}"></label>
+<label>{{ 'Email (optional)' if en else 'البريد الإلكتروني (اختياري)' }}<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" dir="ltr"></label>
+<label>{{ 'Message' if en else 'الرسالة' }}<textarea name="message" rows="3" maxlength="1500"></textarea></label>
 <p class="wah-err" role="alert" hidden></p>
 <button class="wah-send">{{ 'Send' if en else 'إرسال' }}</button>
 </div>
-<p class="wah-ok" role="status" hidden>{{ 'We got your number. We will message you soon ✓' if en else 'وصلنا رقمك، وسنراسلك قريبًا ✓' }}</p>
+<p class="wah-ok" role="status" hidden>{{ 'We got your message. We will answer you soon ✓' if en else 'وصلتنا رسالتك، وسنرد عليك قريبًا ✓' }}</p>
 <p class="wah-num">{{ 'Our number:' if en else 'رقمنا:' }} <bdi dir="ltr">+970 592 776 784</bdi></p>
 <button type="button" class="wah-close">{{ 'Close' if en else 'إغلاق' }}</button>
 </form></div>
 <style>
-#waHelp{position:fixed;inset:0;z-index:9999;background:rgba(5,10,25,.72);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+#waHelp{position:fixed;inset:0;z-index:9999;background:rgba(5,10,25,.72);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}
 #waHelp[hidden],#waHelp [hidden]{display:none}
-.wah-box{background:#fff;color:#0F1B3D;border-radius:22px;padding:24px 20px;max-width:420px;width:100%;font-family:Cairo,sans-serif;margin:auto}
-.wah-box h2{font-size:23px;line-height:1.5;margin:0 0 14px;color:#0F1B3D;text-align:center}
-.wah-box label{display:block;font-size:18px;font-weight:700;margin-bottom:12px}
-.wah-box input{display:block;width:100%;height:56px;margin-top:4px;border:2px solid #0F1B3D;border-radius:14px;padding:0 14px;font:500 20px Cairo,sans-serif;color:#0F1B3D;background:#fff}
+.wah-box{background:#fff;color:#0F1B3D;border-radius:22px;padding:18px 18px;max-width:420px;width:100%;font-family:Cairo,sans-serif;margin:auto}
+.wah-box h2{font-size:23px;line-height:1.5;margin:0 0 6px;color:#0F1B3D;text-align:center}
+.wah-box label{display:block;font-size:18px;font-weight:700;margin-bottom:10px}
+.wah-box input{display:block;width:100%;height:52px;margin-top:4px;border:2px solid #0F1B3D;border-radius:14px;padding:0 14px;font:500 20px Cairo,sans-serif;color:#0F1B3D;background:#fff}
+.wah-box textarea{display:block;width:100%;margin-top:4px;border:2px solid #0F1B3D;border-radius:14px;padding:10px 14px;font:500 19px/1.5 Cairo,sans-serif;color:#0F1B3D;background:#fff;resize:vertical}
 .wah-box input[dir=ltr]{text-align:left}.wah-box input::placeholder{color:#6B7280}
 .wah-err{color:#B91C1C;font-size:17px;font-weight:700;margin:0 0 10px}.wah-ok{color:#0F766E;font-size:21px;font-weight:700;text-align:center;margin:8px 0 16px;line-height:1.6}
 .wah-num{font-size:17px;text-align:center;color:#374151;margin:14px 0}.wah-num bdi{user-select:all;-webkit-user-select:all;font-weight:700}
@@ -31,8 +34,9 @@
 (function(){
   if(!/TikTok|musical_ly|trill|Bytedance/i.test(navigator.userAgent))return;
   var EN={{ 'true' if en else 'false' }},box=document.getElementById('waHelp'),form=box.querySelector('form'),err=box.querySelector('.wah-err'),send=box.querySelector('.wah-send');
-  var MSG=EN?{name:'Please write your name.',phone:'Please check the number.',busy:'Please try again later, or message our number.',server:'It was not sent. Please try again.'}
-            :{name:'اكتب اسمك من فضلك.',phone:'تأكد من الرقم من فضلك.',busy:'حاول لاحقًا، أو راسلنا على رقمنا.',server:'لم يتم الإرسال، حاول مرة أخرى.'};
+  var MSG=EN?{name:'Please write your name.',phone:'Please check the number.',email:'Please check the email.',message:'Please write your message.',busy:'Please try again later, or message our number.',server:'It was not sent. Please try again.'}
+            :{name:'اكتب اسمك من فضلك.',phone:'تأكد من الرقم من فضلك.',email:'تأكد من البريد الإلكتروني من فضلك.',message:'اكتب رسالتك من فضلك.',busy:'حاول لاحقًا، أو راسلنا على رقمنا.',server:'لم يتم الإرسال، حاول مرة أخرى.'};
+  document.querySelectorAll('a.wa').forEach(function(a){a.textContent=EN?'Contact us':'تواصل معنا';});
   function close(){box.hidden=true;}
   function fail(k){err.textContent=MSG[k]||MSG.server;err.hidden=false;send.disabled=false;}
   document.addEventListener('click',function(e){
@@ -44,11 +48,12 @@
   addEventListener('keydown',function(e){if(e.key==='Escape')close();});
   form.onsubmit=function(e){
     e.preventDefault();err.hidden=true;
-    var name=form.elements.name.value.trim(),phone=form.elements.phone.value.trim();
+    var v=function(k){return form.elements[k].value.trim();},name=v('name'),phone=v('phone');
     if(name.length<2)return fail('name');
     if(phone.length<9)return fail('phone');
+    if(v('message').length<2)return fail('message');
     send.disabled=true;
-    fetch('/contact',{method:'POST',headers:{'Content-Type':'application/json','X-RT-Contact':'1'},body:JSON.stringify({name:name,phone:phone,page:'{{ wa_page }}'})})
+    fetch('/contact',{method:'POST',headers:{'Content-Type':'application/json','X-RT-Contact':'1'},body:JSON.stringify({name:name,phone:phone,email:v('email'),message:v('message'),page:'{{ wa_page }}'})})
       .then(function(r){return r.json().then(function(d){if(!r.ok)return fail(d.error);
         form.querySelector('.wah-form').hidden=true;box.querySelector('.wah-ok').hidden=false;box.querySelector('.wah-num').hidden=true;});})
       .catch(function(){fail('server');});

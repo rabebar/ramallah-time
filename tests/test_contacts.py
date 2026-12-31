@@ -52,8 +52,8 @@ class ContactsTest(unittest.TestCase):
         c.close()
         self.c._sent.clear()
 
-    def send(self, name="سامي", phone="0599123456", page="flex", **headers):
-        return self.app.test_client().post("/contact", json={"name": name, "phone": phone, "page": page}, headers={"X-RT-Contact": "1", **headers}).status_code
+    def send(self, name="سامي", phone="0599123456", page="flex", email="", message="كم السعر؟", **headers):
+        return self.app.test_client().post("/contact", json={"name": name, "phone": phone, "page": page, "email": email, "message": message}, headers={"X-RT-Contact": "1", **headers}).status_code
 
     def test_phone(self):
         for typed, clean in (("0599 123 456", "970599123456"), ("٠٥٦٩١٢٣٤٥٦", "970569123456"), ("0521234567", "972521234567"), ("+962 79 123 4567", "962791234567"),
@@ -61,7 +61,7 @@ class ContactsTest(unittest.TestCase):
             self.assertEqual(self.c.clean_phone(typed), clean)
 
     def test_saved_once_and_answered(self):
-        self.assertEqual([self.send(), self.send()], [200, 200])
+        self.assertEqual([self.send(email="s@x.ps"), self.send()], [200, 200])  # the same message twice is kept once
         self.assertEqual(self.c.waiting_count(), 1)
         with self.app.test_request_context():
             self.assertEqual(self.c.superadmin_context(), {})
@@ -77,7 +77,7 @@ class ContactsTest(unittest.TestCase):
         self.assertEqual(self.c._rows("SELECT * FROM contact_requests"), [])
 
     def test_refused(self):
-        self.assertEqual([self.send(name=""), self.send(phone="123")], [400, 400])
+        self.assertEqual([self.send(name=""), self.send(phone="123"), self.send(email="x@"), self.send(message=" ")], [400] * 4)
         self.assertEqual(self.send(**{"X-RT-Contact": "0"}), 403)
         self.assertEqual(self.send(**{"Sec-Fetch-Site": "cross-site"}), 403)
         self.assertEqual([self.send(phone=f"059912345{i}") for i in range(6)], [200] * 5 + [429])
