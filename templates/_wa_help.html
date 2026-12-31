@@ -1,4 +1,5 @@
-{# The contact form: open in the page itself with wa_inline (home page), or else a window over the page. TikTok opens pages in its own browser, which blocks the
+{# The contact form: open in the page itself with wa_inline (home page), or else a window over the page.
+   A button with data-contact leads to it and starts the message with that text. TikTok opens pages in its own browser, which blocks the
    jump to WhatsApp ("Action can't be completed"), so there the WhatsApp buttons lead to it. Texts carry data-ar and
    data-en because the home page changes language in place. See contacts.py #}
 {% set en = lang is defined and lang == 'en' %}
@@ -49,8 +50,11 @@
     form.elements.name.focus({preventScroll:inline});
   }
   document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href*="wa.me/"],[onclick*="openWA"]');
-    if(a&&inTikTok){e.preventDefault();e.stopPropagation();open();}
+    var a=e.target.closest&&e.target.closest('[data-contact],a[href*="wa.me/"],[onclick*="openWA"]');
+    if(a&&a.dataset.contact){  // a button of ours that starts the message for the visitor
+      e.preventDefault();open();
+      if(!form.elements.message.value.trim())form.elements.message.value=document.documentElement.lang==='en'?a.dataset.contactEn:a.dataset.contact;
+    }else if(a&&inTikTok){e.preventDefault();e.stopPropagation();open();}
   },true);
   if(!inline){
     box.addEventListener('click',function(e){if(e.target===box)close();});
