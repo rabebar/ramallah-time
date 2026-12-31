@@ -37,7 +37,7 @@
 </style>
 <script>
 (function(){
-  var inline={{ 'true' if wa_inline else 'false' }},inTikTok=/TikTok|musical_ly|trill|Bytedance/i.test(navigator.userAgent),box=document.getElementById('waHelp'),form=box.querySelector('form'),err=box.querySelector('.wah-err'),send=box.querySelector('.wah-send');
+  var inline={{ 'true' if wa_inline else 'false' }},inTikTok=/TikTok|musical_ly|trill|Bytedance/i.test(navigator.userAgent),box=document.getElementById('waHelp'),form=box.querySelector('form'),err=box.querySelector('.wah-err'),send=box.querySelector('.wah-send'),starter='';
   var EN={name:'Please write your name.',phone:'Please check the number.',email:'Please check the email.',message:'Please write your message.',busy:'Please try again later, or message our number.',server:'It was not sent. Please try again.'};
   var AR={name:'اكتب اسمك من فضلك.',phone:'تأكد من الرقم من فضلك.',email:'تأكد من البريد الإلكتروني من فضلك.',message:'اكتب رسالتك من فضلك.',busy:'حاول لاحقًا، أو راسلنا على رقمنا.',server:'لم يتم الإرسال، حاول مرة أخرى.'};
   if(inTikTok)document.querySelectorAll('a.wa[href*="wa.me/"]').forEach(function(a){a.textContent='تواصل معنا';});
@@ -53,7 +53,7 @@
     var a=e.target.closest&&e.target.closest('[data-contact],a[href*="wa.me/"],[onclick*="openWA"]');
     if(a&&a.dataset.contact){  // a button of ours that starts the message for the visitor
       e.preventDefault();open();
-      if(!form.elements.message.value.trim())form.elements.message.value=document.documentElement.lang==='en'?a.dataset.contactEn:a.dataset.contact;
+      if(!form.elements.message.value.trim())form.elements.message.value=starter=document.documentElement.lang==='en'?a.dataset.contactEn:a.dataset.contact;
     }else if(a&&inTikTok){e.preventDefault();e.stopPropagation();open();}
   },true);
   if(!inline){
@@ -66,7 +66,7 @@
     var v=function(k){return form.elements[k].value.trim();},name=v('name'),phone=v('phone');
     if(name.length<2)return fail('name');
     if(phone.length<9)return fail('phone');
-    if(v('message').length<2)return fail('message');
+    if(v('message').length<2||v('message')===starter.trim())return fail('message');
     send.disabled=true;
     fetch('/contact',{method:'POST',headers:{'Content-Type':'application/json','X-RT-Contact':'1'},body:JSON.stringify({name:name,phone:phone,email:v('email'),message:v('message'),page:'{{ wa_page }}'})})
       .then(function(r){return r.json().then(function(d){if(!r.ok)return fail(d.error);
