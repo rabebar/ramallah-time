@@ -71,7 +71,7 @@ class VisitsTest(unittest.TestCase):
         self.visit("flex")
         self.visit(ip="2.2.2.2")
         self.assertEqual(self.v.summary()["site"]["today"], 2)
-        self.assertEqual(self.pages(), {"home": 2, "flex": 1, "debtflex": 0, "kids": 0, "websites": 0})
+        self.assertEqual(self.pages(), {"home": 2, "flex": 1, "debtflex": 0, "kids": 0, "websites": 0, "links": 0})
 
     def test_not_people(self):
         self.visit(agent="Googlebot Mozilla/5.0")
@@ -107,7 +107,7 @@ class VisitsTest(unittest.TestCase):
             data = app.test_client().get("/stats/" + "x" * 30).json
         sys.modules.pop("stats_api", None)
         self.assertEqual(data["site_visits"], {"total": 1, "today": 1, "yesterday": 0, "week": 1, "prev_week": None})
-        self.assertEqual([p["key"] for p in data["page_visits"]], ["home", "flex", "debtflex", "kids", "websites"])
+        self.assertEqual([p["key"] for p in data["page_visits"]], ["home", "flex", "debtflex", "kids", "websites", "links"])
 
 
 if __name__ == "__main__":

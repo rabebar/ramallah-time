@@ -245,6 +245,16 @@ def join():
     return redirect(url_for('landing') + '#products', code=302)
 
 
+# One page that gathers every link, for the bio on TikTok. The TikTok button shows once its address is here.
+TIKTOK_URL = ''
+FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61598036068910'
+
+
+@app.route('/links')
+def links_page():
+    return render_template('links.html', tiktok=TIKTOK_URL, facebook=FACEBOOK_URL)
+
+
 def render_public_product(product, lang):
     paths = {
         'flex': {'ar': '/products/flex', 'en': '/en/products/flex'},
