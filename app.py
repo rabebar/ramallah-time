@@ -245,8 +245,8 @@ def join():
     return redirect(url_for('landing') + '#products', code=302)
 
 
-# One page that gathers every link, for the bio on TikTok. The TikTok button shows once its address is here.
-TIKTOK_URL = ''
+# One page that gathers every link, for the bio on TikTok.
+TIKTOK_URL = 'https://www.tiktok.com/@rtstudio.store'
 FACEBOOK_URL = 'https://www.facebook.com/profile.php?id=61598036068910'
 
 
