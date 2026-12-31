@@ -1,7 +1,7 @@
 """Contact requests from the public pages.
 
-TikTok's own browser does not let a page open WhatsApp, so there a WhatsApp button opens a contact form instead
-(name, phone, email, message), and the message waits for the admin in /superadmin#contacts, who answers on WhatsApp.
+A form (name, phone, email, message) that the home page offers to everyone. TikTok's own browser does not let a page
+open WhatsApp, so there the WhatsApp buttons open the same form. The message waits for the admin in /superadmin#contacts, who answers on WhatsApp.
 Messages show in the admin panel only; the stats feed gets a count.
 """
 import logging
@@ -13,7 +13,7 @@ from collections import defaultdict
 from flask import Blueprint, abort, flash, jsonify, redirect, request, session, url_for
 
 contacts_bp = Blueprint('contacts', __name__)
-PAGES = {'links': 'صفحة الروابط', 'flex': 'صفحة FLEX', 'debtflex': 'صفحة DebtFlex', 'websites': 'صفحة تصميم المواقع'}
+PAGES = {'home': 'الصفحة الرئيسية', 'links': 'صفحة الروابط', 'flex': 'صفحة FLEX', 'debtflex': 'صفحة DebtFlex', 'websites': 'صفحة تصميم المواقع'}
 PER_HOUR, MOST_WAITING = 5, 500  # requests from one address, and unanswered requests in all
 _sent, _lock, _ready = defaultdict(list), threading.Lock(), False
 

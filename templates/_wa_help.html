@@ -1,20 +1,22 @@
-{# TikTok opens pages in its own browser, which blocks the jump to WhatsApp ("Action can't be completed"). There, a
-   WhatsApp button opens this contact form. In every other browser nothing changes. See contacts.py #}
+{# The contact form. Any element with data-contact opens it. TikTok opens pages in its own browser, which blocks the
+   jump to WhatsApp ("Action can't be completed"), so there the WhatsApp buttons open it too. Texts carry data-ar and
+   data-en because the home page changes language in place. See contacts.py #}
 {% set en = lang is defined and lang == 'en' %}
+{% macro t(ar, en_text) %}<span data-ar="{{ ar }}" data-en="{{ en_text }}">{{ en_text if en else ar }}</span>{% endmacro %}
 <div id="waHelp" role="dialog" aria-modal="true" aria-labelledby="waHelpTitle" hidden>
-<form class="wah-box" dir="{{ 'ltr' if en else 'rtl' }}" novalidate>
-<h2 id="waHelpTitle">{{ 'Contact us' if en else 'تواصل معنا' }}</h2>
+<form class="wah-box" novalidate>
+<h2 id="waHelpTitle">{{ t('تواصل معنا','Contact us') }}</h2>
 <div class="wah-form">
-<label>{{ 'Name' if en else 'الاسم' }}<input name="name" autocomplete="name" maxlength="80"></label>
-<label>{{ 'Phone (WhatsApp)' if en else 'رقم الهاتف (واتساب)' }}<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="22" dir="ltr" placeholder="{{ '+970 599 123 456' if en else '0599 123 456' }}"></label>
-<label>{{ 'Email (optional)' if en else 'البريد الإلكتروني (اختياري)' }}<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" dir="ltr"></label>
-<label>{{ 'Message' if en else 'الرسالة' }}<textarea name="message" rows="3" maxlength="1500"></textarea></label>
+<label>{{ t('الاسم','Name') }}<input name="name" autocomplete="name" maxlength="80"></label>
+<label>{{ t('رقم الهاتف (واتساب)','Phone (WhatsApp)') }}<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="22" dir="ltr" placeholder="0599 123 456"></label>
+<label>{{ t('البريد الإلكتروني (اختياري)','Email (optional)') }}<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" dir="ltr"></label>
+<label>{{ t('الرسالة','Message') }}<textarea name="message" rows="3" maxlength="1500"></textarea></label>
 <p class="wah-err" role="alert" hidden></p>
-<button class="wah-send">{{ 'Send' if en else 'إرسال' }}</button>
+<button class="wah-send">{{ t('إرسال','Send') }}</button>
 </div>
-<p class="wah-ok" role="status" hidden>{{ 'We got your message. We will answer you soon ✓' if en else 'وصلتنا رسالتك، وسنرد عليك قريبًا ✓' }}</p>
-<p class="wah-num">{{ 'Our number:' if en else 'رقمنا:' }} <bdi dir="ltr">+970 592 776 784</bdi></p>
-<button type="button" class="wah-close">{{ 'Close' if en else 'إغلاق' }}</button>
+<p class="wah-ok" role="status" hidden>{{ t('وصلتنا رسالتك، وسنرد عليك قريبًا ✓','We got your message. We will answer you soon ✓') }}</p>
+<p class="wah-num">{{ t('رقمنا:','Our number:') }} <bdi dir="ltr">+970 592 776 784</bdi></p>
+<button type="button" class="wah-close">{{ t('إغلاق','Close') }}</button>
 </form></div>
 <style>
 #waHelp{position:fixed;inset:0;z-index:9999;background:rgba(5,10,25,.72);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}
@@ -32,16 +34,20 @@
 </style>
 <script>
 (function(){
-  if(!/TikTok|musical_ly|trill|Bytedance/i.test(navigator.userAgent))return;
-  var EN={{ 'true' if en else 'false' }},box=document.getElementById('waHelp'),form=box.querySelector('form'),err=box.querySelector('.wah-err'),send=box.querySelector('.wah-send');
-  var MSG=EN?{name:'Please write your name.',phone:'Please check the number.',email:'Please check the email.',message:'Please write your message.',busy:'Please try again later, or message our number.',server:'It was not sent. Please try again.'}
-            :{name:'اكتب اسمك من فضلك.',phone:'تأكد من الرقم من فضلك.',email:'تأكد من البريد الإلكتروني من فضلك.',message:'اكتب رسالتك من فضلك.',busy:'حاول لاحقًا، أو راسلنا على رقمنا.',server:'لم يتم الإرسال، حاول مرة أخرى.'};
-  document.querySelectorAll('a.wa').forEach(function(a){a.textContent=EN?'Contact us':'تواصل معنا';});
+  var inTikTok=/TikTok|musical_ly|trill|Bytedance/i.test(navigator.userAgent),box=document.getElementById('waHelp'),form=box.querySelector('form'),err=box.querySelector('.wah-err'),send=box.querySelector('.wah-send');
+  var EN={name:'Please write your name.',phone:'Please check the number.',email:'Please check the email.',message:'Please write your message.',busy:'Please try again later, or message our number.',server:'It was not sent. Please try again.'};
+  var AR={name:'اكتب اسمك من فضلك.',phone:'تأكد من الرقم من فضلك.',email:'تأكد من البريد الإلكتروني من فضلك.',message:'اكتب رسالتك من فضلك.',busy:'حاول لاحقًا، أو راسلنا على رقمنا.',server:'لم يتم الإرسال، حاول مرة أخرى.'};
+  if(inTikTok)document.querySelectorAll('a.wa[href*="wa.me/"]').forEach(function(a){a.textContent='تواصل معنا';});
   function close(){box.hidden=true;}
-  function fail(k){err.textContent=MSG[k]||MSG.server;err.hidden=false;send.disabled=false;}
+  function fail(k){var m=document.documentElement.lang==='en'?EN:AR;err.textContent=m[k]||m.server;err.hidden=false;send.disabled=false;}
+  function open(){
+    var ok=box.querySelector('.wah-ok');
+    if(!ok.hidden){ok.hidden=true;form.reset();form.querySelector('.wah-form').hidden=false;box.querySelector('.wah-num').hidden=false;}
+    err.hidden=true;send.disabled=false;box.hidden=false;form.elements.name.focus();
+  }
   document.addEventListener('click',function(e){
-    var a=e.target.closest&&e.target.closest('a[href*="wa.me/"]');
-    if(a){e.preventDefault();box.hidden=false;form.elements.name.focus();}
+    var a=e.target.closest&&e.target.closest('[data-contact]'+(inTikTok?',a[href*="wa.me/"],[onclick*="openWA"]':''));
+    if(a){e.preventDefault();e.stopPropagation();open();}
   },true);
   box.addEventListener('click',function(e){if(e.target===box)close();});
   box.querySelector('.wah-close').onclick=close;

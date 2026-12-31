@@ -476,6 +476,9 @@ body { background: #F5F8F9; }
 .service-choice .section-label { display: none; }
 .cta-section { background: #E3EEF0; border: 0; }
 .btn-primary { background: #0F1B3D; box-shadow: none; }
+.btn-message { display: block; width: 100%; max-width: 420px; min-height: 58px; margin: 6px auto 0; background: #14B8A6; color: #0B1530; border: 2px solid #0F1B3D; border-radius: 12px; font: 700 19px 'Cairo', sans-serif; cursor: pointer; }
+.btn-message:hover { background: #2DD4BF; }
+.cta-section .btn-primary, .cta-section .btn-secondary { margin: 0 4px 10px !important; min-width: 190px; }
 .btn-secondary { border-color: #0F1B3D; color: #0F1B3D; font-weight: 700; }
 @media (max-width: 1000px) and (min-width: 769px) { nav { padding: 0 20px; } .rt-brand-tag, .nav-links a[href="#products"] { display: none; } .nav-links { gap: 14px; } .home-hero-copy { padding-inline: 28px; } .ba { min-height: 520px; } .ba-phone { width: 140px; } }
 @media (max-width: 768px) {
@@ -648,6 +651,7 @@ body { background: #F5F8F9; }
   <p data-ar="ابدأ من الكتالوج، أو تواصل معنا لنساعدك في اختيار الحل الأنسب لعملك." data-en="Start from the catalog, or contact us and we'll help you choose the right solution.">ابدأ من الكتالوج، أو تواصل معنا لنساعدك في اختيار الحل الأنسب لعملك.</p>
   <a href="#products" class="btn-primary" data-ar="استعرض المنتجات" data-en="Browse Products">استعرض المنتجات</a>
   <a href="#" onclick="openWA('general');return false" class="btn-secondary" style="margin-right:8px;" data-ar="ساعدني في الاختيار" data-en="Help Me Choose">ساعدني في الاختيار</a>
+  <button type="button" class="btn-message" data-contact data-ar="أرسل لنا رسالة" data-en="Send Us a Message">أرسل لنا رسالة</button>
  </div>
 </div>
 
@@ -750,6 +754,7 @@ function openWA(type) {
 </nav>
 
 
+{% with wa_page='home' %}{% include '_wa_help.html' %}{% endwith %}
 {% with page='home' %}{% include '_visit.html' %}{% endwith %}
 </body>
 </html>
