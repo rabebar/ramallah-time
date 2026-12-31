@@ -37,6 +37,8 @@ import kids_world
 app.register_blueprint(kids_world.kids_bp)
 import visits
 app.register_blueprint(visits.visits_bp)
+import contacts
+app.register_blueprint(contacts.contacts_bp)
 import flex_agents
 app.register_blueprint(flex_agents.agents_bp)
 import flex_billing
@@ -340,6 +342,7 @@ def super_admin():
                            **flex_agents.superadmin_context(),
                            **flex_billing.superadmin_context(),
                            **debtflex_admin.superadmin_context(),
+                           **contacts.superadmin_context(),
                            now=datetime.utcnow())
 
 

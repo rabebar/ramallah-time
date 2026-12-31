@@ -1,43 +1,57 @@
-{# TikTok and similar apps open pages in their own browser, which blocks the jump to WhatsApp. There, a tap on a
-   WhatsApp button shows how to reach us instead of the "Action can't be completed" message. #}
+{# TikTok opens pages in its own browser, which blocks the jump to WhatsApp ("Action can't be completed"). There, a
+   WhatsApp button asks for the visitor's number and we message them. In every other browser nothing changes. See contacts.py #}
 {% set en = lang is defined and lang == 'en' %}
 <div id="waHelp" role="dialog" aria-modal="true" aria-labelledby="waHelpTitle" hidden>
-<div class="wah-box" dir="{{ 'ltr' if en else 'rtl' }}">
-<h2 id="waHelpTitle">{{ 'This app blocks opening WhatsApp' if en else 'هذا التطبيق يمنع فتح واتساب من داخله' }}</h2>
-<p>{{ 'Copy our number, then message us on WhatsApp:' if en else 'انسخ رقمنا، ثم راسلنا من واتساب:' }}</p>
-<div class="wah-num" dir="ltr">+970 592 776 784</div>
-<button type="button" class="wah-copy" data-done="{{ 'Copied ✓' if en else 'تم النسخ ✓' }}">{{ 'Copy the number' if en else 'نسخ الرقم' }}</button>
-<p>{{ 'Or tap the three dots at the top, choose “Open in browser”, then tap the WhatsApp button again.' if en else 'أو اضغط على النقاط الثلاث أعلى الشاشة، واختر «فتح في المتصفح»، ثم اضغط زر واتساب من جديد.' }}</p>
+<form class="wah-box" dir="{{ 'ltr' if en else 'rtl' }}" novalidate>
+<h2 id="waHelpTitle">{{ 'We will message you on WhatsApp' if en else 'نراسلك نحن على واتساب' }}</h2>
+<div class="wah-form">
+<label>{{ 'Name' if en else 'الاسم' }}<input name="name" autocomplete="name" maxlength="80"></label>
+<label>{{ 'WhatsApp number' if en else 'رقم الواتساب' }}<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="22" dir="ltr" placeholder="{{ '+970 599 123 456' if en else '0599 123 456' }}"></label>
+<p class="wah-err" role="alert" hidden></p>
+<button class="wah-send">{{ 'Send' if en else 'إرسال' }}</button>
+</div>
+<p class="wah-ok" role="status" hidden>{{ 'We got your number. We will message you soon ✓' if en else 'وصلنا رقمك، وسنراسلك قريبًا ✓' }}</p>
+<p class="wah-num">{{ 'Our number:' if en else 'رقمنا:' }} <bdi dir="ltr">+970 592 776 784</bdi></p>
 <button type="button" class="wah-close">{{ 'Close' if en else 'إغلاق' }}</button>
-</div></div>
+</form></div>
 <style>
-#waHelp{position:fixed;inset:0;z-index:9999;background:rgba(5,10,25,.72);display:flex;align-items:center;justify-content:center;padding:18px}
-#waHelp[hidden]{display:none}
-.wah-box{background:#fff;color:#0F1B3D;border-radius:22px;padding:24px 20px;max-width:420px;width:100%;text-align:center;font-family:Cairo,sans-serif}
-.wah-box h2{font-size:21px;line-height:1.5;margin:0 0 10px;color:#0F1B3D}.wah-box p{font-size:17px;line-height:1.7;margin:0 0 12px;color:#374151}
-.wah-num{font-size:25px;font-weight:700;border:2px solid #0F1B3D;border-radius:14px;padding:10px;margin-bottom:12px;user-select:all;-webkit-user-select:all}
-.wah-box button{display:block;width:100%;min-height:56px;border-radius:14px;font:700 19px Cairo,sans-serif;cursor:pointer}
-.wah-copy{background:#14B8A6;border:2px solid #14B8A6;color:#0B1530;margin-bottom:16px}.wah-close{background:#fff;border:2px solid #0F1B3D;color:#0F1B3D}
+#waHelp{position:fixed;inset:0;z-index:9999;background:rgba(5,10,25,.72);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+#waHelp[hidden],#waHelp [hidden]{display:none}
+.wah-box{background:#fff;color:#0F1B3D;border-radius:22px;padding:24px 20px;max-width:420px;width:100%;font-family:Cairo,sans-serif;margin:auto}
+.wah-box h2{font-size:23px;line-height:1.5;margin:0 0 14px;color:#0F1B3D;text-align:center}
+.wah-box label{display:block;font-size:18px;font-weight:700;margin-bottom:12px}
+.wah-box input{display:block;width:100%;height:56px;margin-top:4px;border:2px solid #0F1B3D;border-radius:14px;padding:0 14px;font:500 20px Cairo,sans-serif;color:#0F1B3D;background:#fff}
+.wah-box input[dir=ltr]{text-align:left}.wah-box input::placeholder{color:#6B7280}
+.wah-err{color:#B91C1C;font-size:17px;font-weight:700;margin:0 0 10px}.wah-ok{color:#0F766E;font-size:21px;font-weight:700;text-align:center;margin:8px 0 16px;line-height:1.6}
+.wah-num{font-size:17px;text-align:center;color:#374151;margin:14px 0}.wah-num bdi{user-select:all;-webkit-user-select:all;font-weight:700}
+.wah-box button{display:block;width:100%;min-height:58px;border-radius:14px;font:700 20px Cairo,sans-serif;cursor:pointer}
+.wah-send{background:#14B8A6;border:2px solid #14B8A6;color:#0B1530}.wah-send:disabled{opacity:.6}.wah-close{background:#fff;border:2px solid #0F1B3D;color:#0F1B3D}
 </style>
 <script>
 (function(){
-  if(!/TikTok|musical_ly|trill|Bytedance|BytedanceWebview/i.test(navigator.userAgent))return;
-  var box=document.getElementById('waHelp'),copy=box.querySelector('.wah-copy'),number='+970592776784';
+  if(!/TikTok|musical_ly|trill|Bytedance/i.test(navigator.userAgent))return;
+  var EN={{ 'true' if en else 'false' }},box=document.getElementById('waHelp'),form=box.querySelector('form'),err=box.querySelector('.wah-err'),send=box.querySelector('.wah-send');
+  var MSG=EN?{name:'Please write your name.',phone:'Please check the number.',busy:'Please try again later, or message our number.',server:'It was not sent. Please try again.'}
+            :{name:'اكتب اسمك من فضلك.',phone:'تأكد من الرقم من فضلك.',busy:'حاول لاحقًا، أو راسلنا على رقمنا.',server:'لم يتم الإرسال، حاول مرة أخرى.'};
   function close(){box.hidden=true;}
+  function fail(k){err.textContent=MSG[k]||MSG.server;err.hidden=false;send.disabled=false;}
   document.addEventListener('click',function(e){
     var a=e.target.closest&&e.target.closest('a[href*="wa.me/"]');
-    if(a){e.preventDefault();box.hidden=false;copy.focus();}
+    if(a){e.preventDefault();box.hidden=false;form.elements.name.focus();}
   },true);
   box.addEventListener('click',function(e){if(e.target===box)close();});
   box.querySelector('.wah-close').onclick=close;
   addEventListener('keydown',function(e){if(e.key==='Escape')close();});
-  function byHand(){
-    var t=document.createElement('textarea');t.value=number;t.style.cssText='position:fixed;opacity:0';box.appendChild(t);t.select();
-    var ok=false;try{ok=document.execCommand('copy');}catch(e){}t.remove();if(ok)done();
-  }
-  function done(){copy.textContent=copy.dataset.done;}
-  copy.onclick=function(){
-    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(number).then(done,byHand);else byHand();
+  form.onsubmit=function(e){
+    e.preventDefault();err.hidden=true;
+    var name=form.elements.name.value.trim(),phone=form.elements.phone.value.trim();
+    if(name.length<2)return fail('name');
+    if(phone.length<9)return fail('phone');
+    send.disabled=true;
+    fetch('/contact',{method:'POST',headers:{'Content-Type':'application/json','X-RT-Contact':'1'},body:JSON.stringify({name:name,phone:phone,page:'{{ wa_page }}'})})
+      .then(function(r){return r.json().then(function(d){if(!r.ok)return fail(d.error);
+        form.querySelector('.wah-form').hidden=true;box.querySelector('.wah-ok').hidden=false;box.querySelector('.wah-num').hidden=true;});})
+      .catch(function(){fail('server');});
   };
 })();
 </script>

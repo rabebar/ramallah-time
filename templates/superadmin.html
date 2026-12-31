@@ -501,6 +501,11 @@
                 <span>وكلاء FLEX</span>
                 {% if agents_renew_soon %}<b class="nav-count">{{ agents_renew_soon }}</b>{% endif %}
             </a>
+            <a href="#contacts" class="nav-item" data-panel-link="contacts">
+                <i data-lucide="message-circle"></i>
+                <span>طلبات التواصل</span>
+                {% if contacts_waiting %}<b class="nav-count">{{ contacts_waiting }}</b>{% endif %}
+            </a>
             <a href="#site-visits" class="nav-item" data-panel-link="visits">
                 <i data-lucide="mouse-pointer-click"></i>
                 <span>زيارات الموقع</span>
@@ -846,6 +851,8 @@
         </section>
 
         {% include '_superadmin_debtflex.html' %}
+
+        {% include '_superadmin_contacts.html' %}
 
         <section class="table-container admin-panel" data-admin-panel="agents" id="flex-agents">
             <div class="table-title">وكلاء FLEX</div>
@@ -1227,12 +1234,13 @@
       agents:["وكلاء FLEX","الوكلاء ودفعاتهم وعمولاتهم"],
       billing:["حسابات الاشتراكات","كل اللي قبضته من فليكس"],
       debtflex:["DebtFlex للديون","السوبرماركتات واشتراكاتها ودفعاتها"],
+      contacts:["طلبات التواصل","أرقام الزوار الذين ينتظرون رسالتك على واتساب"],
       visits:["زيارات الموقع","زوار الصفحة الرئيسية لـ RT Studio"],
       security:["أمان لوحة RT Studio","كلمة المرور والجلسات الإدارية"],
     };
     function showAdminPanel(){
       const hash=location.hash;
-      const selected=hash.startsWith("#debtflex")?"debtflex":hash.startsWith("#flex-agents")?"agents":hash.startsWith("#flex-billing")?"billing":hash.startsWith("#flex")?"flex":hash.startsWith("#site-visits")?"visits":hash.startsWith("#security")?"security":"kids";
+      const selected=hash.startsWith("#debtflex")?"debtflex":hash.startsWith("#flex-agents")?"agents":hash.startsWith("#flex-billing")?"billing":hash.startsWith("#flex")?"flex":hash.startsWith("#contacts")?"contacts":hash.startsWith("#site-visits")?"visits":hash.startsWith("#security")?"security":"kids";
       document.querySelectorAll("[data-admin-panel]").forEach(section=>{
         section.classList.toggle("is-visible",section.dataset.adminPanel===selected);
       });

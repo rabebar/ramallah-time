@@ -1,0 +1,16 @@
+<section class="table-container admin-panel" data-admin-panel="contacts" id="contacts">
+    <div class="table-title">طلبات التواصل</div>
+    <div class="logs-toolbar"><p>أشخاص كتبوا أرقامهم من داخل تيك توك لتراسلهم على واتساب.</p></div>
+    {% for r in contact_requests or [] %}
+    <div style="border:2px solid {{ '#e2e8f0' if r.done else '#14B8A6' }};border-radius:16px;padding:14px;margin:10px 0;{{ 'opacity:.65' if r.done }}">
+        <div style="font-size:19px;font-weight:700">{{ r.name }}</div>
+        <div style="font-size:18px;direction:ltr;text-align:right">+{{ r.phone }}</div>
+        <div style="color:var(--text-muted);font-size:15px;margin:4px 0 10px">{{ r.page }} · {{ r.created_at|palestine_time }}</div>
+        <div class="row-actions" style="flex-wrap:wrap;gap:8px">
+            <a class="btn-sm btn-approve" target="_blank" rel="noopener" href="https://wa.me/{{ r.phone }}?text={{ ('مرحبًا ' ~ r.name ~ '، معك RT Studio. وصلنا طلبك، كيف نقدر نساعدك؟')|urlencode }}">راسله على واتساب</a>
+            <form method="POST" action="/superadmin/contacts/{{ r.id }}"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="{{ 'waiting' if r.done else 'done' }}"><button class="btn-sm">{{ 'إرجاع للانتظار' if r.done else 'تم التواصل ✓' }}</button></form>
+            <form method="POST" action="/superadmin/contacts/{{ r.id }}" onsubmit="return confirm('حذف هذا الطلب؟')"><input type="hidden" name="_csrf_token" value="{{ admin_csrf_token }}"><input type="hidden" name="action" value="delete"><button class="btn-sm btn-reject">حذف</button></form>
+        </div>
+    </div>
+    {% else %}<p style="padding:20px;text-align:center;color:var(--text-muted)">لا توجد طلبات حتى الآن.</p>{% endfor %}
+</section>

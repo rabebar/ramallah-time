@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, abort, jsonify
 
+import contacts
 import visits
 from database import get_db_connection
 
@@ -111,6 +112,7 @@ def read_only_stats(token):
         'kids_world': _kids_numbers(),
         'hurufi_apk_github_downloads': apk_github,
         'flex': _flex_numbers(),
+        'contact_requests_waiting': contacts.waiting_count(),
     }
     response = jsonify(payload)
     response.headers['Cache-Control'] = 'no-store'
