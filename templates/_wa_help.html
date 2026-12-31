@@ -1,0 +1,43 @@
+{# TikTok and similar apps open pages in their own browser, which blocks the jump to WhatsApp. There, a tap on a
+   WhatsApp button shows how to reach us instead of the "Action can't be completed" message. #}
+{% set en = lang is defined and lang == 'en' %}
+<div id="waHelp" role="dialog" aria-modal="true" aria-labelledby="waHelpTitle" hidden>
+<div class="wah-box" dir="{{ 'ltr' if en else 'rtl' }}">
+<h2 id="waHelpTitle">{{ 'This app blocks opening WhatsApp' if en else 'هذا التطبيق يمنع فتح واتساب من داخله' }}</h2>
+<p>{{ 'Copy our number, then message us on WhatsApp:' if en else 'انسخ رقمنا، ثم راسلنا من واتساب:' }}</p>
+<div class="wah-num" dir="ltr">+970 592 776 784</div>
+<button type="button" class="wah-copy" data-done="{{ 'Copied ✓' if en else 'تم النسخ ✓' }}">{{ 'Copy the number' if en else 'نسخ الرقم' }}</button>
+<p>{{ 'Or tap the three dots at the top, choose “Open in browser”, then tap the WhatsApp button again.' if en else 'أو اضغط على النقاط الثلاث أعلى الشاشة، واختر «فتح في المتصفح»، ثم اضغط زر واتساب من جديد.' }}</p>
+<button type="button" class="wah-close">{{ 'Close' if en else 'إغلاق' }}</button>
+</div></div>
+<style>
+#waHelp{position:fixed;inset:0;z-index:9999;background:rgba(5,10,25,.72);display:flex;align-items:center;justify-content:center;padding:18px}
+#waHelp[hidden]{display:none}
+.wah-box{background:#fff;color:#0F1B3D;border-radius:22px;padding:24px 20px;max-width:420px;width:100%;text-align:center;font-family:Cairo,sans-serif}
+.wah-box h2{font-size:21px;line-height:1.5;margin:0 0 10px;color:#0F1B3D}.wah-box p{font-size:17px;line-height:1.7;margin:0 0 12px;color:#374151}
+.wah-num{font-size:25px;font-weight:700;border:2px solid #0F1B3D;border-radius:14px;padding:10px;margin-bottom:12px;user-select:all;-webkit-user-select:all}
+.wah-box button{display:block;width:100%;min-height:56px;border-radius:14px;font:700 19px Cairo,sans-serif;cursor:pointer}
+.wah-copy{background:#14B8A6;border:2px solid #14B8A6;color:#0B1530;margin-bottom:16px}.wah-close{background:#fff;border:2px solid #0F1B3D;color:#0F1B3D}
+</style>
+<script>
+(function(){
+  if(!/TikTok|musical_ly|trill|Bytedance|BytedanceWebview/i.test(navigator.userAgent))return;
+  var box=document.getElementById('waHelp'),copy=box.querySelector('.wah-copy'),number='+970592776784';
+  function close(){box.hidden=true;}
+  document.addEventListener('click',function(e){
+    var a=e.target.closest&&e.target.closest('a[href*="wa.me/"]');
+    if(a){e.preventDefault();box.hidden=false;copy.focus();}
+  },true);
+  box.addEventListener('click',function(e){if(e.target===box)close();});
+  box.querySelector('.wah-close').onclick=close;
+  addEventListener('keydown',function(e){if(e.key==='Escape')close();});
+  function byHand(){
+    var t=document.createElement('textarea');t.value=number;t.style.cssText='position:fixed;opacity:0';box.appendChild(t);t.select();
+    var ok=false;try{ok=document.execCommand('copy');}catch(e){}t.remove();if(ok)done();
+  }
+  function done(){copy.textContent=copy.dataset.done;}
+  copy.onclick=function(){
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(number).then(done,byHand);else byHand();
+  };
+})();
+</script>
