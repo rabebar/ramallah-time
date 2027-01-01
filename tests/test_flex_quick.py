@@ -99,6 +99,18 @@ class QuickOrderTest(unittest.TestCase):
         self.assertEqual(self.c.get("/orders/999/invoice.pdf").status_code, 404)
         self.assertEqual(self.m.app.test_client().get(saved["pdf"]).status_code, 302)  # signed-in only
 
+    def test_phone_camera_scan(self):
+        saved = self.send({"name": "ليث"}).json
+        answer = self.c.post("/api/scan", json={"code": saved["order_no"]}).json
+        self.assertEqual(answer["url"], f"/orders/{saved['id']}")
+        self.assertIn("camera=(self)", self.c.get("/").headers["Permissions-Policy"])
+        for name in ("zxing-reader.js", "zxing_reader.wasm"):
+            with self.c.get(f"/static/vendor/{name}") as file:
+                self.assertEqual(file.status_code, 200)
+        other = self.m.app.test_client()
+        self.signup(other, "599000078")
+        self.assertEqual(other.post("/api/scan", json={"code": saved["order_no"]}).status_code, 404)
+
     def test_refused(self):
         before = self.rows("SELECT COUNT(*) n FROM orders")
         shirt = self.service("قميص")["id"]

@@ -8,6 +8,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
   const $$=(selector,root=document)=>[...root.querySelectorAll(selector)];
   const make=(tag,className,html='')=>{const node=document.createElement(tag);node.className=`m-ui ${className}`;node.hidden=true;node.innerHTML=html;if(tag==='button')node.type='button';return node};
   const ICONS={
+    scan:'<path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7.500 8v8M11 8v8M13.500 8v8M17 8v8"/>',
     plus:'<path d="M12 5v14M5 12h14"/>',
     truck:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
     list:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/>',
@@ -46,6 +47,7 @@ if(document.documentElement.classList.contains('m'))(()=>{
     const tile=(href,name,label,hint,extra='',badge='')=>!href?'':`<a class="m-tile m-k-${name} ${extra}" href="${href}">${icon(name)}<b>${label}</b><small>${hint}</small>${badge?`<i>${badge}</i>`:''}</a>`;
     const home=make('section','m-home',
       tile(links.quick,'plus','طلب جديد','رقم الجوال، ثم صور القطع','wide')+
+      tile('#scan','scan','مسح الباركود','وجّه الكاميرا إلى الفاتورة','wide low')+
       tile(links.today,'truck','تسليمات اليوم',waiting?'بانتظار التسليم':'لا يوجد انتظار','',waiting)+
       tile('#orders','list','الطلبات','بحث ومتابعة')+
       tile(newCustomer,'adduser','زبون جديد','فتح ملف')+
@@ -77,6 +79,83 @@ if(document.documentElement.classList.contains('m'))(()=>{
     back.addEventListener('click',event=>{if(location.hash&&!location.search){event.preventDefault();location.hash=''}});
     const show=()=>{document.body.classList.toggle('m-orders',location.hash==='#orders'||new URLSearchParams(location.search).has('q'));scrollTo(0,0)};
     show();window.addEventListener('hashchange',show);
+  }
+
+  // ---- the phone's camera reads the barcode on an invoice and opens the order
+  // The reader (static/vendor, about 1 MB) is loaded on the first use only; it is one and the same on iPhone and Android.
+  if(page==='dashboard'){
+    const box=document.createElement('dialog');box.id='scan-camera';box.setAttribute('aria-label','مسح الباركود');
+    box.innerHTML='<div class="scan-view"><video playsinline muted></video><div class="scan-frame" aria-hidden="true"></div></div><div class="scan-foot"><p role="status"></p><button type="button" class="scan-type">كتابة رقم الطلب</button><button type="button" class="scan-close">إغلاق</button></div>';
+    document.body.append(box);
+    const video=$('video',box),status=$('p',box),canvas=document.createElement('canvas');
+    const AIM='ضع باركود الفاتورة داخل الإطار';
+    const say=(text,kind='')=>{status.textContent=text;box.dataset.state=kind};
+    const TURNS=[0,14,0,-14,0,28,0,-28];
+    let run=0,shot=0,stream=null,reader=null;
+    const load=()=>reader||=new Promise((done,fail)=>{
+      const script=document.createElement('script');script.src=`${appBase}static/vendor/zxing-reader.js`;
+      script.onload=()=>{ZXingWASM.prepareZXingModule({overrides:{locateFile:name=>`${appBase}static/vendor/${name}`},fireImmediately:true}).then(done,fail)};
+      script.onerror=fail;document.head.append(script);
+    }).catch(error=>{reader=null;throw error});
+    const stop=()=>{run++;stream?.getTracks().forEach(track=>track.stop());stream=null;video.srcObject=null};
+    const read=async()=>{
+      const scale=Math.min(1,1280/Math.max(video.videoWidth,video.videoHeight));
+      canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
+      if(!canvas.width)return '';
+      const paper=canvas.getContext('2d',{willReadFrequently:true});
+      // a barcode read across its bars cannot be tilted much, so every other picture is turned a little
+      const turn=TURNS[shot++%TURNS.length]*Math.PI/180,x=canvas.width/2,y=canvas.height/2;
+      paper.translate(x,y);paper.rotate(turn);paper.drawImage(video,-x,-y,canvas.width,canvas.height);
+      const found=await ZXingWASM.readBarcodes(paper.getImageData(0,0,canvas.width,canvas.height),{formats:['Code128'],maxNumberOfSymbols:4});
+      const texts=found.map(one=>one.text.trim().toUpperCase());
+      return texts.find(text=>/^FLEX-?\d{3,9}$/.test(text))||texts[0]||'';
+    };
+    const pause=time=>new Promise(done=>setTimeout(done,time));
+    const start=async()=>{
+      const mine=++run;
+      say('جارٍ تشغيل الكاميرا…');box.showModal();
+      try{
+        if(!navigator.mediaDevices?.getUserMedia)throw new DOMException('','NotFoundError');
+        const camera=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+        if(mine!==run){camera.getTracks().forEach(track=>track.stop());return}
+        stream=camera;video.srcObject=camera;await video.play();
+      }catch(error){
+        if(mine!==run)return;
+        say(error.name==='NotAllowedError'?'لم يُسمح باستخدام الكاميرا. اسمح بها من إعدادات المتصفح لهذا الموقع، أو اكتب رقم الطلب.':'تعذّر تشغيل الكاميرا. أغلق أي تطبيق آخر يستخدمها ثم حاول مجدداً، أو اكتب رقم الطلب.','bad');
+        return;
+      }
+      try{await load()}catch{if(mine===run)say('تعذّر تحميل قارئ الباركود. تحقق من الإنترنت ثم حاول مجدداً.','bad');return}
+      if(mine!==run)return;
+      say(AIM);
+      let refused='',since=Date.now();
+      while(mine===run){
+        let code='';try{code=await read()}catch{}
+        if(mine!==run)return;
+        if(code&&code!==refused){
+          if(!/^FLEX-?\d{3,9}$/.test(code)){refused=code;say('هذا الباركود ليس لفاتورة من FLEX.','bad');since=Date.now()}
+          else{
+            navigator.vibrate?.(80);say(`تمت قراءة ${code}، جارٍ فتح الطلب…`,'good');
+            let answer;
+            try{const response=await fetch(`${appBase}api/scan`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});answer=await response.json()}catch{answer={message:'تعذّر فتح الطلب. تحقق من الإنترنت ثم حاول مجدداً.',again:true}}
+            if(mine!==run)return;
+            // replace: the phone's back button then returns to the home screen, not to an open camera
+            if(answer.ok){stop();location.replace(answer.url);return}
+            say(answer.message,'bad');since=Date.now();refused=answer.again?'':code;
+            if(answer.again)await pause(2500);
+          }
+        }else if(!code&&Date.now()-since>4000&&status.textContent!==AIM){refused='';say(AIM)}
+        await pause(90);
+      }
+    };
+    box.addEventListener('close',stop);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&box.open)box.close()});
+    $('.scan-close',box).addEventListener('click',()=>box.close());
+    $('.scan-type',box).addEventListener('click',()=>{
+      // closing takes one step back in the phone's history; the orders screen opens after it
+      addEventListener('popstate',()=>setTimeout(()=>{location.hash='#orders';setTimeout(()=>$('#scan-input').focus(),60)}),{once:true});box.close()});
+    $('.m-home .m-k-scan').addEventListener('click',event=>{event.preventDefault();start()});
+    const beside=make('button','m-scan',`${icon('scan')}<span>مسح الباركود بالكاميرا</span>`);
+    beside.addEventListener('click',start);$('#scan-form').after(beside);
   }
 
   // ---- "new order" starts by choosing the customer

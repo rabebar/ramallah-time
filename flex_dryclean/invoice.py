@@ -3,6 +3,7 @@
 The page is as long as the invoice needs: it is read on a phone, and an A4 page would leave most of the screen empty.
 """
 import io
+import re
 from pathlib import Path
 
 from flex_dryclean.labels import new_pdf
@@ -46,6 +47,20 @@ def _wrap(pdf, text, width, size, bold=False):
         if line:
             lines.append(line)
     return lines
+
+
+def _barcode(pdf, y, order_no):
+    """The order's barcode, large enough to be read from the screen of the customer's phone."""
+    import barcode
+
+    modules = barcode.Code128(str(order_no)).build()[0]
+    unit = min(0.7, INNER / (len(modules) + 20))  # 10 empty modules on each side
+    x = (WIDTH - unit * len(modules)) / 2
+    pdf.set_fill_color(0, 0, 0)
+    for bar in re.finditer("1+", modules):
+        pdf.rect(x + bar.start() * unit, y, len(bar.group()) * unit, 20, style="F")
+    _write(pdf, SIDE, y + 21, INNER, 6, order_no, 12, bold=True, align="C", ltr=True)
+    return y + 27
 
 
 def _draw(pdf, data):
@@ -119,7 +134,7 @@ def _draw(pdf, data):
         for line in _wrap(pdf, data["note"], INNER, 10.5):
             _write(pdf, SIDE, y, INNER, 6, line, 10.5, GRAY, align="C")
             y += 6
-    return y + SIDE
+    return _barcode(pdf, y + 6, data["order_no"]) + SIDE
 
 
 def _page(height):
