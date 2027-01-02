@@ -492,6 +492,10 @@
                 <i data-lucide="wallet"></i> <span>حسابات الاشتراكات</span>
                 {% if billing_claims %}<b class="nav-count">{{ billing_claims|length }}</b>{% endif %}
             </a>
+            <a href="#lajnaflex" class="nav-item" data-panel-link="lajnaflex">
+                <i data-lucide="building-2"></i> <span>لجنة فليكس للعمارات</span>
+                {% if lj_claims %}<b class="nav-count">{{ lj_claims|length }}</b>{% endif %}
+            </a>
             <a href="#debtflex" class="nav-item" data-panel-link="debtflex">
                 <i data-lucide="receipt"></i> <span>DebtFlex للديون</span>
                 {% if df_claims %}<b class="nav-count">{{ df_claims|length }}</b>{% endif %}
@@ -851,6 +855,7 @@
         </section>
 
         {% include '_superadmin_debtflex.html' %}
+        {% include '_superadmin_lajnaflex.html' %}
 
         {% include '_superadmin_contacts.html' %}
 
@@ -1233,6 +1238,7 @@
       flex:["FLEX للمغاسل","حسابات المغاسل واشتراكاتها"],
       agents:["وكلاء FLEX","الوكلاء ودفعاتهم وعمولاتهم"],
       billing:["حسابات الاشتراكات","كل اللي قبضته من فليكس"],
+      lajnaflex:["لجنة فليكس للعمارات","العمارات واشتراكاتها ودفعاتها"],
       debtflex:["DebtFlex للديون","السوبرماركتات واشتراكاتها ودفعاتها"],
       contacts:["رسائل الزوار","من نموذج «تواصل معنا» في الموقع"],
       visits:["زيارات الموقع","زوار الصفحة الرئيسية لـ RT Studio"],
@@ -1240,7 +1246,7 @@
     };
     function showAdminPanel(){
       const hash=location.hash;
-      const selected=hash.startsWith("#debtflex")?"debtflex":hash.startsWith("#flex-agents")?"agents":hash.startsWith("#flex-billing")?"billing":hash.startsWith("#flex")?"flex":hash.startsWith("#contacts")?"contacts":hash.startsWith("#site-visits")?"visits":hash.startsWith("#security")?"security":"kids";
+      const selected=hash.startsWith("#lajnaflex")?"lajnaflex":hash.startsWith("#debtflex")?"debtflex":hash.startsWith("#flex-agents")?"agents":hash.startsWith("#flex-billing")?"billing":hash.startsWith("#flex")?"flex":hash.startsWith("#contacts")?"contacts":hash.startsWith("#site-visits")?"visits":hash.startsWith("#security")?"security":"kids";
       document.querySelectorAll("[data-admin-panel]").forEach(section=>{
         section.classList.toggle("is-visible",section.dataset.adminPanel===selected);
       });

@@ -11,18 +11,18 @@ import secrets
 from datetime import date, timedelta
 from urllib.parse import quote, urlsplit
 
-from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
+from flask import Flask, Response, abort, flash, g, jsonify, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from debtflex.app import client_ip, password_problem, record, token_from, too_many
+from debtflex.app import client_ip, password_problem, payment_details, record, rt_whatsapp, token_from, too_many
 from debtflex.app import Problem as SharedProblem
-from debtflex.store import clean_name, customer_tel, local_phone, money, new_password, stamp, units
+from debtflex.store import clean_name, customer_tel, local_phone, money, new_password, now, parse, stamp, units
 from lajnaflex import store
 from lajnaflex.store import db
 
 app = Flask(__name__)
-VERSION = "1"  # changes with every release, so phones load the new files
+VERSION = "2"  # changes with every release, so phones load the new files
 LOGIN_URL = "https://rtstudio.store/lajna/login"
 
 
@@ -46,6 +46,7 @@ app.jinja_env.filters["day"] = lambda v: f"{int(v[8:10])}/{int(v[5:7])}/{v[:4]}"
 
 OPEN_ENDPOINTS = {"static", "login", "login_post", "register", "register_post", "health", "service_worker", "manifest", "receipt", "receipt_photo"}
 VIEWER_WRITES = {"logout", "change_password"}
+ALWAYS = VIEWER_WRITES | {"claim", "cancel_claim"}  # the rest of the writing stops when the subscription ends; reading never does
 
 
 @app.errorhandler(SharedProblem)
@@ -87,6 +88,9 @@ def guard():
     g.user, g.building, g.admin = user, building, user["role"] == "admin"
     if writing and not g.admin and request.endpoint not in VIEWER_WRITES:
         raise Problem("حسابك للقراءة فقط. التعديل لمسؤول اللجنة.", 403)
+    if writing and request.endpoint not in ALWAYS and not store.is_open(building):
+        raise Problem("الحساب متوقف. بيانات العمارة محفوظة، تواصل مع RT Studio." if building["status"] == "suspended"
+                      else "انتهت المدة. بيانات العمارة محفوظة، ويعود التسجيل بعد الاشتراك.", 402)
     return None
 
 
@@ -169,7 +173,8 @@ def register_post():
                 problem = "رقم الجوال مسجّل من قبل. سجّل الدخول."
             else:
                 cc, password_hash = prefix(request.form.get("cc")), generate_password_hash(password)
-                building_id = c.execute("INSERT INTO buildings(name,cc,start,created_at) VALUES(?,?,?,?)", (name, cc, stamp()[:7], stamp())).lastrowid
+                building_id = c.execute("INSERT INTO buildings(name,cc,start,created_at,ends_at) VALUES(?,?,?,?,?)",
+                                        (name, cc, stamp()[:7], stamp(), stamp(now() + timedelta(days=store.TRIAL_DAYS)))).lastrowid
                 user_id = c.execute("INSERT INTO users(building_id,full_name,phone,cc,password_hash,role,created_at) VALUES(?,?,?,?,?,'admin',?)",
                                     (building_id, person, phone, cc, password_hash, stamp())).lastrowid
                 record(c, key)
@@ -250,7 +255,10 @@ def state(c, **extra):
     sent = {}
     for row in c.execute("SELECT r.* FROM reminders r JOIN flats f ON f.id=r.flat_id WHERE f.building_id=? AND r.month=?", (building_id, stamp()[:7])):
         sent[row["flat_id"]] = row["sent_at"]
-    data = {"me": {"id": g.user["id"], "name": g.user["full_name"], "admin": g.admin}, "today": stamp()[:10], "cats": store.CATEGORIES,
+    waiting = c.execute("SELECT 1 FROM claims WHERE building_id=? AND status='waiting'", (building_id,)).fetchone()
+    sub = {"open": store.is_open(b), "trial": bool(b["trial"]), "suspended": b["status"] == "suspended", "waiting": bool(waiting),
+           "ends": b["ends_at"][:10], "days": (parse(b["ends_at"]).date() - now().date()).days}
+    data = {"sub": sub, "me": {"id": g.user["id"], "name": g.user["full_name"], "admin": g.admin}, "today": stamp()[:10], "cats": store.CATEGORIES,
             "b": {"name": b["name"], "start": b["start"], "open": b["opening"], "cc": b["cc"]}, "sent": sent,
             "fees": rows("SELECT since,amount amt FROM fees WHERE building_id=? ORDER BY since"),
             "flats": rows("SELECT id,floor f,label n,name,tel,old FROM flats WHERE building_id=? ORDER BY floor,id"),
@@ -540,6 +548,63 @@ def change_password():
         c.execute("UPDATE users SET password_hash=? WHERE id=?", (password_hash, g.user["id"]))
     session["pw"] = fingerprint(password_hash)
     return jsonify(ok=True)
+
+
+# ---------- subscription ----------
+def claim_link(months, amount):
+    return rt_whatsapp(f"مرحبا، حوّلت {amount} شيقل لاشتراك لجنة فليكس.\nالعمارة: {g.building['name']}\nالاشتراك: {store.PLAN_NAMES[months]}\n"
+                       f"رمز التحويل: {store.transfer_code(g.building['id'])}")
+
+
+def last_claim():
+    with db() as c:
+        return c.execute("SELECT * FROM claims WHERE building_id=? ORDER BY id DESC LIMIT 1", (g.building["id"],)).fetchone()
+
+
+@app.get("/subscription")
+def subscription():
+    last = last_claim()
+    return render_template("subscription.html", b=g.building, admin=g.admin, open=store.is_open(g.building), prices=store.PRICES, names=store.PLAN_NAMES,
+                           claim=last if last and last["status"] in ("waiting", "rejected") else None,
+                           claim_link=claim_link(last["months"], last["amount"]) if last else "",
+                           help_link=rt_whatsapp(f"مرحبا، بدي أسأل عن اشتراك لجنة فليكس. العمارة: {g.building['name']}"))
+
+
+@app.get("/subscription/pay")
+def pay():
+    months, last = request.args.get("months", type=int), last_claim()
+    if not g.admin or months not in store.PRICES or g.building["status"] == "suspended" or (last and last["status"] == "waiting"):
+        return redirect(url_for("subscription"))
+    amount = store.PRICES[months]
+    return render_template("pay.html", months=months, name=store.PLAN_NAMES[months], amount=amount, details=payment_details(),
+                           code=store.transfer_code(g.building["id"]), link=claim_link(months, amount),
+                           ask=rt_whatsapp(f"مرحبا، بدي أدفع اشتراك لجنة فليكس: {store.PLAN_NAMES[months]}، {amount} شيقل.\nالعمارة: {g.building['name']}"))
+
+
+@app.post("/subscription/claim")
+def claim():
+    """The committee says the money was sent. Nothing is switched on here: RT Studio does that after seeing the money."""
+    months = request.form.get("months", type=int)
+    if months in store.PRICES and g.building["status"] != "suspended":
+        with db(write=True) as c:
+            if not c.execute("SELECT 1 FROM claims WHERE building_id=? AND status='waiting'", (g.building["id"],)).fetchone():
+                c.execute("INSERT INTO claims(building_id,months,amount,created_at) VALUES(?,?,?,?)", (g.building["id"], months, store.PRICES[months], stamp()))
+    return redirect(url_for("subscription"))
+
+
+@app.post("/subscription/claim/cancel")
+def cancel_claim():
+    with db(write=True) as c:
+        c.execute("UPDATE claims SET status='cancelled',decided_at=? WHERE building_id=? AND status='waiting'", (stamp(), g.building["id"]))
+    return redirect(url_for("subscription"))
+
+
+@app.get("/subscription/qr.png")
+def payment_qr():
+    from flex_dryclean.app import db as flex_db
+    with flex_db() as c:
+        row = c.execute("SELECT qr FROM rt_payment_details WHERE id=1").fetchone()
+    return Response(row["qr"], mimetype="image/png") if g.admin and row and row["qr"] else abort(404)
 
 
 # ---------- pictures and receipts ----------

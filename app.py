@@ -47,6 +47,8 @@ from flex_dryclean import pricing
 app.register_blueprint(flex_billing.billing_bp)
 from debtflex import admin as debtflex_admin
 app.register_blueprint(debtflex_admin.admin_bp)
+from lajnaflex import admin as lajnaflex_admin
+app.register_blueprint(lajnaflex_admin.admin_bp)
 import stats_api  # صفحة الإحصائيات للقراءة فقط: /stats/<STATS_TOKEN>
 app.register_blueprint(stats_api.stats_bp)
 
@@ -345,6 +347,7 @@ def super_admin():
                            **flex_agents.superadmin_context(),
                            **flex_billing.superadmin_context(),
                            **debtflex_admin.superadmin_context(),
+                           **lajnaflex_admin.superadmin_context(),
                            **contacts.superadmin_context(),
                            now=datetime.utcnow())
 

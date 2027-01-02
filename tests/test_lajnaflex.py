@@ -5,6 +5,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest.mock import MagicMock
 
 from PIL import Image
 
@@ -24,18 +25,34 @@ class LajnaFlexTest(unittest.TestCase):
         cls.temp = tempfile.TemporaryDirectory()
         os.environ["LAJNAFLEX_DB_PATH"] = os.path.join(cls.temp.name, "lajnaflex.db")
         os.environ.setdefault("DEBTFLEX_DB_PATH", os.path.join(cls.temp.name, "debtflex.db"))
-        for name in [n for n in sys.modules if n.startswith("lajnaflex")]:
+        os.environ.setdefault("FLEX_DB_PATH", os.path.join(cls.temp.name, "flex.db"))
+        os.environ.setdefault("SECRET_KEY", "test-secret")
+        os.environ.setdefault("MASTER_PASSWORD", "test-master")
+        cls.saved = sys.modules.get("database")
+        sys.modules["database"] = MagicMock()
+        cls.forget()
+        cls.main = importlib.import_module("app")
+        cls.main.superadmin_password_version = lambda: 1
+        cls.m, cls.store = sys.modules["lajnaflex.app"], sys.modules["lajnaflex.store"]
+
+    @staticmethod
+    def forget():
+        for name in [n for n in sys.modules if n in ("app", "mizan_app", "kids_world", "visits", "flex_agents", "flex_billing", "flex_dryclean.app") or n.startswith(("lajnaflex", "debtflex"))]:
             sys.modules.pop(name)
-        cls.m, cls.store = importlib.import_module("lajnaflex.app"), importlib.import_module("lajnaflex.store")
 
     @classmethod
     def tearDownClass(cls):
         os.environ.pop("LAJNAFLEX_DB_PATH")
+        cls.forget()
+        if cls.saved is not None:
+            sys.modules["database"] = cls.saved
+        else:
+            sys.modules.pop("database", None)
         cls.temp.cleanup()
 
     def setUp(self):
         with self.store.db(write=True) as c:
-            for table in ("reminders", "payments", "flats", "buildings", "login_failures"):
+            for table in ("reminders", "payments", "flats", "buildings", "login_failures", "income"):
                 c.execute(f"DELETE FROM {table}")
         self.n = 0
         self.c = self.building("0599000111")
@@ -146,6 +163,84 @@ class LajnaFlexTest(unittest.TestCase):
         self.api(viewer, "password", {"current": "wrong", "new": "jabal77kk", "again": "jabal77kk"}, 400)
         self.api(self.c, "password", {"current": "zait2026x", "new": "jabal77kk", "again": "jabal77kk"})
         self.api(self.c, "state")
+
+    def end(self, text="2020-01-01 00:00:00"):
+        with self.store.db(write=True) as c:
+            c.execute("UPDATE buildings SET ends_at=?", (text,))
+
+    def admin(self):
+        client = self.main.app.test_client()
+        with client.session_transaction() as s:
+            s.update(is_superadmin=True, superadmin_csrf="t", superadmin_session_version=1)
+        return client
+
+    def panel(self):
+        with self.main.app.test_request_context():
+            from flask import render_template, session
+            session["is_superadmin"] = True
+            data = self.main.lajnaflex_admin.superadmin_context()
+            return data, render_template("_superadmin_lajnaflex.html", admin_csrf_token="t", **data)
+
+    def test_trial_is_one_week_then_reading_only(self):
+        sub = self.s["sub"]
+        self.assertEqual((sub["open"], sub["trial"], sub["days"]), (True, True, 7))
+        self.end()
+        self.form(self.c, "payments", 402, flat=self.flat, amount=50)
+        self.assertFalse(self.api(self.c, "state")["state"]["sub"]["open"])
+        self.assertEqual(self.c.get("/subscription").status_code, 200)
+        self.api(self.c, "password", {"current": "zait2026x", "new": "jabal77kk", "again": "jabal77kk"})
+
+    def test_claim_to_active(self):
+        self.assertIn("120 شيقل", self.c.get("/subscription").get_data(as_text=True))
+        self.assertEqual(self.c.get("/subscription/pay?months=12").status_code, 200)
+        self.assertEqual(self.viewer().get("/subscription/pay?months=12").status_code, 302)
+        self.end()
+        for _ in range(2):
+            self.c.post("/subscription/claim", data={"months": 12})
+        data, html = self.panel()
+        self.assertEqual([(c["amount"], c["plan"]) for c in data["lj_claims"]], [(120, "سنة كاملة")])
+        self.assertIn("عمارة الزيتون", html)
+        path = f"/superadmin/lajnaflex/claims/{data['lj_claims'][0]['id']}/confirm"
+        self.assertEqual(self.main.app.test_client().post(path).status_code, 403)
+        for _ in range(2):
+            self.admin().post(path, data={"_csrf_token": "t"})
+        data, _ = self.panel()
+        self.assertEqual((data["lj_total"], data["lj_shops"][0]["state"], data["lj_claims"]), (120, "active", []))
+        self.form(self.c, "payments", flat=self.flat, amount=50)
+
+    def test_panel_actions(self):
+        admin = self.admin()
+        admin.post("/superadmin/lajnaflex/shops", data={"_csrf_token": "t", "shop_name": "عمارة السلام", "full_name": "علي", "phone": "0569000999", "cc": "970", "days": "7"})
+        with admin.session_transaction() as s:
+            password = s["lajnaflex_message"]["text"].split("كلمة المرور: ")[1].split("\n")[0]
+        client = self.m.app.test_client()
+        self.assertEqual(client.post("/login", data={"phone": "0569000999", "password": password}).headers["Location"], "/")
+        flat = self.api(client, "setup", {"floors": [1], "fee": 30, "open": 0})["state"]["flats"][0]["id"]
+        self.form(client, "payments", flat=flat, amount=30, photo=(picture(), "p.jpg"))
+        shop = self.panel()[0]["lj_shops"][0]
+        self.assertEqual((shop["name"], shop["flats"], shop["payments"], shop["state"]), ("عمارة السلام", 1, 1, "trial"))
+        go = lambda action, **d: self.assertEqual(admin.post(f"/superadmin/lajnaflex/shops/{shop['id']}/{action}", data={"_csrf_token": "t", **d}).status_code, 302)
+        go("suspend")
+        self.form(client, "payments", 402, flat=flat, amount=30)
+        go("activate", months="1", paid="1", method="نقدي")
+        self.form(client, "payments", flat=flat, amount=30)
+        go("password")
+        self.api(client, "state", code=401)
+        go("delete")
+        self.assertFalse((self.store.PHOTO_DIR / str(shop["id"])).exists())
+        data, _ = self.panel()
+        self.assertEqual((len(data["lj_shops"]), data["lj_total"]), (1, 10))
+
+    def test_database_from_the_first_release_gets_its_trial(self):
+        with self.store.db(write=True) as c:
+            for column in ("status", "trial", "ends_at"):
+                c.execute(f"ALTER TABLE buildings DROP COLUMN {column}")
+            c.execute("UPDATE buildings SET created_at='2027-01-02 12:45:00'")
+        self.store.init_db()
+        self.store.init_db()
+        with self.store.db() as c:
+            row = c.execute("SELECT * FROM buildings").fetchone()
+        self.assertEqual((row["status"], row["trial"], row["ends_at"]), ("active", 1, "2027-01-09 12:45:00"))
 
 
 if __name__ == "__main__":
