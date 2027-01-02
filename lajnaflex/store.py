@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS fees (  -- the monthly fee from a month on, so a new 
 CREATE TABLE IF NOT EXISTS flats (
     id INTEGER PRIMARY KEY AUTOINCREMENT, building_id INTEGER NOT NULL REFERENCES buildings(id) ON DELETE CASCADE,
     floor INTEGER NOT NULL, label TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', tel TEXT NOT NULL DEFAULT '', old INTEGER NOT NULL DEFAULT 0 CHECK (old >= 0),
-    since TEXT NOT NULL DEFAULT '', pre TEXT NOT NULL DEFAULT '{}');  -- pre: unpaid months before the program, {month: amount}; since: the month it was added, '' for the first ones
+    since TEXT NOT NULL DEFAULT '', pre TEXT NOT NULL DEFAULT '{}', svc TEXT NOT NULL DEFAULT '[]');  -- svc: monthly services such as a store room [{name, amt, from, to}]; pre: unpaid months before the program, {month: amount}; since: the month it was added, '' for the first ones
 CREATE TABLE IF NOT EXISTS payments (
     id INTEGER PRIMARY KEY AUTOINCREMENT, building_id INTEGER NOT NULL REFERENCES buildings(id) ON DELETE CASCADE,
     flat_id INTEGER NOT NULL REFERENCES flats(id), no INTEGER NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0), day TEXT NOT NULL,
@@ -95,7 +95,7 @@ def init_db():
         # Databases made before subscriptions: their trial week counts from the day they registered.
         for table, column, kind in (("buildings", "status", "TEXT NOT NULL DEFAULT 'active'"), ("buildings", "trial", "INTEGER NOT NULL DEFAULT 1"),
                                     ("buildings", "ends_at", "TEXT NOT NULL DEFAULT ''"), ("flats", "since", "TEXT NOT NULL DEFAULT ''"),
-                                    ("flats", "pre", "TEXT NOT NULL DEFAULT '{}'"), ("buildings", "photo", "TEXT")):
+                                    ("flats", "pre", "TEXT NOT NULL DEFAULT '{}'"), ("flats", "svc", "TEXT NOT NULL DEFAULT '[]'"), ("buildings", "photo", "TEXT")):
             if column not in {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}:
                 try:
                     connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")

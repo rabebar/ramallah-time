@@ -182,6 +182,16 @@ class LajnaFlexTest(unittest.TestCase):
         s = self.api(self.c, "state")["state"]
         self.assertEqual((s["b"]["open"], s["pays"]), (40000, []))  # the fund does not change
 
+    def test_monthly_services(self):
+        flat = {"label": "1", "name": "أبو خليل", "tel": "", "old": "0"}
+        row = {"name": "إيجار مخزن", "amt": "٩٠", "from": "2026-11", "to": ""}
+        send = lambda svc, code=200: self.api(self.c, f"flats/{self.flat}", {**flat, "svc": svc}, code)
+        self.assertEqual(send([row])["state"]["flats"][0]["svc"], [{**row, "amt": 9000}])
+        self.assertEqual(len(self.api(self.c, f"flats/{self.flat}", flat)["state"]["flats"][0]["svc"]), 1)  # an older open page changes nothing
+        for bad in ([{**row, "name": ""}], [{**row, "amt": "0"}], [{**row, "to": "2026-10"}], [{**row, "from": "x"}], ["x"], [row] * 6, {}):
+            send(bad, 400)
+        self.assertIn("إيجار مخزن 90 ₪", " ".join(r["text"] for r in self.api(self.c, "log")["log"]))
+
     def test_building_photo(self):
         r = self.form(self.c, "building/photo", photo=(picture(), "p.jpg"))
         self.assertEqual(len(r["state"]["b"]["photo"]), 8)
@@ -278,6 +288,7 @@ class LajnaFlexTest(unittest.TestCase):
                 c.execute(f"ALTER TABLE buildings DROP COLUMN {column}")
             c.execute("ALTER TABLE flats DROP COLUMN since")
             c.execute("ALTER TABLE flats DROP COLUMN pre")
+            c.execute("ALTER TABLE flats DROP COLUMN svc")
             c.execute("ALTER TABLE buildings DROP COLUMN photo")
             c.execute("UPDATE buildings SET created_at='2027-01-02 12:45:00'")
         self.store.init_db()

@@ -6,7 +6,7 @@ const p2=n=>String(n).padStart(2,'0');
 const addM=(m,k)=>{const[y,a]=m.split('-').map(Number),d=new Date(y,a-1+k,1);return d.getFullYear()+'-'+p2(d.getMonth()+1)};
 const MN=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
 const mName=m=>MN[+m.slice(5)-1]+' '+m.slice(0,4),mS=m=>+m.slice(5)+'/'+m.slice(0,4),dS=d=>d.slice(0,10).split('-').reverse().map(Number).join('/');
-const num=n=>(n/100).toLocaleString('en-US',{minimumFractionDigits:n%100?2:0}),sh=n=>num(n)+' ₪',say=n=>num(n)+' شيقل',sum=a=>a.reduce((x,y)=>x+y.amt,0);
+const num=n=>(n/100).toLocaleString('en-US',{minimumFractionDigits:n%100?2:0}),sh=n=>num(n)+'\u00a0₪',say=n=>num(n)+' شيقل',sum=a=>a.reduce((x,y)=>x+y.amt,0);
 const digits=s=>String(s??'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632),int=(s,a,b)=>{const n=Math.round(+digits(s));return n>=a?Math.min(b,n):a};
 let S,M,tab='home',names=false,cat='',undo=null,tt,busy=false;
 const NOW=()=>S.today.slice(0,7);
@@ -30,18 +30,27 @@ function toast(text,back){const t=$('#toast');$('span',t).textContent=text;undo=
 const feeAt=m=>S.fees.reduce((a,f)=>f.since<=m?f.amt:a,S.fees[0]?.amt||0);
 /* شقة أُضيفت لاحقاً تُحاسب من شهر إضافتها */
 const first=a=>a.since>S.b.start?a.since:S.b.start,there=m=>S.flats.filter(a=>first(a)<=m||m<S.b.start);
-/* ما على الشقة بالترتيب، الأقدم أولاً: [الشهر أو فراغ لمبلغ سابق، المبلغ] */
-const segs=(a,to)=>{const r=a.old?[['',a.old]]:[];for(const m of Object.keys(a.pre).sort())r.push([m,a.pre[m]]);for(let m=first(a);m<=to;m=addM(m,1))r.push([m,feeAt(m)]);return r};
+/* بدل الخدمات: رسوم شهرية على شقة معيّنة، مثل إيجار مخزن، من شهر وحتى شهر */
+const SUBS='اشتراك',svcs=(a,m)=>a.svc.filter(x=>x.from<=m&&(!x.to||m<=x.to)),bill=(a,m)=>feeAt(m)+sum(svcs(a,m));
+/* ما على الشقة بالترتيب، الأقدم أولاً، وفي كل شهر الاشتراك ثم الخدمات: [الشهر أو فراغ لمبلغ سابق، المبلغ، عن ماذا] */
+const segs=(a,to)=>{const r=a.old?[['',a.old,'مبلغ سابق']]:[],add=(m,f)=>{if(f)r.push([m,f,SUBS]);for(const x of svcs(a,m))r.push([m,x.amt,x.name])};
+  for(const m of Object.keys(a.pre).sort())add(m,a.pre[m]);for(let m=first(a);m<=to;m=addM(m,1))add(m,feeAt(m));return r};
 const dues=(a,to)=>segs(a,to).reduce((t,x)=>t+x[1],0);
 const paysOf=a=>S.pays.filter(p=>p.flat===a.id),paidOf=a=>sum(paysOf(a)),owes=a=>dues(a,NOW())-paidOf(a);
-const left=(a,m)=>m<first(a)?0:Math.max(0,Math.min(feeAt(m),dues(a,m)-paidOf(a)));
-/* الدفعات تغطي الأقدم أولاً: [الشهر، المبلغ، الباقي منه] */
-const rest=a=>{let p=paidOf(a);return segs(a,NOW()).map(([m,v])=>{const k=Math.min(p,v);p-=k;return[m,v,v-k]})};
+const left=(a,m)=>m<first(a)?0:Math.max(0,Math.min(bill(a,m),dues(a,m)-paidOf(a)));
+/* الدفعات تغطي الأقدم أولاً: [الشهر، المبلغ، الباقي منه، عن ماذا] */
+const rest=a=>{let p=paidOf(a);return segs(a,NOW()).map(([m,v,n])=>{const k=Math.min(p,v);p-=k;return[m,v,v-k,n]})};
+const restM=a=>{const o=new Map();for(const[m,v,l]of rest(a)){const x=o.get(m)||[m,0,0];x[1]+=v;x[2]+=l;o.set(m,x)}return[...o.values()]};
+const byName=l=>{const o=new Map();for(const[n,v]of l)if(v)o.set(n,(o.get(n)||0)+v);return[...o]};
 const months=l=>{if(l.length>6)return`${l.length} شهراً، أقدمها ${mS(l[0])}`;const y={};for(const m of l)(y[m.slice(0,4)]??=[]).push(+m.slice(5));return'شهر '+Object.entries(y).map(([k,v])=>v.join(' و')+'/'+k).join('، ')};
-const cover=p=>{const a=flat(p.flat),ps=paysOf(a),b=sum(ps.slice(0,ps.indexOf(p))),e=b+p.amt,f=feeAt(NOW()),d=dues(a,NOW());let c=0;const r=[];
-  for(const[m,v]of segs(a,e>d&&f?addM(NOW(),Math.min(240,Math.ceil((e-d)/f))):NOW())){if(v&&c<e&&c+v>b)r.push(m);c+=v}
-  const o=r.filter(Boolean);return[r.includes('')?'مبلغ سابق':'',o.length>6?'من شهر '+mS(o[0])+' حتى '+mS(o[o.length-1]):o.length?months(o):''].filter(Boolean).join('، ')};
-const state=(a,m)=>{const l=left(a,m);return!l?['ok','دفع']:dues(a,addM(m,-1))-paidOf(a)>0?['late','متأخر']:l<feeAt(m)?['part','باقي '+num(l)]:['none','لم يدفع']};
+/* أين ذهبت الدفعة: [الشهر، عن ماذا، ما غُطّي، قيمة البند] */
+const alloc=p=>{const a=flat(p.flat),ps=paysOf(a),b=sum(ps.slice(0,ps.indexOf(p))),e=b+p.amt;let to=NOW(),l=segs(a,to),t=l.reduce((x,y)=>x+y[1],0);
+  for(let i=0;t<e&&i<240;i++){const v=bill(a,addM(to,1));if(!v)break;to=addM(to,1);t+=v}l=segs(a,to);
+  let c=0;const r=[];for(const[m,v,n]of l){const k=Math.min(e,c+v)-Math.max(b,c);if(k>0)r.push([m,n,k,v]);c+=v}return r};
+const cover=p=>{const l=alloc(p),o=[...new Set(l.map(x=>x[0]).filter(Boolean))],old=l.some(x=>!x[0]);
+  if(l.every(x=>!x[0]||x[1]===SUBS)||o.length>6)return[old?'مبلغ سابق':'',o.length>6?'من شهر '+mS(o[0])+' حتى '+mS(o[o.length-1]):o.length?months(o):''].filter(Boolean).join('، ');
+  return(old?`\n• مبلغ سابق: ${num(l[0][2])}`:'')+o.map(m=>`\n• شهر ${mS(m)}: `+l.filter(x=>x[0]===m).map(x=>x[2]<x[3]?`${num(x[2])} من ${x[1]}`:`${x[1]} ${num(x[2])}`).join(' + ')).join('')};
+const state=(a,m)=>{const l=left(a,m);return!l?['ok','دفع']:dues(a,addM(m,-1))-paidOf(a)>0?['late','متأخر']:l<bill(a,m)?['part','باقي '+num(l)]:['none','لم يدفع']};
 const inM=(a,m)=>a.filter(x=>x.d.slice(0,7)===m),upTo=(a,m)=>a.filter(x=>x.d.slice(0,7)<=m);
 const bal=m=>S.b.open+sum(upTo(S.pays,m))-sum(upTo(S.exps,m));
 const flat=i=>S.flats.find(f=>f.id===+i),who=a=>a.name||'شقة '+a.n;
@@ -50,10 +59,12 @@ const flat=i=>S.flats.find(f=>f.id===+i),who=a=>a.name||'شقة '+a.n;
 const wa=(tel,t)=>'https://wa.me/'+(tel||'')+'?text='+encodeURIComponent(t);
 const link=p=>new URL('r/'+p.link,location.href).href;
 const receipt=p=>{const a=flat(p.flat),o=owes(a);return`*وصل رقم ${p.no}*\n${S.b.name}\n\nاستلمنا من: ${who(a)} (شقة ${a.n})\nالمبلغ: ${say(p.amt)}\nعن: ${cover(p)}\nالتاريخ: ${dS(p.d)}\n\n${o>0?'الباقي عليكم: '+say(o):o<0?'لكم رصيد مقدم: '+say(-o):'حسابكم مسدّد بالكامل. شكراً لكم.'}\n\n${p.photo?'صورة الوصل':'الوصل'}: ${link(p)}`};
-const prior=(a)=>{const r=rest(a).filter(x=>x[2]&&x[0]!==NOW()),l=r.find(x=>!x[0]),m=r.filter(x=>x[0]);return(m.length?`دين سابق: ${say(m.reduce((t,x)=>t+x[2],0))} (${months(m.map(x=>x[0]))})\n`:'')+(l?`مبلغ سابق: ${say(l[2])}\n`:'')};
-const remind=a=>{const o=owes(a),c=Math.min(o,left(a,NOW())),old=o-c;return`مرحباً ${a.name||'جارنا العزيز'}،\nتذكير من لجنة ${S.b.name}:\n\n${c?`اشتراك شهر ${mS(NOW())}: ${say(c)}\n`:''}${old?prior(a,old):''}${c&&old?`*المجموع: ${say(o)}*\n`:''}\nشكراً لتعاونكم.`};
+const prior=a=>{const r=rest(a).filter(x=>x[2]&&x[0]!==NOW()),l=r.find(x=>!x[0]),m=r.filter(x=>x[0]),n=byName(m.map(x=>[x[3],x[2]]));
+  return(m.length?`دين سابق: ${say(m.reduce((t,x)=>t+x[2],0))} (${months([...new Set(m.map(x=>x[0]))])})${n.length>1||n[0][0]!==SUBS?'، منه '+n.map(x=>x[0]+' '+num(x[1])).join(' و'):''}\n`:'')+(l?`مبلغ سابق: ${say(l[2])}\n`:'')};
+const remind=a=>{const o=owes(a),c=Math.min(o,left(a,NOW())),old=o-c;return`مرحباً ${a.name||'جارنا العزيز'}،\nتذكير من لجنة ${S.b.name}:\n\n${c?rest(a).filter(x=>x[0]===NOW()&&x[2]).map(x=>`${x[3]} شهر ${mS(NOW())}: ${say(x[2])}\n`).join(''):''}${old?prior(a,old):''}${(c&&old)||svcs(a,NOW()).length?`*المجموع: ${say(o)}*\n`:''}\nشكراً لتعاونكم.`};
+const inc=ps=>{const l=byName(ps.flatMap(p=>alloc(p).map(x=>[x[1]===SUBS?'اشتراكات':x[1],x[2]])));return l.some(x=>x[0]!=='اشتراكات'&&x[0]!=='مبلغ سابق')?l:[]};
 const report=()=>{const ps=inM(S.pays,M),ex=inM(S.exps,M),la=S.flats.filter(a=>left(a,M)>0);
-  return`*كشف شهر ${mS(M)}*\n${S.b.name}\n\nالرصيد من قبل: ${say(bal(addM(M,-1)))}\nدخل من الاشتراكات: ${say(sum(ps))}\n\n*المصاريف: ${say(sum(ex))}*\n${ex.map(e=>`• ${e.cat}${e.t?' ('+e.t+')':''}: ${say(e.amt)}`).join('\n')||'لا توجد مصاريف'}\n\n*الرصيد ${M===NOW()?'الآن':'في آخر الشهر'}: ${say(bal(M))}*\n\nدفع الشهر: ${there(M).length-la.length} من ${there(M).length}${names&&la.length?'\nلم يدفع بعد: '+la.map(a=>who(a)+(a.name?' (شقة '+a.n+')':'')).join('، '):''}`};
+  return`*كشف شهر ${mS(M)}*\n${S.b.name}\n\nالرصيد من قبل: ${say(bal(addM(M,-1)))}\n${inc(ps).length?'الدخل: '+say(sum(ps))+'\n'+inc(ps).map(x=>`• ${x[0]}: ${say(x[1])}`).join('\n'):'دخل من الاشتراكات: '+say(sum(ps))}\n\n*المصاريف: ${say(sum(ex))}*\n${ex.map(e=>`• ${e.cat}${e.t?' ('+e.t+')':''}: ${say(e.amt)}`).join('\n')||'لا توجد مصاريف'}\n\n*الرصيد ${M===NOW()?'الآن':'في آخر الشهر'}: ${say(bal(M))}*\n\nدفع الشهر: ${there(M).length-la.length} من ${there(M).length}${names&&la.length?'\nلم يدفع بعد: '+la.map(a=>who(a)+(a.name?' (شقة '+a.n+')':'')).join('، '):''}`};
 
 /* ---------- الشاشات ---------- */
 const IC={ok:'<path d="m6.5 12.5 3.6 3.6 7.4-8"/>',late:'<path d="M12 6v7.5M12 17.5v.1"/>',none:'<path d="M7 12h10"/>',part:'<path d="M12 6.5V12l3.5 2.5"/>'};
@@ -78,7 +89,8 @@ function draw(){
   <nav class="tabs"><div>${TABS.map(t=>`<button data-a="tab" data-v="${t[0]}" aria-current="${t[0]===tab}"><svg viewBox="0 0 24 24"><path d="${t[2]}"/></svg>${t[1]}</button>`).join('')}</div></nav>`}
 function building(){
   const all=there(M),fl=[...new Set(all.map(a=>a.f))].sort((a,b)=>a-b);
-  return`<div class="floors">${fl.map(f=>{const x=all.filter(a=>a.f===f);return`<div class="floor"><div class="fn"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9h4V4h6v5h4v12M9 9v12M15 9v12M12 7.500v.1M12 11.500v.1M12 15.500v.1"/></svg>${ORD[f]?'الطابق '+ORD[f]:'الطابق '+f}</div><div class="fs" style="grid-template-columns:repeat(${Math.min(x.length,3)},minmax(0,1fr))">${x.map(a=>{const[k,t]=state(a,M);return`<button class="apt ${k}" data-a="flat" data-v="${a.id}"><b>${esc(who(a))}</b>${a.name?`<small>شقة ${esc(a.n)}</small>`:''}<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/>${IC[k]}</svg><i>${t}</i></button>`}).join('')}</div></div>`}).join('')}</div>`}
+  return`<div class="floors">${fl.map(f=>{const x=all.filter(a=>a.f===f);return`<div class="floor"><div class="fn"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V9h4V4h6v5h4v12M9 9v12M15 9v12M12 7.500v.1M12 11.500v.1M12 15.500v.1"/></svg>${ORD[f]?'الطابق '+ORD[f]:'الطابق '+f}</div><div class="fs" style="grid-template-columns:repeat(${Math.min(x.length,3)},minmax(0,1fr))">${x.map(a=>{const[k,t]=state(a,M);return`<button class="apt ${k}" data-a="flat" data-v="${a.id}"><b>${esc(who(a))}</b>${a.name?`<small>شقة ${esc(a.n)}</small>`:''}<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/>${IC[k]}</svg><i>${t}</i>${k==='late'&&paidIn(a,M)?`<small>دفع ${num(paidIn(a,M))}</small>`:''}</button>`}).join('')}</div></div>`}).join('')}</div>`}
+const paidIn=(a,m)=>sum(inM(paysOf(a),m));
 const alerts=()=>{const w=queue().filter(a=>!S.sent[a.id]).length,r=S.posts.filter(p=>p.kind==='repair'&&!p.done).length,o=[];
   if(w&&S.me.admin)o.push(['queue','تذكير شهر '+mS(NOW())+' جاهز',w===1?'رسالة واحدة تنتظر الإرسال':w+' رسائل تنتظر الإرسال']);
   if(r)o.push(['repairs','طلبات صيانة مفتوحة',r===1?'طلب واحد بانتظار الإصلاح':r+' بانتظار الإصلاح']);
@@ -95,28 +107,28 @@ function expenses(ex){
   return`<div class="row"><h2>مصاريف ${mName(M)}</h2>${ad('<button class="btn sm" data-a="exp">مصروف جديد</button>')}</div><div>${cs.map(x=>`<div class="bar"><span>${x.c}</span><i style="width:${x.amt/cs[0].amt*100}%"></i><span class="num">${sh(x.amt)}</span></div>`).join('')}</div>
   <div>${ex.map(e=>`<div class="item"><div><b>${esc(e.t||e.cat)}</b><div class="dim">${e.cat} · ${dS(e.d)}</div></div>${e.photo?`<button class="th" data-a="pic" data-v="expenses/${e.id}" aria-label="صورة الفاتورة"><img loading="lazy" src="photo/expenses/${e.id}" alt=""></button>`:''}<span class="num">${sh(e.amt)}</span>${ad(`<button class="btn s sm" data-a="exp" data-v="${e.id}">تعديل</button>`)}</div>`).join('')||'<p class="note">لا توجد مصاريف في هذا الشهر.</p>'}</div>`}
 function rep(){const d=sheetData(),ms=[];for(let m=NOW();m>=S.b.start;m=addM(m,-1))ms.push(m);
-  const box=(t,v,c='')=>`<div class="box ${c}"><span>${t}</span><b>${v}</b></div>`;
+  const box=(t,v,c='')=>`<div class="box ${c}"><span>${t}</span><b>${v}</b></div>`,blist=(t,v,l)=>`<div class="box list"><div><span>${t}</span><b>${v}</b></div>${l.map(x=>`<div class="sub"><span>${esc(x[0])}</span><span class="num">${sh(x[1])}</span></div>`).join('')||'<div class="sub"><span>لا توجد مصاريف</span></div>'}</div>`;
   return`<div class="center"><h2>${esc(S.b.name)}</h2><p>كشف شهر ${mName(M)}</p></div><label>تغيير الشهر<select id="msel">${ms.map(m=>`<option value="${m}" ${m===M?'selected':''}>${mName(m)}${m===NOW()?' (هذا الشهر)':''}</option>`).join('')}</select></label>
-  ${box('الرصيد من قبل',sh(d.before))}${box('دخل من الاشتراكات',sh(d.income))}<div class="box list"><div><span>المصاريف</span><b>${sh(d.spent)}</b></div>${d.items.map(x=>`<div class="sub"><span>${esc(x[0])}</span><span class="num">${sh(x[1])}</span></div>`).join('')||'<div class="sub"><span>لا توجد مصاريف</span></div>'}</div>
+  ${box('الرصيد من قبل',sh(d.before))}${d.incomes.length?blist('الدخل',sh(d.income),d.incomes):box('دخل من الاشتراكات',sh(d.income))}${blist('المصاريف',sh(d.spent),d.items)}
   ${box(d.endText,sh(d.end),'main')}${box(d.paidText,d.paid)}${names&&d.late?`<div class="box list"><div><span>لم يدفع بعد</span></div><div class="sub"><span>${esc(d.late)}</span></div></div>`:''}
   <label class="chk"><input type="checkbox" id="nm" ${names?'checked':''}>اذكر من لم يدفع بالاسم</label><button class="btn wa" data-a="image">إرسال الكشف كصورة</button><a class="btn s" target="_blank" rel="noopener" href="${esc(wa('',report()))}">إرسال نص عبر واتساب</a><button class="btn s" data-a="copy">نسخ النص</button>`}
 function sheetData(){const ps=inM(S.pays,M),ex=inM(S.exps,M),la=S.flats.filter(a=>left(a,M)>0),cur=M===NOW();
-  return{before:bal(addM(M,-1)),income:sum(ps),spent:sum(ex),items:ex.map(e=>[e.cat+(e.t?' ('+e.t+')':''),e.amt]),end:bal(M),endText:cur?'الرصيد الآن':'الرصيد في آخر الشهر',
+  return{before:bal(addM(M,-1)),income:sum(ps),incomes:inc(ps),spent:sum(ex),items:ex.map(e=>[e.cat+(e.t?' ('+e.t+')':''),e.amt]),end:bal(M),endText:cur?'الرصيد الآن':'الرصيد في آخر الشهر',
     paidText:cur?'دفع هذا الشهر حتى الآن':'دفع عن هذا الشهر',paid:there(M).length-la.length+' من '+there(M).length,late:la.map(a=>who(a)+(a.name?' (شقة '+a.n+')':'')).join('، ')}}
 /* الكشف كصورة: يُرسم على الهاتف نفسه */
 async function drawImage(){const d=sheetData(),W=1080,P=56,c=document.createElement('canvas'),x=c.getContext('2d'),font=(s,w=700)=>x.font=`${w} ${s}px Tajawal,Tahoma,sans-serif`;
   try{await Promise.all([500,700,800].map(w=>document.fonts.load(w+' 40px Tajawal','كشف 1')))}catch(e){}
   const wrap=(t,w)=>{const o=[];let l='';for(const k of t.split(' ')){if(l&&x.measureText(l+' '+k).width>w){o.push(l);l=k}else l=l?l+' '+k:k}return[...o,l]};
-  font(36,500);const rows=[];for(const[t,v]of d.items.length?d.items:[['لا توجد مصاريف',null]])wrap(t,W-P*2-300).forEach((l,i)=>rows.push([l,i||v===null?'':sh(v)]));
-  const late=names&&d.late?wrap(d.late,W-P*2-70):[],B=122,G=20,exH=116+rows.length*54+18,lateH=late.length?100+late.length*54+18:0;
-  c.width=W;c.height=270+4*(B+G)+exH+G+(lateH?lateH+G:0)+110;
+  font(36,500);const lay=a=>{const r=[];for(const[t,v]of a)wrap(t,W-P*2-300).forEach((l,i)=>r.push([l,i||v===null?'':sh(v)]));return r},rows=lay(d.items.length?d.items:[['لا توجد مصاريف',null]]),irows=lay(d.incomes),hOf=r=>116+r.length*54+18;
+  const late=names&&d.late?wrap(d.late,W-P*2-70):[],B=122,G=20,exH=hOf(rows),inH=irows.length?hOf(irows):B,lateH=late.length?100+late.length*54+18:0;
+  c.width=W;c.height=270+3*(B+G)+inH+G+exH+G+(lateH?lateH+G:0)+110;
   const T=(t,X,Y,a='right',col='#0f1b3d',dir='rtl')=>{x.direction=dir;x.textAlign=a;x.fillStyle=col;x.fillText(t,X,Y)};
   const R=(Y,h,fill,edge)=>{x.beginPath();x.roundRect(P,Y,W-P*2,h,26);x.fillStyle=fill;x.fill();if(edge){x.lineWidth=4;x.strokeStyle=edge;x.stroke()}};
   x.fillStyle='#fff';x.fillRect(0,0,W,c.height);x.fillStyle='#0f1b3d';x.fillRect(0,0,W,220);x.fillStyle='#ffcf5c';x.fillRect(0,220,W,10);
   let fs=64;do font(fs,800);while(x.measureText(S.b.name).width>W-P*2&&--fs>34);T(S.b.name,W/2,104,'center','#fff');font(44,500);T('كشف شهر '+mName(M),W/2,172,'center','#ffcf5c');
   let y=270;const one=(t,v,main)=>{R(y,B,main?'#0f1b3d':'#fff','#0f1b3d');const k=main?'#fff':'#0f1b3d';font(40);T(t,W-P-36,y+75,'right',k);font(main?56:48,800);T(v,P+36,y+79,'left',main?'#ffcf5c':k);y+=B+G};
-  one('الرصيد من قبل',sh(d.before));one('دخل من الاشتراكات',sh(d.income));
-  R(y,exH,'#fff','#0f1b3d');font(40);T('المصاريف',W-P-36,y+72);font(48,800);T(sh(d.spent),P+36,y+76,'left');x.fillStyle='#d3cbb9';x.fillRect(P+36,y+100,W-P*2-72,2);font(36,500);rows.forEach((l,i)=>{T(l[0],W-P-36,y+150+i*54,'right','#47506a');T(l[1],P+36,y+150+i*54,'left','#47506a')});y+=exH+G;
+  one('الرصيد من قبل',sh(d.before));const many=(t,v,l,h)=>{R(y,h,'#fff','#0f1b3d');font(40);T(t,W-P-36,y+72);font(48,800);T(v,P+36,y+76,'left');x.fillStyle='#d3cbb9';x.fillRect(P+36,y+100,W-P*2-72,2);font(36,500);l.forEach((k,i)=>{T(k[0],W-P-36,y+150+i*54,'right','#47506a');T(k[1],P+36,y+150+i*54,'left','#47506a')});y+=h+G};
+  irows.length?many('الدخل',sh(d.income),irows,inH):one('دخل من الاشتراكات',sh(d.income));many('المصاريف',sh(d.spent),rows,exH);
   one(d.endText,sh(d.end),1);one(d.paidText,d.paid);
   if(lateH){R(y,lateH,'#fde9e7','#a81e17');font(40);T('لم يدفع بعد',W-P-36,y+68,'right','#a81e17');font(36,500);late.forEach((l,i)=>T(l,W-P-36,y+130+i*54));y+=lateH+G}
   font(30,500);T('لجنة فليكس · rtstudio.store',W/2,y+50,'center','#47506a');
@@ -146,9 +158,9 @@ function debtsSheet(){inList=true;const q=queue().sort((a,b)=>sort==='old'&&last
   open('المطلوب من السكان',`<p class="sum bad">${sh(q.reduce((t,a)=>t+owes(a),0))}</p><div class="pick" role="group" aria-label="الترتيب">${[['big','الأكثر ديناً'],['old','الأقدم ديناً']].map(x=>`<button data-a="sort" data-v="${x[0]}" aria-pressed="${x[0]===sort}">${x[1]}</button>`).join('')}</div>
   <div>${q.map(a=>`<button class="per" data-a="flat" data-v="${a.id}"><span><b>${esc(who(a))}</b><small>${a.name?'شقة '+esc(a.n)+' · ':''}${sort==='old'?(lastPay(a)?'آخر دفعة '+dS(lastPay(a)):'لم يدفع منذ بدء البرنامج'):since(a)==='0'?'مبلغ سابق':'من شهر '+mS(since(a))}</small></span><strong class="num bad">${sh(owes(a))}</strong></button>`).join('')||'<p class="note ok">كل الشقق مسدّدة.</p>'}</div>`)}
 const back=()=>inList?'<button class="btn s" data-a="debts">العودة إلى القائمة</button>':'';
-function flatSheet(i){const a=flat(i),o=owes(a),ms=rest(a),l0=ms.find(x=>!x[0]);
-  open((a.name?esc(a.name)+' · ':'')+'شقة '+esc(a.n),`<p class="note ${o>0?'bad':'ok'}">${o>0?'المطلوب منه '+sh(o):o<0?'له رصيد مقدم '+sh(-o):'حسابه مسدّد'}</p>
-  ${ad(`<form class="g" data-f="pay" data-v="${a.id}"><div class="two">${fld('المبلغ المدفوع','amount',(o>0?o:feeAt(NOW()))/100,N+' required')}${fld('التاريخ','day',S.today,`type="date" max="${S.today}" required`)}</div>${file('صورة الوصل (اختياري)')}<button class="btn">تسجيل الدفعة</button></form>`)}
+function flatSheet(i){const a=flat(i),o=owes(a),ms=restM(a),l0=ms.find(x=>!x[0]),sv=svcs(a,NOW());
+  open((a.name?esc(a.name)+' · ':'')+'شقة '+esc(a.n),`<p class="note ${o>0?'bad':'ok'}">${o>0?'المطلوب منه '+sh(o):o<0?'له رصيد مقدم '+sh(-o):'حسابه مسدّد'}${o>0&&paidIn(a,NOW())?' · دفع هذا الشهر '+sh(paidIn(a,NOW())):''}</p>${sv.length?`<p class="note">فاتورة الشهر: اشتراك ${num(feeAt(NOW()))} + ${sv.map(x=>esc(x.name)+' '+num(x.amt)).join(' + ')} = ${sh(bill(a,NOW()))}</p>`:''}
+  ${ad(`<form class="g" data-f="pay" data-v="${a.id}"><div class="two">${fld('المبلغ المدفوع','amount',(o>0?o:bill(a,NOW()))/100,N+' required')}${fld('التاريخ','day',S.today,`type="date" max="${S.today}" required`)}</div>${file('صورة الوصل (اختياري)')}<button class="btn">تسجيل الدفعة</button></form>`)}
   ${o>0?ad(`<a class="btn s" target="_blank" rel="noopener" href="${esc(wa(a.tel,remind(a)))}">إرسال تذكير عبر واتساب</a>`):''}
   ${l0?`<p class="note">مبلغ سابق ${sh(l0[1])}: ${l0[2]?'باقي منه '+sh(l0[2]):'دُفع كله'}</p>`:''}<h3>الشهور</h3><div class="mos">${ms.filter(x=>x[0]&&x[1]).slice(-36).map(([m,v,l])=>{return`<div class="${l?m<NOW()?'late':'':'on'}">${mS(m)}<br><b>${!l?'دفع ✓':l<v?'باقي '+num(l):'لم يدفع'}</b></div>`}).join('')}</div>
   <h3>الدفعات</h3><div>${paysOf(a).reverse().map(p=>`<div class="item"><div><b class="num">${sh(p.amt)}</b><div class="dim">وصل ${p.no} · ${dS(p.d)}${p.photo?' · مع صورة':''}</div></div><button class="btn s sm" data-a="rec" data-v="${p.id}">الوصل</button></div>`).join('')||'<p class="dim">لا توجد دفعات مسجلة.</p>'}</div>
@@ -180,9 +192,9 @@ const A={
   delexp:async v=>{if(await save(`expenses/${v}/delete`,{},'حُذف المصروف',()=>save(`expenses/${v}/restore`,{},'عاد المصروف')))dlg.close()},
   delpost:v=>ask('حذف هذا البند نهائياً؟',()=>save(`posts/${v}/delete`,{},'تم الحذف')),done:v=>save(`posts/${v}/toggle`,{}),
   post:v=>open(v==='notice'?'إعلان جديد':'طلب صيانة',`<form class="g" data-f="post" data-v="${v}">${v==='notice'?'<label>نص الإعلان<textarea id="text" name="text" maxlength="500" required></textarea></label>':fld('ما المشكلة؟','text','','maxlength="200" required')+fld('من أبلغ عنها؟','who','','maxlength="60" placeholder="شقة 7"')}<button class="btn">حفظ</button></form>`),
-  edit:v=>{const a=flat(v);old={last:addM(first(a),-1),sel:new Set(Object.keys(a.pre)),fee:{}};for(const m in a.pre)old.fee[m.slice(0,4)]=a.pre[m]/100;old.y=+old.last.slice(0,4);open('بيانات شقة '+esc(a.n),`<form class="g" data-f="edit" data-v="${v}">${fld('اسم الساكن','name',a.name,'maxlength="40"')}${fld('رقم واتساب','tel',a.tel?(/^97[02]5/.test(a.tel)?'0'+a.tel.slice(3):'+'+a.tel):'','type="tel" dir="ltr" placeholder="0599000111"',HINT)}${seg(/^97[02]5/.test(a.tel)?a.tel.slice(0,3):S.b.cc)}<div><b>شهور لم تُدفع قبل البرنامج</b><div id="pre"></div></div>${fld('مبلغ آخر سابق (اختياري)','old',a.old?a.old/100:'',N,'<small class="hint">لدين ليس اشتراك شهر معيّن، مثل حصة تصليح.</small>')}${fld('رقم الشقة','label',a.n,'maxlength="10" required')}<button class="btn">حفظ</button></form>${paysOf(a).length?'':`<button class="btn red" data-a="delflat" data-v="${v}">حذف الشقة</button>`}`);oldMonths()},
+  edit:v=>{const a=flat(v);svc=a.svc.map(x=>({...x,amt:x.amt/100}));old={last:addM(first(a),-1),sel:new Set(Object.keys(a.pre)),fee:{}};for(const m in a.pre)old.fee[m.slice(0,4)]=a.pre[m]/100;old.y=+old.last.slice(0,4);open('بيانات شقة '+esc(a.n),`<form class="g" data-f="edit" data-v="${v}">${fld('اسم الساكن','name',a.name,'maxlength="40"')}${fld('رقم واتساب','tel',a.tel?(/^97[02]5/.test(a.tel)?'0'+a.tel.slice(3):'+'+a.tel):'','type="tel" dir="ltr" placeholder="0599000111"',HINT)}${seg(/^97[02]5/.test(a.tel)?a.tel.slice(0,3):S.b.cc)}<div><b>شهور لم تُدفع قبل البرنامج</b><div id="pre"></div></div>${fld('مبلغ آخر سابق (اختياري)','old',a.old?a.old/100:'',N,'<small class="hint">لدين ليس اشتراك شهر معيّن، مثل حصة تصليح.</small>')}<div><b>بدل خدمات شهري (اختياري)</b><small class="hint" style="display:block">رسوم زيادة على هذه الشقة وحدها، مثل إيجار مخزن.</small><div id="svc"></div></div>${fld('رقم الشقة','label',a.n,'maxlength="10" required')}<button class="btn">حفظ</button></form>${paysOf(a).length?'':`<button class="btn red" data-a="delflat" data-v="${v}">حذف الشقة</button>`}`);oldMonths();drawSvc()},
   delflat:v=>ask('حذف هذه الشقة من العمارة؟',()=>save(`flats/${v}/delete`,{},'حُذفت الشقة')),
-year:v=>{old.y=Math.max(2000,Math.min(+old.last.slice(0,4),old.y+ +v));oldMonths()},omon:v=>{old.sel.has(v)?old.sel.delete(v):old.sel.add(v);oldMonths()},step:(v,b)=>{const f=+b.dataset.f;plan[f]=Math.max(0,Math.min(12,plan[f]+ +v));floors()},floor:()=>{const n=Math.max(...Object.keys(plan))+1;if(n>40)return toast('الحد الأقصى 40 طابقاً.');plan[n]=1;floors()},
+addsvc:()=>{svc.push({name:'',amt:'',from:NOW(),to:''});drawSvc();$('#sn'+(svc.length-1)).focus()},delsvc:v=>{svc.splice(+v,1);drawSvc();oldMonths()},year:v=>{old.y=Math.max(2000,Math.min(+old.last.slice(0,4),old.y+ +v));oldMonths()},omon:v=>{old.sel.has(v)?old.sel.delete(v):old.sel.add(v);oldMonths()},step:(v,b)=>{const f=+b.dataset.f;plan[f]=Math.max(0,Math.min(12,plan[f]+ +v));floors()},floor:()=>{const n=Math.max(...Object.keys(plan))+1;if(n>40)return toast('الحد الأقصى 40 طابقاً.');plan[n]=1;floors()},
   set:()=>{plan={};for(const f of S.flats)plan[f.f]=(plan[f.f]||0)+1;for(let i=1,m=Math.max(...Object.keys(plan));i<m;i++)plan[i]??=0;open('بيانات العمارة',`<form class="g" data-f="set">${fld('اسم العمارة','name',S.b.name,'maxlength="80" required')}${fld('الاشتراك الشهري','fee',feeAt(NOW())/100,N+' required')}<p class="dim">الاشتراك الجديد يبدأ من ${mName(NOW())}، والشهور السابقة لا تتغير.</p>${fld('رصيد الصندوق قبل البرنامج','open',S.b.open/100,N)}<div><b>الطوابق والشقق</b><div id="floors"></div></div><button class="btn">حفظ</button></form>`);floors()},
   adduser:()=>open('حساب للقراءة فقط',`<form class="g" data-f="user"><p class="dim">يرى كل شيء، ولا يستطيع أن يسجّل أو يعدّل.</p>${fld('الاسم','name','','maxlength="60" required')}${fld('رقم جواله','phone','','type="tel" dir="ltr" placeholder="0599000111" required',HINT)}${seg(S.b.cc)}<button class="btn">إنشاء الحساب</button></form>`),
   newpw:v=>ask('إنشاء كلمة مرور جديدة؟ القديمة تتوقف فوراً.',async()=>{const j=await save(`users/${v}/password`,{});if(j)fresh(j.fresh)}),
@@ -191,8 +203,13 @@ year:v=>{old.y=Math.max(2000,Math.min(+old.last.slice(0,4),old.y+ +v));oldMonths
   log:async()=>{try{const j=await call('log');open('سجل التعديلات',`<div>${j.log.map(l=>`<div class="item"><div>${esc(l.text)}<div class="dim">${esc(l.who)} · ${dS(l.at)} · ${l.at.slice(11,16)}</div></div></div>`).join('')||'<p class="dim">السجل فارغ.</p>'}</div>`)}catch(e){toast(e.message)}},
   yes:()=>{const f=yes;dlg.close();f&&f()}};
 /* شهور قديمة غير مدفوعة: دين على الشقة فقط، ولا تدخل الصندوق إلا حين تُدفع */
-let old={};const yFee=y=>old.fee[y]??feeAt(NOW())/100,oldSum=()=>[...old.sel].reduce((t,m)=>t+Math.round((parseFloat(digits(yFee(m.slice(0,4))).replace('٫','.'))||0)*100),0);
-const oldText=()=>old.sel.size?`${old.sel.size===1?'شهر واحد':old.sel.size===2?'شهران':old.sel.size<11?old.sel.size+' شهور':old.sel.size+' شهراً'} · المجموع ${sh(oldSum())}`:'لا توجد شهور مختارة';
+let svc=[];
+const opts=(from,to,v)=>{const r=[];for(let m=to;m>=from;m=addM(m,-1))r.push(`<option value="${m}" ${m===v?'selected':''}>${mName(m)}</option>`);return r.join('')};
+function drawSvc(){const five=addM(NOW(),-60);$('#svc').innerHTML=svc.map((x,i)=>`<div class="sv"><label>اسم الخدمة<input data-s="${i}" data-k="name" id="sn${i}" value="${esc(x.name)}" maxlength="30" autocomplete="off" placeholder="إيجار مخزن"></label><label>الرسوم الشهرية<input data-s="${i}" data-k="amt" id="sa${i}" value="${esc(x.amt)}" autocomplete="off" ${N}></label>
+  <div class="two"><label>من شهر<select data-s="${i}" data-k="from" id="sf${i}">${opts(x.from<five?x.from:five,addM(NOW(),1),x.from)}</select></label><label>حتى شهر<select data-s="${i}" data-k="to" id="st${i}"><option value="">مستمر</option>${opts(x.from,addM(NOW(),1),x.to)}</select></label></div><button type="button" class="btn red sm" data-a="delsvc" data-v="${i}">حذف الخدمة</button></div>`).join('')+(svc.length?'<small class="hint" style="display:block;margin-bottom:10px">إذا تغيّر المبلغ أو ترك الخدمة، اختر «حتى شهر» بدل الحذف، فتبقى حسابات الشهور السابقة صحيحة.</small>':'')+(svc.length<5?'<button type="button" class="btn s" data-a="addsvc">إضافة خدمة</button>':'')}
+const cents=v=>Math.round((parseFloat(digits(v).replace('٫','.'))||0)*100),svcIn=m=>svc.reduce((t,x)=>x.from<=m&&(!x.to||m<=x.to)?t+cents(x.amt):t,0);
+let old={};const yFee=y=>old.fee[y]??feeAt(NOW())/100,oldSum=()=>[...old.sel].reduce((t,m)=>t+cents(yFee(m.slice(0,4)))+svcIn(m),0);
+const oldText=()=>old.sel.size?`${old.sel.size===1?'شهر واحد':old.sel.size===2?'شهران':old.sel.size<11?old.sel.size+' شهور':old.sel.size+' شهراً'} · المجموع ${sh(oldSum())}${[...old.sel].some(svcIn)?' مع بدل الخدمات':''}`:'لا توجد شهور مختارة';
 function oldMonths(){const y=old.y;$('#pre').innerHTML=`<div class="yr"><button type="button" data-a="year" data-v="-1" aria-label="السنة السابقة">›</button><b>${y}</b><button type="button" data-a="year" data-v="1" aria-label="السنة التالية" ${y>=+old.last.slice(0,4)?'disabled':''}>‹</button></div><div class="ms">${Array.from({length:12},(_,i)=>{const m=y+'-'+p2(i+1);return`<button type="button" data-a="omon" data-v="${m}" aria-pressed="${old.sel.has(m)}" aria-label="شهر ${i+1} سنة ${y}" ${m>old.last?'disabled':''}>${i+1}</button>`}).join('')}</div>${[...old.sel].some(m=>m.startsWith(y))?fld('اشتراك الشهر في سنة '+y,'yfee',yFee(y),N):''}<p class="note" id="osum">${oldText()}</p>`}
 /* الطوابق والشقق: نحذف أولاً الشقق الفارغة، ولا نحذف شقة عليها دفعات */
 let plan={};
@@ -212,7 +229,7 @@ const F={
   exp:async(d,v,f)=>{const o={category:cat,amount:d.amount,day:d.day,note:d.note};if(v)o.id=v;if(await save('expenses',await pack(f,o),'حُفظ المصروف')){const m=d.day.slice(0,7);M=m<S.b.start?S.b.start:m;draw();dlg.close()}},
   bphoto:async(d,v,f)=>{if(!$('#file',f).files[0])return toast('اختر صورة أولاً.');if(await save('building/photo',await pack(f,{}),'حُفظت صورة العمارة')){dlg.close();A.tab('home')}},
   post:async(d,v)=>{if(await save('posts',{kind:v,text:d.text,who:d.who},'تم الحفظ'))dlg.close()},
-  edit:async(d,v)=>{const pre={};for(const m of old.sel)pre[m]=digits(yFee(m.slice(0,4)));delete d.yfee;if(await save('flats/'+v,{...d,old:d.old||0,pre},'حُفظت بيانات الشقة'))flatSheet(v)},
+  edit:async(d,v)=>{const pre={};for(const m of old.sel)pre[m]=digits(yFee(m.slice(0,4)));delete d.yfee;if(await save('flats/'+v,{...d,old:d.old||0,pre,svc:svc.map(x=>({...x,amt:digits(x.amt)}))},'حُفظت بيانات الشقة'))flatSheet(v)},
   set:async d=>{const c=planned();if(c.bad)return toast(c.bad);const go=()=>save('building',{name:d.name,fee:d.fee,open:d.open,add:c.add,remove:c.remove.map(a=>a.id)},'حُفظت بيانات العمارة');
     if(c.remove.length)return ask('ستُحذف: '+c.remove.map(a=>'شقة '+esc(a.n)+(a.name?' ('+esc(a.name)+')':'')).join('، ')+'. هل أنت متأكد؟',go);if(await go())dlg.close()},
   user:async d=>{const j=await save('users',d);if(j)fresh(j.fresh)},
@@ -222,7 +239,7 @@ document.addEventListener('click',e=>{const s=e.target.closest('[data-sent]'),b=
   if(s){const i=s.dataset.sent;setTimeout(async()=>{if(await save(`reminders/${i}/sent`,{}))queueSheet()},400)}
   if(b)A[b.dataset.a](b.dataset.v,b);else if(e.target===dlg)dlg.close()});
 document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.f)return;e.preventDefault();F[f.dataset.f](Object.fromEntries([...new FormData(f)].filter(x=>typeof x[1]==='string')),f.dataset.v,f)});
-document.addEventListener('input',e=>{if(e.target.id==='yfee'){old.fee[old.y]=e.target.value;$('#osum').textContent=oldText()}const g=$('#per');if(!g||!/^(fl|p\d+)$/.test(e.target.id))return;const v=()=>[...g.querySelectorAll('input')].map(x=>x.value);if(e.target.id==='fl'&&+digits(e.target.value)>=1)g.innerHTML=perF(int(e.target.value,1,40),v());$('#tot').textContent='المجموع: '+v().reduce((t,x)=>t+int(x,0,12),0)+' شقة'});
+document.addEventListener('input',e=>{const k=e.target.dataset;if(k.s){const x=svc[k.s];x[k.k]=e.target.value;if(k.k==='from'){if(x.to&&x.to<x.from)x.to='';drawSvc()}$('#osum').textContent=oldText()}if(e.target.id==='yfee'){old.fee[old.y]=e.target.value;$('#osum').textContent=oldText()}const g=$('#per');if(!g||!/^(fl|p\d+)$/.test(e.target.id))return;const v=()=>[...g.querySelectorAll('input')].map(x=>x.value);if(e.target.id==='fl'&&+digits(e.target.value)>=1)g.innerHTML=perF(int(e.target.value,1,40),v());$('#tot').textContent='المجموع: '+v().reduce((t,x)=>t+int(x,0,12),0)+' شقة'});
 document.addEventListener('change',e=>{if(e.target.id==='msel'){M=e.target.value;draw()}if(e.target.id==='nm'){names=e.target.checked;draw()}
   if(e.target.id==='file'){const p=$('#pv'),f=e.target.files[0];p.innerHTML=f?`<img class="ph" src="${URL.createObjectURL(f)}" alt="الصورة المختارة" style="max-height:260px">`:''}});
 dlg.addEventListener('close',()=>{inList=false;$('#toast').parentNode===dlg&&document.body.append($('#toast'))});

@@ -24,7 +24,7 @@ from lajnaflex import store
 from lajnaflex.store import db
 
 app = Flask(__name__)
-VERSION = "7"  # changes with every release, so phones load the new files
+VERSION = "8"  # changes with every release, so phones load the new files
 LOGIN_URL = "https://rtstudio.store/lajna/login"
 
 
@@ -263,7 +263,7 @@ def state(c, **extra):
     data = {"sub": sub, "me": {"id": g.user["id"], "name": g.user["full_name"], "admin": g.admin}, "today": stamp()[:10], "cats": store.CATEGORIES,
             "b": {"name": b["name"], "start": b["start"], "open": b["opening"], "cc": b["cc"], "photo": (b["photo"] or "")[:8]}, "sent": sent,
             "fees": rows("SELECT since,amount amt FROM fees WHERE building_id=? ORDER BY since"),
-            "flats": [{**f, "pre": json.loads(f["pre"])} for f in rows("SELECT id,floor f,label n,name,tel,old,since,pre FROM flats WHERE building_id=? ORDER BY floor,id")],
+            "flats": [{**f, "pre": json.loads(f["pre"]), "svc": json.loads(f["svc"])} for f in rows("SELECT id,floor f,label n,name,tel,old,since,pre,svc FROM flats WHERE building_id=? ORDER BY floor,id")],
             "pays": rows("SELECT id,no,flat_id flat,amount amt,day d,photo IS NOT NULL photo,link FROM payments WHERE building_id=? AND deleted_at IS NULL ORDER BY id"),
             "exps": rows("SELECT id,category cat,amount amt,day d,note t,photo IS NOT NULL photo FROM expenses WHERE building_id=? AND deleted_at IS NULL ORDER BY day DESC,id DESC"),
             "posts": rows("SELECT id,kind,text t,who,done,day d FROM posts WHERE building_id=? ORDER BY id DESC"),
@@ -353,13 +353,32 @@ def edit_building():
         return state(c)
 
 
+MONTH = r"20\d\d-(0[1-9]|1[0-2])"
+
+
+def services(value):
+    """Monthly charges on one flat on top of the fee, such as a rented store room."""
+    if not isinstance(value, list) or len(value) > 5:
+        raise Problem("الحد الأقصى 5 خدمات للشقة.")
+    result = []
+    for row in value:
+        name = clean_name(row.get("name"), 30) if isinstance(row, dict) else ""
+        if not name:
+            raise Problem("اكتب اسم الخدمة، مثل إيجار مخزن.")
+        since, until = str(row.get("from")), str(row.get("to") or "")
+        if not re.fullmatch(MONTH, since) or (until and (not re.fullmatch(MONTH, until) or until < since)):
+            raise Problem(f"شهور «{name}» غير صحيحة.")
+        result.append({"name": name, "amt": amount_from(row.get("amt")), "from": since, "to": until})
+    return result
+
+
 def old_months(value, before):
     """Unpaid months from before the program: a debt on the flat only. The fund sees it when it is paid."""
     if not isinstance(value, dict) or len(value) > 330:
         raise Problem("الشهور السابقة غير صحيحة.")
     months = {}
     for month in sorted(value):
-        if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", month) or month >= before:
+        if not re.fullmatch(MONTH, month) or month >= before:
             raise Problem("الشهور السابقة يجب أن تكون قبل بدء البرنامج.")
         months[month] = amount_from(value[month])
     return months
@@ -380,7 +399,12 @@ def edit_flat(flat_id):
             raise Problem("يوجد شقة بهذا الرقم.")
         before = json.loads(flat["pre"])
         pre = old_months(data["pre"], max(flat["since"], g.building["start"])) if "pre" in data else before
-        c.execute("UPDATE flats SET label=?,name=?,tel=?,old=?,pre=? WHERE id=?", (label, name, tel, old, json.dumps(pre), flat_id))
+        had = json.loads(flat["svc"])
+        svc = services(data["svc"]) if "svc" in data else had
+        c.execute("UPDATE flats SET label=?,name=?,tel=?,old=?,pre=?,svc=? WHERE id=?",
+                  (label, name, tel, old, json.dumps(pre), json.dumps(svc, ensure_ascii=False), flat_id))
+        if svc != had:
+            write_log(c, f"غيّر بدل الخدمات على شقة {label}: " + ("، ".join(f"{x['name']} {money(x['amt'])}" for x in svc) or "لا شيء"))
         if pre != before:
             write_log(c, f"غيّر الشهور السابقة على شقة {label}: {len(pre)} شهر، المجموع {money(sum(pre.values()))}")
         if tel[:4] in ("9705", "9725"):  # the next flat starts on the prefix used last

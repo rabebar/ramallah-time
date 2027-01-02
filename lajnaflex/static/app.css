@@ -55,3 +55,5 @@ dialog{width:100%;max-width:600px;max-height:92dvh;margin:auto auto 0;border:0;b
 .box{display:flex;align-items:center;justify-content:space-between;gap:12px;border:2px solid var(--navy);border-radius:16px;padding:16px;font-weight:700;font-size:19px}.box b{font-size:25px;font-weight:800;white-space:nowrap}.box.main{background:var(--navy);color:#fff}.box.main b{color:var(--gold);font-size:30px}.box.list{display:grid;gap:10px}.box.list>div{display:flex;justify-content:space-between;align-items:center;gap:12px}.box .sub{font-weight:500;font-size:18px;color:var(--dim);border-top:1px solid var(--line);padding-top:10px}.shot{border:1px solid var(--line)}
 .box .num,.box b{flex:none}
 .apt b{color:var(--ink)}
+.sv{display:grid;gap:12px;border:2px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}#svc>.btn{margin-top:8px}
+.box.list{justify-content:stretch;grid-template-columns:minmax(0,1fr)}
