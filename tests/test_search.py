@@ -32,8 +32,8 @@ class SearchTest(unittest.TestCase):
             self.assertEqual(reply.status_code, 200, url)
             self.assertIn(f'rel="canonical" href="{url}"', reply.get_data(as_text=True))
 
-    def test_one_address(self):
-        reply = self.get("/products/flex?a=1", "rtstudio.store")
-        self.assertEqual((reply.status_code, reply.location), (301, "https://www.rtstudio.store/products/flex?a=1"))
-        for path in ("/links", "/flex/login", "/robots.txt"):
-            self.assertEqual(self.get(path, "rtstudio.store").status_code, 200, path)
+    def test_the_site_never_redirects_between_addresses(self):
+        # Render already sends www to rtstudio.store. A redirect back from here makes an endless loop.
+        for host in ("rtstudio.store", "www.rtstudio.store"):
+            for path in ("/", "/products/flex", "/kids-world", "/links", "/flex/login"):
+                self.assertEqual(self.get(path, host).status_code, 200, host + path)

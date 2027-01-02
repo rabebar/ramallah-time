@@ -237,21 +237,6 @@ def logout():
     return redirect(url_for('landing'))
 
 
-# Google indexed pages under both rtstudio.store and www. Only the public pages move to www:
-# FLEX, DebtFlex and the kids' apps keep the address they were opened or installed from.
-SEARCH_PAGES = {
-    '/', '/kids-world', '/products/flex', '/products/debtflex', '/services/custom-websites',
-    '/en/products/flex', '/en/products/debtflex', '/en/services/custom-websites',
-}
-
-
-@app.before_request
-def one_address_for_search():
-    if request.method in ('GET', 'HEAD') and request.host == 'rtstudio.store' and request.path in SEARCH_PAGES:
-        query = request.query_string.decode('latin-1')
-        return redirect('https://www.rtstudio.store' + request.path + ('?' + query if query else ''), code=301)
-
-
 @app.route('/')
 def landing():
     return render_template('join.html', show_details=False)
