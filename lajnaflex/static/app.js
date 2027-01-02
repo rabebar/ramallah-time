@@ -1,0 +1,157 @@
+/* لجنة فليكس: الخادم يحفظ الأرقام، والحساب (من عليه وكم) هنا. المبالغ بالأغورة. */
+{
+const $=(q,r=document)=>r.querySelector(q),dlg=$('#dlg'),root=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const p2=n=>String(n).padStart(2,'0');
+const addM=(m,k)=>{const[y,a]=m.split('-').map(Number),d=new Date(y,a-1+k,1);return d.getFullYear()+'-'+p2(d.getMonth()+1)};
+const MN=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
+const mName=m=>MN[+m.slice(5)-1]+' '+m.slice(0,4),mS=m=>+m.slice(5)+'/'+m.slice(0,4),dS=d=>d.slice(0,10).split('-').reverse().map(Number).join('/');
+const num=n=>(n/100).toLocaleString('en-US',{minimumFractionDigits:n%100?2:0}),sh=n=>num(n)+' ₪',say=n=>num(n)+' شيقل',sum=a=>a.reduce((x,y)=>x+y.amt,0);
+const digits=s=>String(s??'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632),int=(s,a,b)=>{const n=Math.round(+digits(s));return n>=a?Math.min(b,n):a};
+let S,M,tab='home',names=false,cat='',undo=null,tt,busy=false;
+const NOW=()=>S.today.slice(0,7);
+
+/* ---------- الخادم ---------- */
+async function call(path,data){
+  const form=data instanceof FormData,o={headers:{'X-LajnaFlex':'1'}};
+  if(data){o.method='POST';o.body=form?data:JSON.stringify(data);if(!form)o.headers['Content-Type']='application/json'}
+  let r,j;try{r=await fetch('api/'+path,o);j=await r.json()}catch(e){throw Error('لا يوجد اتصال. لم يُحفظ شيء، حاول مرة أخرى.')}
+  if(j.login){location.href='login';throw Error(j.error)}
+  if(!j.ok)throw Error(j.error||'تعذر الحفظ.');
+  if(j.state){S=j.state;if(!M||M>NOW())M=NOW();draw()}
+  return j}
+async function save(path,data,msg,back){
+  if(busy)return null;busy=true;document.querySelectorAll('button.btn').forEach(b=>b.disabled=true);
+  try{const j=await call(path,data||{});if(msg)toast(j.note||msg,back);return j}catch(e){toast(e.message);return null}
+  finally{busy=false;document.querySelectorAll('button.btn').forEach(b=>b.disabled=false)}}
+function toast(text,back){const t=$('#toast');$('span',t).textContent=text;undo=back||null;$('button',t).hidden=!back;t.hidden=false;(dlg.open?dlg:document.body).append(t);clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,back?8000:5000)}
+
+/* ---------- الحساب ---------- */
+const feeAt=m=>S.fees.reduce((a,f)=>f.since<=m?f.amt:a,S.fees[0]?.amt||0);
+const dues=(a,to)=>{let t=a.old;for(let m=S.b.start;m<=to;m=addM(m,1))t+=feeAt(m);return t};
+const paysOf=a=>S.pays.filter(p=>p.flat===a.id),paidOf=a=>sum(paysOf(a)),owes=a=>dues(a,NOW())-paidOf(a);
+const left=(a,m)=>Math.max(0,Math.min(feeAt(m),dues(a,m)-paidOf(a)));
+const cover=p=>{const a=flat(p.flat),ps=paysOf(a),b=sum(ps.slice(0,ps.indexOf(p))),e=b+p.amt,r=[];let c=a.old;if(c>b)r.push('دين سابق');
+  for(let m=S.b.start,i=0;c<e&&i<240;m=addM(m,1),i++){const f=feeAt(m);if(!f&&m>NOW())break;if(f&&c+f>b)r.push('شهر '+mS(m));c+=f}
+  return r.length>3?r[0]+' حتى '+r[r.length-1]:r.join('، ')};
+const inM=(a,m)=>a.filter(x=>x.d.slice(0,7)===m),upTo=(a,m)=>a.filter(x=>x.d.slice(0,7)<=m);
+const bal=m=>S.b.open+sum(upTo(S.pays,m))-sum(upTo(S.exps,m));
+const flat=i=>S.flats.find(f=>f.id===+i),who=a=>a.name||'شقة '+a.n;
+
+/* ---------- رسائل واتساب ---------- */
+const wa=(tel,t)=>'https://wa.me/'+(tel||'')+'?text='+encodeURIComponent(t);
+const link=p=>new URL('r/'+p.link,location.href).href;
+const receipt=p=>{const a=flat(p.flat),o=owes(a);return`*وصل رقم ${p.no}*\n${S.b.name}\n\nاستلمنا من: ${who(a)} (شقة ${a.n})\nالمبلغ: ${say(p.amt)}\nعن: ${cover(p)}\nالتاريخ: ${dS(p.d)}\n\n${o>0?'الباقي عليكم: '+say(o):o<0?'لكم رصيد مقدم: '+say(-o):'حسابكم مسدّد بالكامل. شكراً لكم.'}\n\n${p.photo?'صورة الوصل':'الوصل'}: ${link(p)}`};
+const remind=a=>{const o=owes(a),c=Math.min(o,left(a,NOW())),old=o-c;return`مرحباً ${a.name||'جارنا العزيز'}،\nتذكير من لجنة ${S.b.name}:\n\n${c?`اشتراك شهر ${mS(NOW())}: ${say(c)}\n`:''}${old?`دين سابق: ${say(old)}\n`:''}${c&&old?`*المجموع: ${say(o)}*\n`:''}\nشكراً لتعاونكم.`};
+const report=()=>{const ps=inM(S.pays,M),ex=inM(S.exps,M),la=S.flats.filter(a=>left(a,M)>0);
+  return`*كشف شهر ${mS(M)}*\n${S.b.name}\n\nالرصيد من قبل: ${say(bal(addM(M,-1)))}\nدخل من الاشتراكات: ${say(sum(ps))}\n\n*المصاريف: ${say(sum(ex))}*\n${ex.map(e=>`• ${e.cat}${e.t?' ('+e.t+')':''}: ${say(e.amt)}`).join('\n')||'لا توجد مصاريف'}\n\n*الرصيد ${M===NOW()?'الآن':'في آخر الشهر'}: ${say(bal(M))}*\n\nدفع الشهر: ${S.flats.length-la.length} من ${S.flats.length}${names&&la.length?'\nلم يدفع بعد: '+la.map(a=>who(a)+(a.name?' (شقة '+a.n+')':'')).join('، '):''}`};
+
+/* ---------- الشاشات ---------- */
+const ROOF='<div class="roof" aria-hidden="true"><svg viewBox="0 0 60 46"><path d="M4 46 40 14l16 0-30 32z" fill="#3b5aa8"/><path d="M16 46 46 14M28 40 10 40M38 30 20 30" stroke="#a9bde8" stroke-width="1.5"/><rect x="34" y="3" width="24" height="11" rx="5" fill="#e8ecf5"/></svg><svg viewBox="0 0 84 46"><path d="M6 46v-8h30v8M48 46v-8h30v8" stroke="#8c97b8" stroke-width="3" fill="none"/><rect x="6" y="10" width="30" height="28" rx="4" fill="#f1f3f8"/><rect x="48" y="10" width="30" height="28" rx="4" fill="#f1f3f8"/><path d="M26 10h10v28H26zM68 10h10v28H68z" fill="#c9d0e0"/><rect x="15" y="5" width="12" height="6" rx="2" fill="#8c97b8"/><rect x="57" y="5" width="12" height="6" rx="2" fill="#8c97b8"/></svg></div>';
+const TABS=[['home','العمارة','M5 21V3h14v18zM9 7h2M13 7h2M9 11h2M13 11h2M10 21v-5h4v5'],['exp','المصاريف','M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],['rep','الكشف','M4 20V10M10 20V4M16 20v-7M21 20H3'],['com','اللجنة','M4 10v4h4l8 5V5l-8 5zM20 9v6']];
+const ad=h=>S.me.admin?h:'';
+const queue=()=>S.flats.filter(a=>owes(a)>0);
+function draw(){
+  document.body.className='app';
+  if(!S.flats.length)return drawSetup();
+  const ex=inM(S.exps,M),paid=S.flats.filter(a=>!left(a,M)).length,cur=M===NOW();
+  root.innerHTML=`<header class="top sky" style="padding-bottom:${tab==='home'?0:14}px"><div class="w"><div class="row"><div><h1>لجنة فليكس <bdi>LajnaFlex</bdi></h1><p>${esc(S.b.name)}${S.me.admin?'':' · للقراءة فقط'}</p></div>
+  <div class="mon"><button data-a="m" data-v="-1" ${M<=S.b.start?'disabled':''} aria-label="الشهر السابق">›</button><b>${mName(M)}</b><button data-a="m" data-v="1" ${cur?'disabled':''} aria-label="الشهر التالي">‹</button></div></div>${tab==='home'?building():''}</div></header>
+  <div class="st"><div class="w">${[[sh(bal(M)),cur?'الرصيد الآن':'الرصيد بآخره'],[paid+' من '+S.flats.length,'دفع الشهر'],[sh(sum(ex)),'المصاريف']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div></div>
+  <main class="w page">${{home,exp:()=>expenses(ex),rep,com}[tab]()}</main>${$('#foot').innerHTML}
+  <nav class="tabs"><div>${TABS.map(t=>`<button data-a="tab" data-v="${t[0]}" aria-current="${t[0]===tab}"><svg viewBox="0 0 24 24"><path d="${t[2]}"/></svg>${t[1]}</button>`).join('')}</div></nav>`}
+function building(){
+  const fl=[...new Set(S.flats.map(a=>a.f))].sort((a,b)=>b-a);
+  return ROOF+`<div class="fac">${fl.map(f=>{const r=S.flats.filter(a=>a.f===f);return`<div class="fl"><span title="الطابق ${f}">${f}</span><div style="grid-template-columns:repeat(${Math.min(r.length,3)},minmax(0,1fr))">${r.map(a=>{const l=left(a,M),k=!l?'on':l<feeAt(M)?'half':'';return`<button class="win ${k}" data-a="flat" data-v="${a.id}"><b>${esc(who(a))}</b><i>${a.name?esc(a.n)+' · ':''}${!l?'دفع ✓':k?'باقي '+num(l):'لم يدفع'}</i></button>`}).join('')}</div></div>`}).join('')}<div class="door"><span>${esc(S.b.name)}</span><i></i></div></div>`}
+function home(){
+  const q=queue(),wait=q.filter(a=>!S.sent[a.id]),ow=[...q].sort((a,b)=>owes(b)-owes(a));
+  return ad(wait.length?`<div class="call"><h2>تذكير شهر ${mS(NOW())} جاهز</h2><p>${wait.length===1?'رسالة واحدة تنتظر':wait.length+' رسائل تنتظر'} الإرسال، وفيها الاشتراك والدين السابق.</p><button class="btn" data-a="queue">ابدأ إرسال التذكير</button></div>`:'')
+  +`<p class="dim">الشباك الأصفر دفع، والكحلي لم يدفع بعد.${ad(' اضغط على الشقة لتسجيل دفعة.')}</p><div class="row"><h2>المطلوب من السكان</h2><span class="sum bad">${sh(ow.reduce((t,a)=>t+owes(a),0))}</span></div><div>${ow.map(a=>`<div class="item"><div><b>${esc(who(a))}</b>${a.name?`<div class="dim">شقة ${esc(a.n)}</div>`:''}</div><span class="num bad">${sh(owes(a))}</span><button class="btn s sm" data-a="flat" data-v="${a.id}">فتح</button></div>`).join('')||'<p class="note ok">كل الشقق مسدّدة.</p>'}</div>`}
+function expenses(ex){
+  const cs=S.cats.map(c=>({c,amt:sum(ex.filter(e=>e.cat===c))})).filter(x=>x.amt).sort((a,b)=>b.amt-a.amt);
+  return`<div class="row"><h2>مصاريف ${mName(M)}</h2>${ad('<button class="btn sm" data-a="exp">مصروف جديد</button>')}</div><div>${cs.map(x=>`<div class="bar"><span>${x.c}</span><i style="width:${x.amt/cs[0].amt*100}%"></i><span class="num">${sh(x.amt)}</span></div>`).join('')}</div>
+  <div>${ex.map(e=>`<div class="item"><div><b>${esc(e.t||e.cat)}</b><div class="dim">${e.cat} · ${dS(e.d)}</div></div>${e.photo?`<button class="th" data-a="pic" data-v="expenses/${e.id}" aria-label="صورة الفاتورة"><img loading="lazy" src="photo/expenses/${e.id}" alt=""></button>`:''}<span class="num">${sh(e.amt)}</span>${ad(`<button class="btn s sm" data-a="exp" data-v="${e.id}">تعديل</button>`)}</div>`).join('')||'<p class="note">لا توجد مصاريف في هذا الشهر.</p>'}</div>`}
+function rep(){const t=report();return`<h2>كشف ${mName(M)}</h2><div class="txt">${esc(t.replace(/\*/g,''))}</div><label class="chk"><input type="checkbox" id="nm" ${names?'checked':''}>اذكر من لم يدفع بالاسم</label><a class="btn wa" target="_blank" rel="noopener" href="${esc(wa('',t))}">إرسال إلى مجموعة العمارة</a><button class="btn s" data-a="copy">نسخ الكشف</button>`}
+function com(){
+  const n=S.posts.filter(p=>p.kind==='notice'),r=S.posts.filter(p=>p.kind==='repair').sort((a,b)=>a.done-b.done),v=S.users.filter(u=>u.role==='viewer'),me=S.me.admin;
+  return`<div class="row"><h2>إعلانات للسكان</h2>${ad('<button class="btn sm" data-a="post" data-v="notice">إعلان جديد</button>')}</div><div>${n.map(p=>`<div class="item" style="flex-wrap:wrap"><div style="flex-basis:100%">${esc(p.t)}<div class="dim">${dS(p.d)}</div></div><div class="acts"><a class="btn s sm" target="_blank" rel="noopener" href="${esc(wa('',`*إعلان من لجنة ${S.b.name}*\n\n${p.t}`))}">إرسال</a>${ad(`<button class="btn red sm" data-a="delpost" data-v="${p.id}">حذف</button>`)}</div></div>`).join('')||'<p class="dim">لا توجد إعلانات.</p>'}</div>
+  <div class="row"><h2>طلبات الصيانة</h2>${ad('<button class="btn sm" data-a="post" data-v="repair">طلب جديد</button>')}</div><div>${r.map(p=>`<div class="item" style="flex-wrap:wrap"><div style="flex-basis:100%"><b>${esc(p.t)}</b><div class="dim">${p.who?esc(p.who)+' · ':''}${dS(p.d)} · ${p.done?'<b class="ok">تم الإصلاح ✓</b>':'<b class="bad">بانتظار الإصلاح</b>'}</div></div>${ad(`<div class="acts"><button class="btn s sm" data-a="done" data-v="${p.id}">${p.done?'إعادة فتح':'تم الإصلاح'}</button><button class="btn red sm" data-a="delpost" data-v="${p.id}">حذف</button></div>`)}</div>`).join('')||'<p class="dim">لا توجد طلبات.</p>'}</div>
+  <h2>حسابات اللجنة</h2><div>${S.users.map(u=>`<div class="item" style="flex-wrap:wrap"><div style="flex-basis:100%"><b>${esc(u.name)}${u.id===S.me.id?' (أنت)':''}</b><div class="dim"><bdi dir="ltr">0${u.phone}</bdi> · ${u.role==='admin'?'مسؤول، يسجّل ويعدّل':'للقراءة فقط'}</div></div>${me&&u.role==='viewer'?`<div class="acts"><button class="btn s sm" data-a="newpw" data-v="${u.id}">كلمة مرور جديدة</button><button class="btn red sm" data-a="deluser" data-v="${u.id}">حذف</button></div>`:''}</div>`).join('')}</div>${me&&v.length<2?'<button class="btn s" data-a="adduser">إضافة حساب للقراءة فقط</button>':''}
+  <h2>العمارة</h2><p>${S.flats.length} شقة · الاشتراك ${say(feeAt(NOW()))} في الشهر</p><div class="g">${ad('<button class="btn s" data-a="set">تعديل بيانات العمارة</button><button class="btn s" data-a="addflat">إضافة شقة</button>')}<button class="btn s" data-a="log">سجل التعديلات</button><button class="btn s" data-a="pw">تغيير كلمة المرور</button><button class="btn red" data-a="logout">تسجيل الخروج</button></div>`}
+const perF=(n,o=[])=>Array.from({length:n},(_,i)=>`<label>طابق ${i+1}<input id="p${i}" name="p${i}" value="${esc(o[i]??3)}" inputmode="numeric" autocomplete="off"></label>`).join('');
+function drawSetup(){
+  root.innerHTML=`<header class="top"><div class="w"><h1>لجنة فليكس <bdi>LajnaFlex</bdi></h1><p>${esc(S.b.name)}</p></div></header><main class="w page">${S.me.admin?`<form data-f="setup" class="card"><h2>تجهيز العمارة</h2><p class="dim">مرة واحدة فقط. الأسماء والأرقام تضيفها بعدها من كل شقة.</p>${fld('عدد الطوابق','fl','5',I+' required')}<div><b>عدد الشقق في كل طابق</b><div class="mos" id="per" style="margin-top:8px">${perF(5)}</div></div><p class="note" id="tot">المجموع: 15 شقة</p>${fld('الاشتراك الشهري لكل شقة، بالشيقل','fee','',N+' required')}${fld('رصيد الصندوق الآن','open','0',N)}<button class="btn">ابدأ</button></form>`:'<p class="note">العمارة غير مجهّزة بعد.</p>'}<button class="btn s" data-a="logout">تسجيل الخروج</button></main>${$('#foot').innerHTML}`}
+
+/* ---------- النوافذ ---------- */
+const N='inputmode="decimal"',I='inputmode="numeric"';
+const fld=(l,i,v,x='')=>`<label>${l}<input id="${i}" name="${i}" value="${esc(v)}" autocomplete="off" ${x}></label>`;
+const file=(l)=>`<label>${l}<input type="file" id="file" accept="image/*"></label><div id="pv"></div>`;
+function open(t,h){const k=$('#toast');document.body.append(k);dlg.innerHTML=`<div class="g"><div class="row" style="flex-wrap:nowrap"><h2>${t}</h2><button class="x" data-a="close" aria-label="إغلاق">×</button></div>${h}</div>`;if(!dlg.open)dlg.showModal();if(!k.hidden)dlg.append(k);dlg.scrollTop=0}
+function flatSheet(i){const a=flat(i),o=owes(a),ms=[];for(let m=S.b.start;m<=NOW();m=addM(m,1))ms.push(m);
+  open((a.name?esc(a.name)+' · ':'')+'شقة '+esc(a.n),`<p class="note ${o>0?'bad':'ok'}">${o>0?'المطلوب منه '+sh(o):o<0?'له رصيد مقدم '+sh(-o):'حسابه مسدّد'}</p>
+  ${ad(`<form class="g" data-f="pay" data-v="${a.id}"><div class="two">${fld('المبلغ المدفوع','amount',(o>0?o:feeAt(NOW()))/100,N+' required')}${fld('التاريخ','day',S.today,`type="date" max="${S.today}" required`)}</div>${file('صورة الوصل (اختياري)')}<button class="btn">تسجيل الدفعة</button></form>`)}
+  ${o>0?ad(`<a class="btn s" target="_blank" rel="noopener" href="${esc(wa(a.tel,remind(a)))}">إرسال تذكير عبر واتساب</a>`):''}
+  <h3>الشهور</h3><div class="mos">${ms.slice(-12).map(m=>{const l=left(a,m);return`<div class="${l?'':'on'}">${mS(m)}<br><b>${!l?'دفع ✓':l<feeAt(m)?'باقي '+num(l):'لم يدفع'}</b></div>`}).join('')}</div>
+  <h3>الدفعات</h3><div>${paysOf(a).reverse().map(p=>`<div class="item"><div><b class="num">${sh(p.amt)}</b><div class="dim">وصل ${p.no} · ${dS(p.d)}${p.photo?' · مع صورة':''}</div></div><button class="btn s sm" data-a="rec" data-v="${p.id}">الوصل</button></div>`).join('')||'<p class="dim">لا توجد دفعات مسجلة.</p>'}</div>
+  ${ad(`<button class="btn s" data-a="edit" data-v="${a.id}">تعديل بيانات الشقة</button>`)}`)}
+function recSheet(i){const p=S.pays.find(x=>x.id===+i),a=flat(p.flat),t=receipt(p);
+  open('وصل رقم '+p.no,`${a.tel?'':ad('<p class="note bad">لا يوجد رقم واتساب لهذه الشقة. أضفه من «تعديل بيانات الشقة»، أو اختر الشخص من واتساب.</p>')}<a class="btn wa" target="_blank" rel="noopener" href="${esc(wa(a.tel,t))}">إرسال الوصل عبر واتساب</a>
+  ${p.photo?`<img class="ph" src="photo/payments/${p.id}?${Date.now()}" alt="صورة الوصل">${navigator.canShare?`<button class="btn s" data-a="share" data-v="${p.id}">مشاركة الصورة نفسها</button>`:''}`:ad(`<form class="g" data-f="addpic" data-v="${p.id}">${file('إضافة صورة الوصل')}<button class="btn s">حفظ الصورة</button></form>`)}
+  <div class="txt">${esc(t.replace(/\*/g,''))}</div><button class="btn s" data-a="flat" data-v="${a.id}">العودة إلى الشقة</button>${ad(`<button class="btn red" data-a="delpay" data-v="${p.id}">حذف الدفعة</button>`)}`)}
+function expSheet(i){const e=S.exps.find(x=>x.id===+i)||{cat:'نظافة',amt:'',d:M===NOW()?S.today:M+'-01',t:''};cat=e.cat;
+  open(i?'تعديل مصروف':'مصروف جديد',`<form class="g" data-f="exp" data-v="${i||''}"><div class="chips">${S.cats.map(c=>`<button type="button" data-a="cat" data-v="${c}" aria-pressed="${c===cat}">${c}</button>`).join('')}</div><div class="two">${fld('المبلغ','amount',e.amt?e.amt/100:'',N+' required')}${fld('التاريخ','day',e.d,`type="date" max="${S.today}" required`)}</div>${fld('التفاصيل','note',e.t,'maxlength="120" placeholder="ما العمل، ومن قام به"')}${file(e.photo?'تغيير صورة الفاتورة':'صورة الفاتورة (اختياري)')}<button class="btn">حفظ المصروف</button>${i?`<button type="button" class="btn red" data-a="delexp" data-v="${i}">حذف المصروف</button>`:''}</form>`)}
+function queueSheet(){const q=queue(),w=q.filter(a=>!S.sent[a.id]);
+  open('تذكير شهر '+mS(NOW()),`<p>اضغط «إرسال» فتفتح محادثة الساكن والرسالة جاهزة. أرسلها ثم ارجع إلى هنا للتالي.</p><p class="note">أُرسل ${q.length-w.length} من ${q.length}</p><div>${[...w,...q.filter(a=>S.sent[a.id])].map(a=>`<div class="item"><div><b>${esc(who(a))}</b><div class="dim">${a.name?'شقة '+esc(a.n)+' · ':''}${sh(owes(a))}${S.sent[a.id]?' · <b class="ok">أُرسل ✓</b>':''}</div></div>${a.tel?`<a class="btn ${S.sent[a.id]?'s':'wa'} sm" data-sent="${a.id}" target="_blank" rel="noopener" href="${esc(wa(a.tel,remind(a)))}">${S.sent[a.id]?'إعادة':'إرسال'}</a>`:`<button class="btn s sm" data-a="edit" data-v="${a.id}">أضف رقمه</button>`}</div>`).join('')}</div>${w[0]?`<h3>مثال على الرسالة</h3><div class="txt">${esc(remind(w[0]).replace(/\*/g,''))}</div>`:'<p class="note ok">انتهى إرسال التذكير لهذا الشهر.</p>'}`)}
+const fresh=f=>open('حساب '+esc(f.name),`<p class="note ok">الحساب جاهز. كلمة المرور تظهر هنا مرة واحدة فقط.</p><div class="card"><div class="item"><span>رقم الجوال</span><b dir="ltr">${esc(f.phone)}</b></div><div class="item"><span>كلمة المرور</span><b dir="ltr">${esc(f.password)}</b></div></div><a class="btn wa" target="_blank" rel="noopener" href="${esc(f.link)}">إرسالها له عبر واتساب</a>`);
+
+const A={
+  tab:v=>{tab=v;draw();scrollTo(0,0)},m:v=>{M=addM(M,+v);draw()},close:()=>dlg.close(),flat:flatSheet,rec:recSheet,exp:expSheet,queue:queueSheet,
+  undo:()=>{const u=undo;$('#toast').hidden=true;undo=null;u&&u()},logout:()=>$('#out').submit(),
+  cat:(v,b)=>{cat=v;dlg.querySelectorAll('.chips button').forEach(x=>x.setAttribute('aria-pressed',x===b))},
+  pic:v=>open('صورة الفاتورة',`<img class="ph" src="photo/${v}" alt="صورة الفاتورة">`),
+  copy:()=>navigator.clipboard.writeText(report()).then(()=>toast('نُسخ الكشف'),()=>toast('تعذر النسخ')),
+  share:async v=>{try{const b=await(await fetch('photo/payments/'+v)).blob(),f=new File([b],'receipt.jpg',{type:'image/jpeg'});if(!navigator.canShare({files:[f]}))return toast('هذا الجهاز لا يشارك الصور. أرسل الوصل بالزر الأخضر.');await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')toast('تعذرت المشاركة. أرسل الوصل بالزر الأخضر.')}},
+  delpay:async v=>{if(await save(`payments/${v}/delete`,{},'حُذفت الدفعة',()=>save(`payments/${v}/restore`,{},'عادت الدفعة')))dlg.close()},
+  delexp:async v=>{if(await save(`expenses/${v}/delete`,{},'حُذف المصروف',()=>save(`expenses/${v}/restore`,{},'عاد المصروف')))dlg.close()},
+  delpost:v=>ask('حذف هذا البند نهائياً؟',()=>save(`posts/${v}/delete`,{},'تم الحذف')),done:v=>save(`posts/${v}/toggle`,{}),
+  post:v=>open(v==='notice'?'إعلان جديد':'طلب صيانة',`<form class="g" data-f="post" data-v="${v}">${v==='notice'?'<label>نص الإعلان<textarea id="text" name="text" maxlength="500" required></textarea></label>':fld('ما المشكلة؟','text','','maxlength="200" required')+fld('من أبلغ عنها؟','who','','maxlength="60" placeholder="شقة 7"')}<button class="btn">حفظ</button></form>`),
+  edit:v=>{const a=flat(v);open('بيانات شقة '+esc(a.n),`<form class="g" data-f="edit" data-v="${v}">${fld('اسم الساكن','name',a.name,'maxlength="40"')}${fld('رقم واتساب','tel',a.tel?(/^97[02]5/.test(a.tel)?'0'+a.tel.slice(3):'+'+a.tel):'','type="tel" dir="ltr" placeholder="0599000111"')}${fld('دين سابق قبل البرنامج','old',a.old/100,N)}${fld('رقم الشقة','label',a.n,'maxlength="10" required')}<button class="btn">حفظ</button></form>${paysOf(a).length?'':`<button class="btn red" data-a="delflat" data-v="${v}">حذف الشقة</button>`}`)},
+  delflat:v=>ask('حذف هذه الشقة من العمارة؟',()=>save(`flats/${v}/delete`,{},'حُذفت الشقة')),
+  addflat:()=>open('إضافة شقة',`<form class="g" data-f="addflat"><div class="two">${fld('الطابق','floor','',I+' required')}${fld('رقم الشقة','label','','maxlength="10" required')}</div><button class="btn">إضافة</button></form>`),
+  set:()=>open('بيانات العمارة',`<form class="g" data-f="set">${fld('اسم العمارة','name',S.b.name,'maxlength="80" required')}${fld('الاشتراك الشهري','fee',feeAt(NOW())/100,N+' required')}<p class="dim">الاشتراك الجديد يبدأ من ${mName(NOW())}، والشهور السابقة لا تتغير.</p>${fld('رصيد الصندوق قبل البرنامج','open',S.b.open/100,N)}<label>مقدمة أرقام واتساب<select name="cc" id="cc"><option value="972">+972</option><option value="970" ${S.b.cc==='970'?'selected':''}>+970</option></select></label><button class="btn">حفظ</button></form>`),
+  adduser:()=>open('حساب للقراءة فقط',`<form class="g" data-f="user"><p class="dim">يرى كل شيء، ولا يستطيع أن يسجّل أو يعدّل.</p>${fld('الاسم','name','','maxlength="60" required')}${fld('رقم جواله','phone','','type="tel" dir="ltr" placeholder="0599000111" required')}<button class="btn">إنشاء الحساب</button></form>`),
+  newpw:v=>ask('إنشاء كلمة مرور جديدة؟ القديمة تتوقف فوراً.',async()=>{const j=await save(`users/${v}/password`,{});if(j)fresh(j.fresh)}),
+  deluser:v=>ask('حذف هذا الحساب؟ لن يستطيع الدخول بعدها.',()=>save(`users/${v}/delete`,{},'حُذف الحساب')),
+  pw:()=>open('تغيير كلمة المرور',`<form class="g" data-f="pw">${fld('كلمة المرور الحالية','current','','type="password" required')}${fld('الجديدة (8 خانات على الأقل)','new','','type="password" minlength="8" required')}${fld('الجديدة مرة أخرى','again','','type="password" required')}<button class="btn">تغيير</button></form>`),
+  log:async()=>{try{const j=await call('log');open('سجل التعديلات',`<div>${j.log.map(l=>`<div class="item"><div>${esc(l.text)}<div class="dim">${esc(l.who)} · ${dS(l.at)} · ${l.at.slice(11,16)}</div></div></div>`).join('')||'<p class="dim">السجل فارغ.</p>'}</div>`)}catch(e){toast(e.message)}},
+  yes:()=>{const f=yes;dlg.close();f&&f()}};
+let yes;const ask=(t,f)=>{yes=f;open('تأكيد',`<p>${t}</p><div class="two"><button class="btn red" data-a="yes">نعم</button><button class="btn s" data-a="close">إلغاء</button></div>`)};
+
+/* الصورة تُصغّر على الهاتف قبل الإرسال */
+async function shrink(f){const u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.8))||f}catch(e){return f}finally{URL.revokeObjectURL(u)}}
+async function pack(form,o){const d=new FormData(),f=$('input[type=file]',form)?.files[0];for(const k in o)d.append(k,o[k]);d.append('token',form.dataset.token||=crypto.randomUUID());if(f)d.append('photo',await shrink(f),'p.jpg');return d}
+const F={
+  setup:async d=>{const n=int(d.fl,1,40);if(await save('setup',{floors:Array.from({length:n},(_,i)=>digits(d['p'+i])),fee:d.fee,open:d.open||0},'العمارة جاهزة. اضغط على كل شقة وأضف الاسم والرقم'))scrollTo(0,0)},
+  pay:async(d,v,f)=>{const j=await save('payments',await pack(f,{flat:v,amount:d.amount,day:d.day}),'حُفظت الدفعة');if(j)recSheet(j.id)},
+  addpic:async(d,v,f)=>{if(!$('#file',f).files[0])return toast('اختر صورة أولاً.');const j=await save(`payments/${v}/photo`,await pack(f,{}),'حُفظت الصورة');if(j)recSheet(v)},
+  exp:async(d,v,f)=>{const o={category:cat,amount:d.amount,day:d.day,note:d.note};if(v)o.id=v;if(await save('expenses',await pack(f,o),'حُفظ المصروف')){const m=d.day.slice(0,7);M=m<S.b.start?S.b.start:m;draw();dlg.close()}},
+  post:async(d,v)=>{if(await save('posts',{kind:v,text:d.text,who:d.who},'تم الحفظ'))dlg.close()},
+  edit:async(d,v)=>{if(await save('flats/'+v,d,'حُفظت بيانات الشقة'))flatSheet(v)},
+  addflat:async d=>{if(await save('flats',d,'أُضيفت الشقة'))dlg.close()},
+  set:async d=>{if(await save('building',d,'حُفظت بيانات العمارة'))dlg.close()},
+  user:async d=>{const j=await save('users',d);if(j)fresh(j.fresh)},
+  pw:async d=>{if(await save('password',d,'تغيّرت كلمة المرور'))dlg.close()}};
+
+document.addEventListener('click',e=>{const s=e.target.closest('[data-sent]'),b=e.target.closest('[data-a]');
+  if(s){const i=s.dataset.sent;setTimeout(async()=>{if(await save(`reminders/${i}/sent`,{}))queueSheet()},400)}
+  if(b)A[b.dataset.a](b.dataset.v,b);else if(e.target===dlg)dlg.close()});
+document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.f)return;e.preventDefault();F[f.dataset.f](Object.fromEntries([...new FormData(f)].filter(x=>typeof x[1]==='string')),f.dataset.v,f)});
+document.addEventListener('input',e=>{const g=$('#per');if(!g||!/^(fl|p\d+)$/.test(e.target.id))return;const v=()=>[...g.querySelectorAll('input')].map(x=>x.value);if(e.target.id==='fl'&&+digits(e.target.value)>=1)g.innerHTML=perF(int(e.target.value,1,40),v());$('#tot').textContent='المجموع: '+v().reduce((t,x)=>t+int(x,0,12),0)+' شقة'});
+document.addEventListener('change',e=>{if(e.target.id==='nm'){names=e.target.checked;draw()}
+  if(e.target.id==='file'){const p=$('#pv'),f=e.target.files[0];p.innerHTML=f?`<img class="ph" src="${URL.createObjectURL(f)}" alt="الصورة المختارة" style="max-height:260px">`:''}});
+dlg.addEventListener('close',()=>{$('#toast').parentNode===dlg&&document.body.append($('#toast'))});
+const load=()=>call('state').catch(e=>{if(!S)root.innerHTML=`<main class="w page"><p class="note bad">${esc(e.message)}</p><a class="btn" href="./">إعادة المحاولة</a></main>`});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&!dlg.open&&!busy)load()});
+load();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}

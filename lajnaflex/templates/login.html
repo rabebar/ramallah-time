@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}الدخول | لجنة فليكس{% endblock %}
+{% block content %}
+<form method="post" class="card"><h2>تسجيل الدخول</h2>
+<label>رقم الجوال<input type="tel" name="phone" id="phone" dir="ltr" autocomplete="username" placeholder="0599000111" value="{{ phone or '' }}" required></label>
+<label>كلمة المرور<input type="password" name="password" id="pw" autocomplete="current-password" required></label>
+<label class="chk"><input type="checkbox" data-eye="pw">إظهار كلمة المرور</label>
+<button class="btn">دخول</button></form>
+<a class="btn s" href="{{ url_for('register') }}">عمارة جديدة؟ أنشئ حساباً</a>
+<p class="center"><a class="link" target="_blank" rel="noopener" href="https://wa.me/970592776784?text={{ 'مرحبا، نسيت كلمة المرور لحسابي على لجنة فليكس.'|urlencode }}">نسيت كلمة المرور؟</a></p>
+{% endblock %}

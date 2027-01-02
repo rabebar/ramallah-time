@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}حساب جديد | لجنة فليكس{% endblock %}
+{% block content %}
+<form method="post" class="card"><h2>حساب مسؤول اللجنة</h2><p class="dim">هذا الحساب هو الذي يسجّل ويعدّل. بعده تضيف حسابين للقراءة فقط.</p>
+<label>اسم العمارة<input name="building" id="building" maxlength="80" placeholder="عمارة الزيتون" value="{{ form.get('building','') }}" required></label>
+<label>اسمك<input name="full_name" id="full_name" maxlength="80" autocomplete="name" value="{{ form.get('full_name','') }}" required></label>
+<label>رقم جوالك<input type="tel" name="phone" id="phone" dir="ltr" autocomplete="username" placeholder="0599000111" value="{{ form.get('phone','') }}" required></label>
+<label>مقدمة أرقام واتساب للسكان<select name="cc" id="cc"><option value="972">+972</option><option value="970" {{ 'selected' if form.get('cc')=='970' }}>+970</option></select></label>
+<label>كلمة المرور (8 خانات على الأقل)<input type="password" name="password" id="pw" autocomplete="new-password" minlength="8" required></label>
+<label>كلمة المرور مرة أخرى<input type="password" name="password_confirm" id="pw2" autocomplete="new-password" minlength="8" required></label>
+<label class="chk"><input type="checkbox" data-eye="pw pw2">إظهار كلمة المرور</label>
+<button class="btn">إنشاء الحساب</button></form>
+<a class="btn s" href="{{ url_for('login') }}">عندي حساب</a>
+{% endblock %}

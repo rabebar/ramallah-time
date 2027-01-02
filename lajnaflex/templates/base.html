@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>{% block title %}لجنة فليكس{% endblock %}</title>
+  <meta name="robots" content="noindex">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static',filename='app.css') }}?v={{ version }}">
+  {% block head %}<link rel="manifest" href="{{ url_for('manifest') }}">{% endblock %}
+  <meta name="theme-color" content="#0f1b3d">
+  <link rel="icon" type="image/png" href="{{ url_for('static',filename='icons/icon-192.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static',filename='icons/icon-192.png') }}">
+  <meta name="apple-mobile-web-app-title" content="لجنة فليكس">
+</head>
+<body>
+{% macro foot() %}<footer><img src="{{ url_for('static',filename='icons/rt.png') }}" alt="" width="32" height="32"><span>© 2027 RT Studio. جميع الحقوق محفوظة</span><a href="https://rtstudio.store" dir="ltr">rtstudio.store</a></footer>{% endmacro %}
+{% block body %}
+<header class="top"><div class="w"><h1>لجنة فليكس <bdi>LajnaFlex</bdi></h1><p>برنامج لجنة العمارة</p></div></header>
+<main class="w page">
+  {% for text in get_flashed_messages() %}<p class="note bad" role="alert">{{ text }}</p>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+{{ foot() }}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='pages.js') }}?v={{ version }}"></script>{% endblock %}
+</body>
+</html>

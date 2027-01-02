@@ -5,6 +5,7 @@ Products served by this app:
 - Kids World (عالم الأطفال): educational books (PDF) and apps for children — kids_world.py
 - FLEX for laundries — mounted under /flex (flex_dryclean)
 - DebtFlex for shops' debts — mounted under /debtflex (debtflex)
+- LajnaFlex for building committees — mounted under /lajna (lajnaflex)
 - Al-Mizan — mizan_app.py
 - Custom websites service page
 Plus the public homepage and the super admin panel.
@@ -94,7 +95,9 @@ from flex_dryclean.app import (
 from flex_dryclean.demo_data import DEMO_MARK, clear_demo, fill_demo
 # So does DebtFlex, with its own database, accounts and cookie.
 from debtflex.app import app as debtflex_app
-app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/flex": flex_app, "/debtflex": debtflex_app})
+# LajnaFlex, for building committees: its own database, accounts and cookie too.
+from lajnaflex.app import app as lajnaflex_app
+app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/flex": flex_app, "/debtflex": debtflex_app, "/lajna": lajnaflex_app})
 
 MASTER_PASSWORD = required_runtime_secret('MASTER_PASSWORD')
 

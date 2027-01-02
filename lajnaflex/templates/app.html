@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block body %}
+<div id="app"><header class="top"><div class="w"><h1>لجنة فليكس <bdi>LajnaFlex</bdi></h1><p>جارٍ التحميل…</p></div></header></div>
+<template id="foot">{{ foot() }}</template>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden><span></span><button data-a="undo">تراجع</button></div>
+<form method="post" action="{{ url_for('logout') }}" id="out" hidden></form>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='app.js') }}?v={{ version }}"></script>{% endblock %}

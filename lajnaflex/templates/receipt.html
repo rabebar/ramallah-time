@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}وصل رقم {{ p.no }} | {{ p.building }}{% endblock %}
+{% block head %}{% endblock %}
+{% block body %}
+<header class="top"><div class="w"><h1>{{ p.building }}</h1><p>وصل دفع من لجنة العمارة</p></div></header>
+<main class="w page">
+{% if p.deleted_at %}<p class="note bad">هذا الوصل أُلغي. راجع لجنة العمارة.</p>{% else %}
+<div class="card"><div class="item"><span>رقم الوصل</span><b>{{ p.no }}</b></div><div class="item"><span>استلمنا من</span><b>{{ p.name or 'صاحب الشقة' }}</b></div><div class="item"><span>الشقة</span><b>{{ p.label }}</b></div><div class="item"><span>التاريخ</span><b>{{ p.day|day }}</b></div><div class="item"><span>المبلغ</span><b class="sum">{{ p.amount|money }}</b></div></div>
+{% if p.photo %}<img class="ph" src="{{ url_for('receipt_photo',link=p.link) }}" alt="صورة الوصل">{% endif %}{% endif %}
+</main>{{ foot() }}
+{% endblock %}
+{% block scripts %}{% endblock %}
