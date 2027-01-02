@@ -1,7 +1,7 @@
 {% set is_en = lang|default('ar') == 'en' %}
 {% if is_en %}
   {% if product == 'flex' %}
-    {% set page_title = 'FLEX Laundry Management' %}
+    {% set page_title = 'FLEX Laundry and Dry Cleaning Software' %}
     {% set eyebrow = 'A practical system for dry cleaners' %}
     {% set headline = 'Customers, orders, invoices, and daily cash in one clear system' %}
     {% set summary = 'FLEX gives laundry owners a focused workspace for customer records, service pricing, order tracking, delivery reminders, invoices, payments, expenses, and Excel exports.' %}
@@ -65,10 +65,11 @@
     ] %}
   {% endif %}
 {% elif product == 'flex' %}
-  {% set page_title = 'FLEX لإدارة المغاسل' %}
+  {% set page_title = 'برنامج إدارة مغاسل ودراي كلين FLEX' %}
+  {% set meta_description = 'برنامج مغسلة ملابس ودراي كلين بالعربي، يعمل على الهاتف والكمبيوتر: طلبات وفواتير وباركود وديون وصندوق يومي. من رام الله، فلسطين. جرّبه أسبوعين مجانًا.' %}
   {% set eyebrow = 'نظام عملي للدراي كلين والمغاسل' %}
-  {% set headline = 'الزبائن والطلبات والفواتير والحساب اليومي في نظام واحد' %}
-  {% set summary = 'يمنح FLEX صاحب المغسلة مساحة واضحة لإدارة ملفات الزبائن وأسعار الخدمات والطلبات ومواعيد التسليم والفواتير والدفعات والمصروفات والتصدير إلى إكسل.' %}
+  {% set headline = 'برنامج إدارة المغاسل والدراي كلين' %}
+  {% set summary = 'الزبائن والطلبات والفواتير والحساب اليومي في نظام واحد. يعمل FLEX بالعربية على الهاتف والكمبيوتر، ويعرف منه صاحب المغسلة ما وصل، وما جهز، وما بقي على كل زبون.' %}
   {% set price = 'في فلسطين: 200 شيقل تأسيس مرة واحدة · 150 لثلاثة أشهر · 280 لستة أشهر · 500 سنويًا. باقي الدول: 61$ تأسيس · 46$ · 91$ · 152$' %}
   {% set primary_url = '/flex/register' %}
   {% set primary_label = 'إنشاء حساب مغسلة' %}
@@ -78,12 +79,12 @@
   {% set hero_visual = '/flex/static/flex-logo-light.png' %}
   {% set hero_visual_alt = 'برنامج FLEX لإدارة المغاسل والدراي كلين' %}
   {% set features = [
-    ('ملفات الزبائن', 'حفظ الاسم ورقم الهاتف والعنوان وسجل الطلبات لكل زبون.'),
-    ('الطلبات ومواعيد التسليم', 'إنشاء طلب مفصل والتنبيه عند اقتراب موعد تسليمه.'),
-    ('أسعار تناسب كل مغسلة', 'تحديد القطعة وطريقة المعالجة والوحدة والسعر وفق عمل المغسلة.'),
-    ('الفواتير والدفعات', 'تعديل الفاتورة قبل طباعتها ومتابعة المدفوع والمبلغ المتبقي.'),
-    ('الدخل والمصروفات اليومية', 'متابعة المقبوضات والمصروفات وحركة اليوم من لوحة واحدة.'),
-    ('الصيانة والتحديثات', 'يشمل الاشتراك الاستضافة والتحديثات العامة والصيانة والدعم المعتاد.')
+    ('طلب جديد بصور القطع', 'رقم الجوال أولًا، ثم اضغط صورة القميص أو البدلة واختر الخدمة والعدد. يتعرف البرنامج على الزبون السابق.'),
+    ('فاتورة مغسلة بباركود', 'اطبع الفاتورة أو أرسلها PDF عبر واتساب، وامسح باركودها بكاميرا الهاتف فتفتح فورًا.'),
+    ('مواعيد التسليم ومكان الملابس', 'سجّل الطلب الجاهز ورقم الستاند المعلّق عليه، وأبلغ الزبون عبر واتساب.'),
+    ('ديون الزبائن والدفعات', 'قائمة بأسماء من عليهم مبالغ، مع المدفوع والمتبقي لكل طلب والتسليم الجزئي.'),
+    ('الصندوق والمصروفات اليومية', 'المقبوضات والمصروفات وأسماء من دفعوا اليوم، مع التصدير إلى إكسل.'),
+    ('حساب خاص للموظف', 'يستخدم الموظف البرنامج من حسابه، ولا يستطيع تغيير بيانات المغسلة.')
   ] %}
 {% elif product == 'debtflex' %}
   {% set page_title = 'DebtFlex لديون السوبرماركت والمحلات' %}
@@ -133,10 +134,22 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{{ page_title }} | RT Studio</title>
-  <meta name="description" content="{{ summary }}">
+  <meta name="description" content="{{ meta_description or summary }}">
   <link rel="canonical" href="https://www.rtstudio.store{{ canonical_url }}">
+  <link rel="alternate" hreflang="{{ lang|default('ar') }}" href="https://www.rtstudio.store{{ canonical_url }}">
   <link rel="alternate" hreflang="{{ 'ar' if is_en else 'en' }}" href="https://www.rtstudio.store{{ alternate_url }}">
   <link rel="alternate" hreflang="x-default" href="https://www.rtstudio.store{{ alternate_url if is_en else canonical_url }}">
+  <meta property="og:type" content="website"><meta property="og:site_name" content="RT Studio">
+  <meta property="og:title" content="{{ page_title }}"><meta property="og:description" content="{{ meta_description or summary }}">
+  <meta property="og:url" content="https://www.rtstudio.store{{ canonical_url }}"><meta property="og:image" content="https://www.rtstudio.store{{ hero_visual }}">
+  {% if product == 'flex' %}<script type="application/ld+json">{{ {
+    "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "FLEX", "alternateName": "فليكس",
+    "description": meta_description or summary, "url": "https://www.rtstudio.store" ~ canonical_url,
+    "image": "https://www.rtstudio.store" ~ hero_visual, "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Android, iOS, Windows", "inLanguage": "ar",
+    "offers": {"@type": "Offer", "price": "150", "priceCurrency": "ILS", "description": "3 months in Palestine, after a one-time 200 ILS setup"},
+    "publisher": {"@type": "Organization", "name": "RT Studio", "url": "https://www.rtstudio.store/", "telephone": "+970592776784"}
+  }|tojson }}</script>{% endif %}
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png">
@@ -154,6 +167,7 @@
     .hero-visual.flex-product-visual{display:grid;place-items:center;min-height:430px;overflow:hidden;border-radius:28px;background:linear-gradient(145deg,#e8f8fc,#fff 62%,#d9f1f8);box-shadow:0 24px 70px color-mix(in srgb,var(--accent) 20%,transparent)}.hero-visual.flex-product-visual:before{inset:7%;background:radial-gradient(circle,#fff,rgba(255,255,255,.2));transform:none}.hero-visual.flex-product-visual>img{position:relative;width:88%;height:auto;aspect-ratio:auto;object-fit:contain;border-radius:0;box-shadow:none}
     body.ltr .hero-copy{text-align:left}body.ltr .work-copy{text-align:left}
     .agents{padding:58px 0;background:#0b1f44;color:#fff}.agents-inner{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center}.agents small{color:#fbbf24;font-weight:800}.agents h2{font-size:30px;margin:6px 0 10px}.agents p{color:#cbd5e1;font-size:14px;line-height:1.9}.agents-btn{margin-top:20px;background:#22c55e;color:#062b14;display:inline-flex}.agents-list{list-style:none;display:grid;gap:12px}.agents-list li{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:16px 18px}.agents-list b{display:block;font-size:15px;margin-bottom:4px}.agents-list span{color:#cbd5e1;font-size:13px;line-height:1.7}@media(max-width:800px){.agents-inner{grid-template-columns:1fr;text-align:center}}
+    .shots{padding:10px 0 60px}.shots-row{display:grid;grid-template-columns:1fr 1fr 1.35fr;gap:22px;align-items:start}.shots figure{text-align:center}.shots img{width:100%;height:auto;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 12px 34px rgba(16,46,39,.09)}.shots figcaption{margin-top:12px;font-weight:700;font-size:15px}.faq{padding:0 0 60px}.faq-list{max-width:800px;margin:auto;display:grid;gap:12px}.faq-list>div{padding:20px 22px;border:1px solid var(--line);border-radius:16px;background:#fff}.faq h3{font-size:17px;margin-bottom:6px}.faq p{color:#4c5a54;font-size:15px;line-height:1.95}.faq a{color:var(--accent);font-weight:700}@media(max-width:800px){.shots-row{grid-template-columns:1fr 1fr;gap:14px}.shots figure:last-child{grid-column:1/-1}}
     .closing{text-align:center;padding:55px 18px;background:var(--soft)}.closing h2{font-size:30px}.closing p{color:var(--muted);margin:7px 0 18px}footer{padding:32px 24px;text-align:center;color:#64748b;font-size:12px}
     @media(max-width:800px){.hero{padding:44px 0 50px}.hero-inner{grid-template-columns:1fr;gap:30px}.hero-copy,body.ltr .hero-copy{text-align:center}.hero .actions{justify-content:center}.hero-visual{width:min(100%,620px);margin:auto}.hero-visual:before{inset:8% 2% -5% 8%}.hero-visual img{border-radius:20px}.grid,.reviews{grid-template-columns:1fr}.work{grid-template-columns:1fr}.work img{min-height:260px}.work-copy,body.ltr .work-copy{text-align:center}.work-copy a{align-self:stretch}.hero p{font-size:13px}.review blockquote{min-height:0}}
     @media(max-width:480px){.wrap{width:min(100% - 24px,1080px)}.hero h1{font-size:34px}.hero-visual img{aspect-ratio:4/3}.btn{width:100%}.back{font-size:10px}}
@@ -166,6 +180,17 @@
     <section class="features"><div class="wrap"><div class="section-head"><small>{{ 'What do you get?' if is_en else 'ما الذي تحصل عليه؟' }}</small><h2>{{ 'Features designed around your goal' if is_en else 'مزايا تخدم هدفك مباشرة' }}</h2></div><div class="grid">{% for title, description in features %}<article class="card"><span>✓</span><h3>{{ title }}</h3><p>{{ description }}</p></article>{% endfor %}</div></div></section>
     {% if product == 'custom' %}
     <section class="wrap work"><img src="/static/assets/mizan-political-showcase.png" alt="{{ 'Mizan Political website' if is_en else 'موقع مؤسسة الميزان السياسي' }}"><div class="work-copy"><small>{{ 'Featured work' if is_en else 'من أعمالنا' }}</small><h2>{{ 'Mizan Political' if is_en else 'مؤسسة الميزان السياسي' }}</h2><p>{{ 'An Arabic research and media website for news, analysis, and translations, with a responsive editorial interface, search, and clear content categories.' if is_en else 'موقع بحثي وإعلامي عربي للأخبار والتحليلات والترجمات، بواجهة تحريرية متجاوبة وبحث وتصنيفات واضحة.' }}</p><a href="https://www.rtstudio.store/mizan-political/" target="_blank" rel="noopener noreferrer">{{ 'Visit the live website ↗' if is_en else 'زيارة الموقع الحي ↗' }}</a></div></section>
+    {% endif %}
+    {% if product == 'flex' and not is_en %}
+    <section class="shots"><div class="wrap"><div class="section-head"><small>من داخل البرنامج</small><h2>هكذا يبدو نظام المغسلة على هاتفك</h2></div><div class="shots-row"><figure><img src="/static/assets/flex-mobile-home.webp" alt="الشاشة الرئيسية في برنامج المغاسل FLEX على الهاتف" width="540" height="1099" loading="lazy"><figcaption>الشاشة الرئيسية</figcaption></figure><figure><img src="/static/assets/flex-mobile-order.webp" alt="طلب زبون في برنامج الدراي كلين: جاهز مع مكان الملابس" width="540" height="1099" loading="lazy"><figcaption>الطلب ومكان الملابس</figcaption></figure><figure><img src="/static/assets/flex-laundry-invoice.webp" alt="فاتورة مغسلة ملابس بالعربية فيها باركود والمدفوع والمتبقي" width="720" height="917" loading="lazy"><figcaption>فاتورة المغسلة</figcaption></figure></div></div></section>
+    <section class="faq"><div class="wrap"><div class="section-head"><small>أسئلة شائعة</small><h2>ما يسأل عنه أصحاب المغاسل</h2></div><div class="faq-list">
+      <div><h3>كم سعر برنامج المغاسل FLEX؟</h3><p>في فلسطين: 200 شيقل تأسيس مرة واحدة، ثم 150 لثلاثة أشهر أو 280 لستة أشهر أو 500 سنويًا. في باقي الدول: 61$ تأسيس، ثم 46$ أو 91$ أو 152$ للمدد نفسها.</p></div>
+      <div><h3>هل أستطيع تجربته مجانًا؟</h3><p>نعم، أسبوعين من دون التزام. <a href="https://wa.me/970592776784" target="_blank" rel="noopener">اطلب التجربة عبر واتساب</a>.</p></div>
+      <div><h3>هل يعمل على الهاتف أم يحتاج إلى كمبيوتر؟</h3><p>يعمل على كليهما. يكفيك هاتف فيه إنترنت، وتفتح الحساب نفسه من الكمبيوتر متى شئت.</p></div>
+      <div><h3>هل يلزمني جهاز قارئ باركود؟</h3><p>لا. كاميرا الهاتف تقرأ باركود الفاتورة. وإن كان لديك قارئ، فهو يعمل مع الكمبيوتر.</p></div>
+      <div><h3>هل يناسب مغسلة صغيرة؟</h3><p>نعم. تحتفظ في لائحة الأسعار بالقطع والخدمات التي تقدمها فقط، وتحذف الباقي.</p></div>
+      <div><h3>في أي دول يعمل؟</h3><p>في فلسطين والأردن وسوريا والكويت، بالشيقل والدينار الأردني والليرة السورية والدينار الكويتي.</p></div>
+    </div></div></section>
     {% endif %}
     {% if product == 'flex' %}
     <section class="agents" id="agents"><div class="wrap agents-inner"><div class="agents-copy"><small>{{ 'Partner with us' if is_en else 'شراكة' }}</small><h2>{{ 'Authorized FLEX agents wanted' if is_en else 'مطلوب وكلاء معتمدين لبرنامج FLEX' }}</h2><p>{{ 'We are looking for one trusted agent in each of Palestine, Jordan, Syria and Kuwait to introduce FLEX to laundries in their country, collect subscriptions locally, and help each laundry get started.' if is_en else 'نبحث عن وكيل موثوق في كل من فلسطين والأردن وسوريا والكويت، يعرّف المغاسل في بلده على FLEX، ويستلم الاشتراكات محلياً، ويساعد كل مغسلة على البدء.' }}</p><a class="btn agents-btn" href="https://wa.me/970592776784?text={{ 'Hello%2C%20I%20would%20like%20to%20become%20an%20authorized%20FLEX%20agent%20in%20my%20country%3A%20' if is_en else '%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D8%8C%20%D8%A8%D8%AF%D9%8A%20%D8%A3%D9%83%D9%88%D9%86%20%D9%88%D9%83%D9%8A%D9%84%20%D9%85%D8%B9%D8%AA%D9%85%D8%AF%20%D9%84%D8%A8%D8%B1%D9%86%D8%A7%D9%85%D8%AC%20FLEX%20%D9%81%D9%8A%20%D8%A8%D9%84%D8%AF%D9%8A%3A%20' }}" target="_blank" rel="noopener">{{ 'Apply on WhatsApp' if is_en else 'قدّم طلبك عبر واتساب' }}</a></div><ul class="agents-list"><li><b>{{ 'Commission on every subscription' if is_en else 'عمولة على كل اشتراك' }}</b><span>{{ 'Earn on every laundry you bring, for as long as it stays subscribed.' if is_en else 'دخل من كل مغسلة تجلبها، طوال مدة اشتراكها.' }}</span></li><li><b>{{ 'Training and support' if is_en else 'تدريب ودعم' }}</b><span>{{ 'We train you on FLEX and support you with every customer.' if is_en else 'ندرّبك على البرنامج وندعمك مع كل زبون.' }}</span></li><li><b>{{ 'Activation by RT Studio only' if is_en else 'التفعيل من RT Studio فقط' }}</b><span>{{ 'Accounts are activated only by RT Studio, after the payment or a transfer receipt is received.' if is_en else 'لا يُفعَّل أي حساب إلا من RT Studio، وبعد استلام المبلغ أو صورة الحوالة.' }}</span></li></ul></div></section>
