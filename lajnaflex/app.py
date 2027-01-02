@@ -22,7 +22,7 @@ from lajnaflex import store
 from lajnaflex.store import db
 
 app = Flask(__name__)
-VERSION = "2"  # changes with every release, so phones load the new files
+VERSION = "3"  # changes with every release, so phones load the new files
 LOGIN_URL = "https://rtstudio.store/lajna/login"
 
 
@@ -315,8 +315,6 @@ def edit_building():
     with db(write=True) as c:
         old = c.execute("SELECT amount FROM fees WHERE building_id=? ORDER BY since DESC LIMIT 1", (b["id"],)).fetchone()
         c.execute("UPDATE buildings SET name=?,cc=?,opening=? WHERE id=?", (name, cc, opening, b["id"]))
-        if cc != b["cc"]:
-            c.execute("UPDATE flats SET tel=?||substr(tel,4) WHERE building_id=? AND length(tel)=12 AND substr(tel,1,4) IN ('9705','9725')", (cc, b["id"]))
         if old and old["amount"] != fee:
             c.execute("INSERT INTO fees(building_id,since,amount) VALUES(?,?,?) ON CONFLICT(building_id,since) DO UPDATE SET amount=excluded.amount", (b["id"], stamp()[:7], fee))
             write_log(c, f"غيّر الاشتراك الشهري من {money(old['amount'])} إلى {money(fee)}")
@@ -345,7 +343,7 @@ def add_flat():
 def edit_flat(flat_id):
     data = body()
     label, name, old = clean_name(data.get("label"), 10), clean_name(data.get("name"), 40), amount_from(data.get("old"), zero=True)
-    tel = customer_tel(data.get("tel"), g.building["cc"])
+    tel = customer_tel(data.get("tel"), prefix(data.get("cc") or g.building["cc"]))
     if not label:
         raise Problem("اكتب رقم الشقة.")
     if tel is None:
@@ -505,7 +503,7 @@ def add_user():
     name, phone, password = clean_name(data.get("name"), 60), local_phone(data.get("phone")), new_password()
     if not name or not phone:
         raise Problem("اكتب الاسم ورقم جوال صحيحاً.")
-    cc = g.building["cc"]
+    cc = prefix(data.get("cc") or g.building["cc"])
     with db(write=True) as c:
         if c.execute("SELECT COUNT(*) FROM users WHERE building_id=? AND role='viewer'", (g.building["id"],)).fetchone()[0] >= store.VIEWERS:
             raise Problem("الحد الأقصى حسابان للقراءة. احذف حساباً لإضافة غيره.")

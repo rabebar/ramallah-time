@@ -5,7 +5,7 @@
 <label>اسم العمارة<input name="building" id="building" maxlength="80" placeholder="عمارة الزيتون" value="{{ form.get('building','') }}" required></label>
 <label>اسمك<input name="full_name" id="full_name" maxlength="80" autocomplete="name" value="{{ form.get('full_name','') }}" required></label>
 <label>رقم جوالك<input type="tel" name="phone" id="phone" dir="ltr" autocomplete="username" placeholder="0599000111" value="{{ form.get('phone','') }}" required></label>
-<label>مقدمة أرقام واتساب للسكان<select name="cc" id="cc"><option value="972">+972</option><option value="970" {{ 'selected' if form.get('cc')=='970' }}>+970</option></select></label>
+<fieldset class="seg"><legend>مقدمة أرقام واتساب لأغلب السكان</legend><label><input type="radio" name="cc" value="970" {{ 'checked' if form.get('cc')!='972' }}><span>فلسطين <bdi dir="ltr">+970</bdi></span></label><label><input type="radio" name="cc" value="972" {{ 'checked' if form.get('cc')=='972' }}><span>الداخل <bdi dir="ltr">+972</bdi></span></label></fieldset>
 <label>كلمة المرور (8 خانات على الأقل)<input type="password" name="password" id="pw" autocomplete="new-password" minlength="8" required></label>
 <label>كلمة المرور مرة أخرى<input type="password" name="password_confirm" id="pw2" autocomplete="new-password" minlength="8" required></label>
 <label class="chk"><input type="checkbox" data-eye="pw pw2">إظهار كلمة المرور</label>

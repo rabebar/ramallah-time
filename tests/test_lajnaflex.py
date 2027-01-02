@@ -148,7 +148,10 @@ class LajnaFlexTest(unittest.TestCase):
         b = {"name": "عمارة الزيتون", "fee": "60", "open": "400", "cc": "970"}
         self.api(self.c, f"flats/{self.flat}", {"label": "101", "name": "أبو خليل", "tel": "0599123456", "old": "100"})
         s = self.api(self.c, "building", b)["state"]
-        self.assertEqual((s["fees"][-1]["amt"], s["flats"][0]["tel"], s["flats"][0]["old"]), (6000, "970599123456", 10000))
+        self.assertEqual((s["fees"][-1]["amt"], s["flats"][0]["tel"], s["flats"][0]["old"]), (6000, "972599123456", 10000))  # the flat keeps its own prefix
+        flat = {"label": "101", "tel": "0599123456", "old": "0", "cc": "970"}
+        self.assertEqual(self.api(self.c, f"flats/{self.flat}", flat)["state"]["flats"][0]["tel"], "970599123456")
+        self.assertIn("wa.me/970", self.api(self.c, "users", {"name": "س", "phone": "0599000777", "cc": "970"})["fresh"]["link"])
         log = " ".join(r["text"] for r in self.api(self.c, "log")["log"])
         for text in ("مصروف نظافة", "من 50 ₪ إلى 60 ₪", "الدين السابق"):
             self.assertIn(text, log)
