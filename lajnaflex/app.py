@@ -25,7 +25,12 @@ from lajnaflex.store import db
 
 app = Flask(__name__)
 VERSION = "8"  # changes with every release, so phones load the new files
-LOGIN_URL = "https://rtstudio.store/lajna/login"
+LOGIN_URL = "https://rtstudio.store/lajna/login?install=1"  # the same page signs in and installs
+
+
+def account_text(phone, password):
+    return (f"1. افتح الرابط واضغط «تحميل البرنامج على الهاتف»:\n{LOGIN_URL}\n\n2. ادخل بهذه البيانات:\nرقم الجوال: 0{phone}\nكلمة المرور: {password}\n\n"
+            "يمكنك تغيير كلمة المرور من الإعدادات.")
 
 
 def secret_key():
@@ -573,8 +578,7 @@ def reminder(flat_id, action):
 
 # ---------- the committee's accounts ----------
 def login_details(name, phone, cc, password):
-    text = (f"مرحباً {name}، هذا حسابك في برنامج لجنة العمارة «{g.building['name']}»، للقراءة فقط.\nرابط الدخول: {LOGIN_URL}\n"
-            f"رقم الجوال: 0{phone}\nكلمة المرور: {password}")
+    text = (f"مرحباً {name}، هذا حسابك في برنامج لجنة العمارة «{g.building['name']}»، للقراءة فقط.\n\n" + account_text(phone, password))
     return {"name": name, "phone": "0" + phone, "password": password, "link": f"https://wa.me/{cc}{phone}?text={quote(text)}"}
 
 

@@ -7,12 +7,12 @@ from werkzeug.security import generate_password_hash
 
 from debtflex.store import clean_name, local_phone, new_password, now, stamp
 from lajnaflex import store
+from lajnaflex.app import account_text
 from lajnaflex.store import db
 
 admin_bp = Blueprint("lajnaflex_admin", __name__)
 METHODS = ["نقدي", "تحويل بنكي", "محفظة إلكترونية", "أخرى"]
 START_DAYS = {store.TRIAL_DAYS: "أسبوع"}
-LOGIN_URL = "https://rtstudio.store/lajna/login"
 
 
 @admin_bp.before_request
@@ -94,8 +94,7 @@ def create():
         c.execute("INSERT INTO users(building_id,full_name,phone,cc,password_hash,role,created_at) VALUES(?,?,?,?,?,'admin',?)",
                   (building_id, owner, phone, cc, generate_password_hash(password), stamp()))
     ready_message(name, {"cc": cc, "phone": phone},
-                  f"مرحبا {owner}، حساب «{name}» على لجنة فليكس صار جاهز.\nمعك {START_DAYS[days]} تجربة مجانية كاملة وبدون أي التزام.\n"
-                  f"رابط الدخول: {LOGIN_URL}\nرقم الجوال: 0{phone}\nكلمة المرور: {password}\nبتقدر تغيّر كلمة المرور من «اللجنة».", f"حساب «{name}» جاهز")
+                  f"مرحبا {owner}، حساب «{name}» على لجنة فليكس صار جاهز.\nمعك {START_DAYS[days]} تجربة مجانية كاملة وبدون أي التزام.\n\n" + account_text(phone, password), f"حساب «{name}» جاهز")
     return back()
 
 
@@ -129,8 +128,7 @@ def manage(shop_id, action):
             password = new_password()
             c.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(password), owner["id"]))
             c.execute("DELETE FROM login_failures WHERE key=?", (owner["phone"],))
-            ready_message(name, owner, f"مرحبا، هاي كلمة مرور جديدة لحساب «{name}» على لجنة فليكس:\n{password}\nرابط الدخول: {LOGIN_URL}\nرقم الجوال: 0{owner['phone']}\n"
-                                       "بتقدر تغيّرها من «اللجنة».", f"كلمة مرور جديدة لـ «{name}»: {password}")
+            ready_message(name, owner, f"مرحبا، هاي كلمة مرور جديدة لحساب «{name}» على لجنة فليكس.\n\n" + account_text(owner["phone"], password), f"كلمة مرور جديدة لـ «{name}»: {password}")
         else:
             store.delete_building(c, shop_id)
             flash(f"انحذف حساب «{name}» نهائياً مع كل بياناته وصوره.", "success")
