@@ -22,7 +22,7 @@ from lajnaflex import store
 from lajnaflex.store import db
 
 app = Flask(__name__)
-VERSION = "5"  # changes with every release, so phones load the new files
+VERSION = "6"  # changes with every release, so phones load the new files
 LOGIN_URL = "https://rtstudio.store/lajna/login"
 
 
@@ -261,7 +261,7 @@ def state(c, **extra):
     data = {"sub": sub, "me": {"id": g.user["id"], "name": g.user["full_name"], "admin": g.admin}, "today": stamp()[:10], "cats": store.CATEGORIES,
             "b": {"name": b["name"], "start": b["start"], "open": b["opening"], "cc": b["cc"]}, "sent": sent,
             "fees": rows("SELECT since,amount amt FROM fees WHERE building_id=? ORDER BY since"),
-            "flats": rows("SELECT id,floor f,label n,name,tel,old FROM flats WHERE building_id=? ORDER BY floor,id"),
+            "flats": rows("SELECT id,floor f,label n,name,tel,old,since FROM flats WHERE building_id=? ORDER BY floor,id"),
             "pays": rows("SELECT id,no,flat_id flat,amount amt,day d,photo IS NOT NULL photo,link FROM payments WHERE building_id=? AND deleted_at IS NULL ORDER BY id"),
             "exps": rows("SELECT id,category cat,amount amt,day d,note t,photo IS NOT NULL photo FROM expenses WHERE building_id=? AND deleted_at IS NULL ORDER BY day DESC,id DESC"),
             "posts": rows("SELECT id,kind,text t,who,done,day d FROM posts WHERE building_id=? ORDER BY id DESC"),
@@ -305,37 +305,49 @@ def setup():
         return state(c)
 
 
+def remove_flat(c, flat_id):
+    flat = own(c, "flats", flat_id)
+    if c.execute("SELECT 1 FROM payments WHERE flat_id=?", (flat_id,)).fetchone():
+        raise Problem(f"سُجّلت دفعات على {flat_name(flat)}، فلا تُحذف.")
+    c.execute("DELETE FROM flats WHERE id=?", (flat_id,))
+    write_log(c, f"حذف {flat_name(flat)}")
+
+
+def change_flats(c, add, remove):
+    """add: {floor: how many}, remove: exactly the flats the person was shown."""
+    building_id = g.building["id"]
+    if not isinstance(add, dict) or not isinstance(remove, list):
+        raise Problem("تعذر تغيير عدد الشقق. حدّث الصفحة.")
+    for flat_id in remove:
+        remove_flat(c, whole(flat_id, 1, 10 ** 12, "تعذر تغيير عدد الشقق."))
+    labels = [int(r["label"]) for r in c.execute("SELECT label FROM flats WHERE building_id=?", (building_id,)) if r["label"].isdecimal()]
+    last = max(labels, default=0)
+    for floor, count in sorted((whole(f, 1, 40, "الحد الأقصى 40 طابقاً."), whole(n, 0, 12, "الحد الأقصى 12 شقة في الطابق.")) for f, n in add.items()):
+        for _ in range(count):
+            last += 1
+            c.execute("INSERT INTO flats(building_id,floor,label,since) VALUES(?,?,?,?)", (building_id, floor, str(last), stamp()[:7]))
+            write_log(c, f"أضاف شقة {last} في الطابق {floor}")
+    if not 1 <= c.execute("SELECT COUNT(*) FROM flats WHERE building_id=?", (building_id,)).fetchone()[0] <= store.MAX_FLATS:
+        raise Problem(f"عدد الشقق من 1 إلى {store.MAX_FLATS}.")
+
+
 @app.post("/api/building")
 def edit_building():
     data, b = body(), g.building
-    name, cc = clean_name(data.get("name")), prefix(data.get("cc"))
+    name = clean_name(data.get("name"))
     fee, opening = amount_from(data.get("fee"), zero=True), amount_from(data.get("open"), zero=True)
     if not name:
         raise Problem("اكتب اسم العمارة.")
     with db(write=True) as c:
         old = c.execute("SELECT amount FROM fees WHERE building_id=? ORDER BY since DESC LIMIT 1", (b["id"],)).fetchone()
-        c.execute("UPDATE buildings SET name=?,cc=?,opening=? WHERE id=?", (name, cc, opening, b["id"]))
+        c.execute("UPDATE buildings SET name=?,opening=? WHERE id=?", (name, opening, b["id"]))
         if old and old["amount"] != fee:
             c.execute("INSERT INTO fees(building_id,since,amount) VALUES(?,?,?) ON CONFLICT(building_id,since) DO UPDATE SET amount=excluded.amount", (b["id"], stamp()[:7], fee))
             write_log(c, f"غيّر الاشتراك الشهري من {money(old['amount'])} إلى {money(fee)}")
         if opening != b["opening"]:
             write_log(c, f"غيّر رصيد البداية من {money(b['opening'])} إلى {money(opening)}")
-        return state(c)
-
-
-@app.post("/api/flats")
-def add_flat():
-    data = body()
-    floor, label = whole(data.get("floor"), 1, 40, "رقم الطابق غير صحيح."), clean_name(data.get("label"), 10)
-    if not label:
-        raise Problem("اكتب رقم الشقة.")
-    with db(write=True) as c:
-        if c.execute("SELECT COUNT(*) FROM flats WHERE building_id=?", (g.building["id"],)).fetchone()[0] >= store.MAX_FLATS:
-            raise Problem("وصلت للحد الأقصى من الشقق.")
-        if c.execute("SELECT 1 FROM flats WHERE building_id=? AND label=?", (g.building["id"], label)).fetchone():
-            raise Problem("يوجد شقة بهذا الرقم.")
-        c.execute("INSERT INTO flats(building_id,floor,label) VALUES(?,?,?)", (g.building["id"], floor, label))
-        write_log(c, f"أضاف شقة {label} في الطابق {floor}")
+        if data.get("add") or data.get("remove"):
+            change_flats(c, data.get("add") or {}, data.get("remove") or [])
         return state(c)
 
 
@@ -353,6 +365,8 @@ def edit_flat(flat_id):
         if c.execute("SELECT 1 FROM flats WHERE building_id=? AND label=? AND id!=?", (g.building["id"], label, flat_id)).fetchone():
             raise Problem("يوجد شقة بهذا الرقم.")
         c.execute("UPDATE flats SET label=?,name=?,tel=?,old=? WHERE id=?", (label, name, tel, old, flat_id))
+        if tel[:4] in ("9705", "9725"):  # the next flat starts on the prefix used last
+            c.execute("UPDATE buildings SET cc=? WHERE id=?", (tel[:3], g.building["id"]))
         if old != flat["old"]:
             write_log(c, f"غيّر الدين السابق على شقة {label} من {money(flat['old'])} إلى {money(old)}")
         if name != flat["name"]:
@@ -363,11 +377,7 @@ def edit_flat(flat_id):
 @app.post("/api/flats/<int:flat_id>/delete")
 def delete_flat(flat_id):
     with db(write=True) as c:
-        flat = own(c, "flats", flat_id)
-        if c.execute("SELECT 1 FROM payments WHERE flat_id=?", (flat_id,)).fetchone():
-            raise Problem("سُجّلت دفعات على هذه الشقة، فلا تُحذف.")
-        c.execute("DELETE FROM flats WHERE id=?", (flat_id,))
-        write_log(c, f"حذف {flat_name(flat)}")
+        remove_flat(c, flat_id)
         return state(c)
 
 

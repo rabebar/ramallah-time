@@ -156,6 +156,26 @@ class LajnaFlexTest(unittest.TestCase):
         for text in ("مصروف نظافة", "من 50 ₪ إلى 60 ₪", "الدين السابق"):
             self.assertIn(text, log)
 
+    def test_changing_floors_and_flats(self):
+        b = {"name": "عمارة تل النسيم", "fee": "50", "open": "400"}
+        last = self.s["flats"][-1]["id"]
+        s = self.api(self.c, "building", {**b, "add": {"1": 1, "8": 2}, "remove": [last]})["state"]
+        count = lambda s, n: [f["n"] for f in s["flats"] if f["f"] == n]
+        self.assertEqual((count(s, 1), count(s, 7), count(s, 8)), (["1", "2", "18"], ["17"], ["19", "20"]))
+        self.assertEqual((s["flats"][0]["since"], s["flats"][-1]["since"]), ("", self.store.stamp()[:7]))
+        self.form(self.c, "payments", flat=self.flat, amount=50)
+        self.assertIn("دفعات", self.api(self.c, "building", {**b, "fee": "90", "remove": [s["flats"][2]["id"], self.flat]}, 400)["error"])
+        after = self.api(self.c, "state")["state"]
+        self.assertEqual((len(after["flats"]), after["fees"][-1]["amt"]), (20, 5000))  # all or nothing
+        other = self.building("0599000999", "عمارة ثانية")
+        self.api(other, "building", {**b, "remove": [self.flat]}, 404)
+        self.api(self.c, "building", {**b, "add": {"41": 1}}, 400)
+
+    def test_next_flat_starts_on_the_last_prefix(self):
+        self.assertEqual(self.s["b"]["cc"], "972")
+        s = self.api(self.c, f"flats/{self.flat}", {"label": "1", "tel": "599123456", "old": "0", "cc": "970"})["state"]
+        self.assertEqual((s["flats"][0]["tel"], s["b"]["cc"]), ("970599123456", "970"))
+
     def test_reminders_and_csrf(self):
         self.assertIn(str(self.flat), self.api(self.c, f"reminders/{self.flat}/sent", {})["state"]["sent"])
         self.assertEqual(self.c.post("/api/posts", json={"kind": "notice", "text": "x"}).status_code, 403)
@@ -238,6 +258,7 @@ class LajnaFlexTest(unittest.TestCase):
         with self.store.db(write=True) as c:
             for column in ("status", "trial", "ends_at"):
                 c.execute(f"ALTER TABLE buildings DROP COLUMN {column}")
+            c.execute("ALTER TABLE flats DROP COLUMN since")
             c.execute("UPDATE buildings SET created_at='2027-01-02 12:45:00'")
         self.store.init_db()
         self.store.init_db()
