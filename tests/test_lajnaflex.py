@@ -157,7 +157,7 @@ class LajnaFlexTest(unittest.TestCase):
             self.assertIn(text, log)
 
     def test_changing_floors_and_flats(self):
-        b = {"name": "عمارة تل النسيم", "fee": "50", "open": "400"}
+        b = {"name": "عمارة السلام", "fee": "50", "open": "400"}
         last = self.s["flats"][-1]["id"]
         s = self.api(self.c, "building", {**b, "add": {"1": 1, "8": 2}, "remove": [last]})["state"]
         count = lambda s, n: [f["n"] for f in s["flats"] if f["f"] == n]
