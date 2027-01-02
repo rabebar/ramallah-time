@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import os
+import re
 import secrets
 from datetime import date, timedelta
 from urllib.parse import quote, urlsplit
@@ -22,7 +24,7 @@ from lajnaflex import store
 from lajnaflex.store import db
 
 app = Flask(__name__)
-VERSION = "6"  # changes with every release, so phones load the new files
+VERSION = "7"  # changes with every release, so phones load the new files
 LOGIN_URL = "https://rtstudio.store/lajna/login"
 
 
@@ -103,7 +105,7 @@ def headers(response):
                                    "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' blob:; "
                                    "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"}.items():
         response.headers.setdefault(key, value)
-    if request.endpoint not in ("static", "photo"):
+    if request.endpoint not in ("static", "photo", "show_building"):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -259,9 +261,9 @@ def state(c, **extra):
     sub = {"open": store.is_open(b), "trial": bool(b["trial"]), "suspended": b["status"] == "suspended", "waiting": bool(waiting),
            "ends": b["ends_at"][:10], "days": (parse(b["ends_at"]).date() - now().date()).days}
     data = {"sub": sub, "me": {"id": g.user["id"], "name": g.user["full_name"], "admin": g.admin}, "today": stamp()[:10], "cats": store.CATEGORIES,
-            "b": {"name": b["name"], "start": b["start"], "open": b["opening"], "cc": b["cc"]}, "sent": sent,
+            "b": {"name": b["name"], "start": b["start"], "open": b["opening"], "cc": b["cc"], "photo": (b["photo"] or "")[:8]}, "sent": sent,
             "fees": rows("SELECT since,amount amt FROM fees WHERE building_id=? ORDER BY since"),
-            "flats": rows("SELECT id,floor f,label n,name,tel,old,since FROM flats WHERE building_id=? ORDER BY floor,id"),
+            "flats": [{**f, "pre": json.loads(f["pre"])} for f in rows("SELECT id,floor f,label n,name,tel,old,since,pre FROM flats WHERE building_id=? ORDER BY floor,id")],
             "pays": rows("SELECT id,no,flat_id flat,amount amt,day d,photo IS NOT NULL photo,link FROM payments WHERE building_id=? AND deleted_at IS NULL ORDER BY id"),
             "exps": rows("SELECT id,category cat,amount amt,day d,note t,photo IS NOT NULL photo FROM expenses WHERE building_id=? AND deleted_at IS NULL ORDER BY day DESC,id DESC"),
             "posts": rows("SELECT id,kind,text t,who,done,day d FROM posts WHERE building_id=? ORDER BY id DESC"),
@@ -351,6 +353,18 @@ def edit_building():
         return state(c)
 
 
+def old_months(value, before):
+    """Unpaid months from before the program: a debt on the flat only. The fund sees it when it is paid."""
+    if not isinstance(value, dict) or len(value) > 330:
+        raise Problem("الشهور السابقة غير صحيحة.")
+    months = {}
+    for month in sorted(value):
+        if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", month) or month >= before:
+            raise Problem("الشهور السابقة يجب أن تكون قبل بدء البرنامج.")
+        months[month] = amount_from(value[month])
+    return months
+
+
 @app.post("/api/flats/<int:flat_id>")
 def edit_flat(flat_id):
     data = body()
@@ -364,14 +378,47 @@ def edit_flat(flat_id):
         flat = own(c, "flats", flat_id)
         if c.execute("SELECT 1 FROM flats WHERE building_id=? AND label=? AND id!=?", (g.building["id"], label, flat_id)).fetchone():
             raise Problem("يوجد شقة بهذا الرقم.")
-        c.execute("UPDATE flats SET label=?,name=?,tel=?,old=? WHERE id=?", (label, name, tel, old, flat_id))
+        before = json.loads(flat["pre"])
+        pre = old_months(data["pre"], max(flat["since"], g.building["start"])) if "pre" in data else before
+        c.execute("UPDATE flats SET label=?,name=?,tel=?,old=?,pre=? WHERE id=?", (label, name, tel, old, json.dumps(pre), flat_id))
+        if pre != before:
+            write_log(c, f"غيّر الشهور السابقة على شقة {label}: {len(pre)} شهر، المجموع {money(sum(pre.values()))}")
         if tel[:4] in ("9705", "9725"):  # the next flat starts on the prefix used last
             c.execute("UPDATE buildings SET cc=? WHERE id=?", (tel[:3], g.building["id"]))
         if old != flat["old"]:
-            write_log(c, f"غيّر الدين السابق على شقة {label} من {money(flat['old'])} إلى {money(old)}")
+            write_log(c, f"غيّر المبلغ السابق على شقة {label} من {money(flat['old'])} إلى {money(old)}")
         if name != flat["name"]:
             write_log(c, f"غيّر اسم ساكن شقة {label} إلى {name or 'بدون اسم'}")
         return state(c)
+
+
+def set_building_photo(name):
+    with db(write=True) as c:
+        old = c.execute("SELECT photo FROM buildings WHERE id=?", (g.building["id"],)).fetchone()["photo"]
+        c.execute("UPDATE buildings SET photo=? WHERE id=?", (name, g.building["id"]))
+        reply = state(c)
+    store.remove_photo(g.building["id"], old)
+    return reply
+
+
+@app.post("/api/building/photo")
+def building_photo():
+    name, note = take_photo()
+    if not name:
+        raise Problem(note or "اختر صورة.")
+    return set_building_photo(name)
+
+
+@app.post("/api/building/photo/delete")
+def no_building_photo():
+    return set_building_photo(None)
+
+
+@app.get("/photo/building")
+def show_building():
+    response = send_photo(g.building["id"], g.building["photo"])
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    return response
 
 
 @app.post("/api/flats/<int:flat_id>/delete")

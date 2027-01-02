@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS buildings (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, cc TEXT NOT NULL DEFAULT '970',
     start TEXT NOT NULL, opening INTEGER NOT NULL DEFAULT 0, receipts INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL, last_seen TEXT,
-    status TEXT NOT NULL DEFAULT 'active', trial INTEGER NOT NULL DEFAULT 1, ends_at TEXT NOT NULL DEFAULT '');
+    status TEXT NOT NULL DEFAULT 'active', trial INTEGER NOT NULL DEFAULT 1, ends_at TEXT NOT NULL DEFAULT '', photo TEXT);
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT, building_id INTEGER NOT NULL REFERENCES buildings(id) ON DELETE CASCADE,
     full_name TEXT NOT NULL, phone TEXT NOT NULL UNIQUE, cc TEXT NOT NULL DEFAULT '970', password_hash TEXT NOT NULL,
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS fees (  -- the monthly fee from a month on, so a new 
 CREATE TABLE IF NOT EXISTS flats (
     id INTEGER PRIMARY KEY AUTOINCREMENT, building_id INTEGER NOT NULL REFERENCES buildings(id) ON DELETE CASCADE,
     floor INTEGER NOT NULL, label TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', tel TEXT NOT NULL DEFAULT '', old INTEGER NOT NULL DEFAULT 0 CHECK (old >= 0),
-    since TEXT NOT NULL DEFAULT '');  -- the month it was added, '' for the first ones
+    since TEXT NOT NULL DEFAULT '', pre TEXT NOT NULL DEFAULT '{}');  -- pre: unpaid months before the program, {month: amount}; since: the month it was added, '' for the first ones
 CREATE TABLE IF NOT EXISTS payments (
     id INTEGER PRIMARY KEY AUTOINCREMENT, building_id INTEGER NOT NULL REFERENCES buildings(id) ON DELETE CASCADE,
     flat_id INTEGER NOT NULL REFERENCES flats(id), no INTEGER NOT NULL, amount INTEGER NOT NULL CHECK (amount > 0), day TEXT NOT NULL,
@@ -94,7 +94,8 @@ def init_db():
         connection.executescript(SCHEMA)
         # Databases made before subscriptions: their trial week counts from the day they registered.
         for table, column, kind in (("buildings", "status", "TEXT NOT NULL DEFAULT 'active'"), ("buildings", "trial", "INTEGER NOT NULL DEFAULT 1"),
-                                    ("buildings", "ends_at", "TEXT NOT NULL DEFAULT ''"), ("flats", "since", "TEXT NOT NULL DEFAULT ''")):
+                                    ("buildings", "ends_at", "TEXT NOT NULL DEFAULT ''"), ("flats", "since", "TEXT NOT NULL DEFAULT ''"),
+                                    ("flats", "pre", "TEXT NOT NULL DEFAULT '{}'"), ("buildings", "photo", "TEXT")):
             if column not in {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}:
                 try:
                     connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")

@@ -1,5 +1,5 @@
 // الواجهة تفتح بسرعة حتى مع اتصال ضعيف. بيانات العمارة لا تُحفظ هنا أبداً.
-const CACHE='lajnaflex-v6';
+const CACHE='lajnaflex-v7';
 self.addEventListener('install',e=>{self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil(Promise.all([caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('lajnaflex-')&&x!==CACHE).map(x=>caches.delete(x)))),self.clients.claim()])));
 self.addEventListener('fetch',e=>{

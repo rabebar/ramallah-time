@@ -153,7 +153,7 @@ class LajnaFlexTest(unittest.TestCase):
         self.assertEqual(self.api(self.c, f"flats/{self.flat}", flat)["state"]["flats"][0]["tel"], "970599123456")
         self.assertIn("wa.me/970", self.api(self.c, "users", {"name": "س", "phone": "0599000777", "cc": "970"})["fresh"]["link"])
         log = " ".join(r["text"] for r in self.api(self.c, "log")["log"])
-        for text in ("مصروف نظافة", "من 50 ₪ إلى 60 ₪", "الدين السابق"):
+        for text in ("مصروف نظافة", "من 50 ₪ إلى 60 ₪", "المبلغ السابق"):
             self.assertIn(text, log)
 
     def test_changing_floors_and_flats(self):
@@ -170,6 +170,24 @@ class LajnaFlexTest(unittest.TestCase):
         other = self.building("0599000999", "عمارة ثانية")
         self.api(other, "building", {**b, "remove": [self.flat]}, 404)
         self.api(self.c, "building", {**b, "add": {"41": 1}}, 400)
+
+    def test_unpaid_months_before_the_program(self):
+        flat = {"label": "1", "name": "أبو خليل", "tel": "", "old": "0"}
+        pre = {"2025-12": "40", "2026-10": "50"}
+        row = self.api(self.c, f"flats/{self.flat}", {**flat, "pre": pre})["state"]["flats"][0]
+        self.assertEqual(row["pre"], {"2025-12": 4000, "2026-10": 5000})
+        self.assertEqual(self.api(self.c, f"flats/{self.flat}", flat)["state"]["flats"][0]["pre"], row["pre"])  # an older open page changes nothing
+        for bad in ({self.store.stamp()[:7]: "50"}, {"2026-13": "50"}, {"2026-10": "x"}, [1]):
+            self.api(self.c, f"flats/{self.flat}", {**flat, "pre": bad}, 400)
+        s = self.api(self.c, "state")["state"]
+        self.assertEqual((s["b"]["open"], s["pays"]), (40000, []))  # the fund does not change
+
+    def test_building_photo(self):
+        r = self.form(self.c, "building/photo", photo=(picture(), "p.jpg"))
+        self.assertEqual(len(r["state"]["b"]["photo"]), 8)
+        self.assertEqual(self.c.get("/photo/building").mimetype, "image/jpeg")
+        self.assertEqual(self.building("0599000999").get("/photo/building").status_code, 404)
+        self.assertEqual(self.api(self.c, "building/photo/delete", {})["state"]["b"]["photo"], "")
 
     def test_next_flat_starts_on_the_last_prefix(self):
         self.assertEqual(self.s["b"]["cc"], "972")
@@ -259,6 +277,8 @@ class LajnaFlexTest(unittest.TestCase):
             for column in ("status", "trial", "ends_at"):
                 c.execute(f"ALTER TABLE buildings DROP COLUMN {column}")
             c.execute("ALTER TABLE flats DROP COLUMN since")
+            c.execute("ALTER TABLE flats DROP COLUMN pre")
+            c.execute("ALTER TABLE buildings DROP COLUMN photo")
             c.execute("UPDATE buildings SET created_at='2027-01-02 12:45:00'")
         self.store.init_db()
         self.store.init_db()
