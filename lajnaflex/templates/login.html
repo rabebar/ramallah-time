@@ -7,5 +7,6 @@
 <label class="chk"><input type="checkbox" data-eye="pw">إظهار كلمة المرور</label>
 <button class="btn">دخول</button></form>
 <a class="btn s" href="{{ url_for('register') }}">عمارة جديدة؟ أنشئ حساباً</a>
+<button class="btn s" id="inst" type="button" hidden>تحميل البرنامج على الهاتف</button><div class="note" id="insthow" hidden></div>
 <p class="center"><a class="link" target="_blank" rel="noopener" href="https://wa.me/970592776784?text={{ 'مرحبا، نسيت كلمة المرور لحسابي على لجنة فليكس.'|urlencode }}">نسيت كلمة المرور؟</a></p>
 {% endblock %}

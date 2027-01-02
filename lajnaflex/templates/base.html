@@ -24,6 +24,6 @@
 </main>
 {{ foot() }}
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static',filename='pages.js') }}?v={{ version }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='pages.js') }}?v={{ version }}"></script><script src="{{ url_for('static',filename='install.js') }}?v={{ version }}"></script>{% endblock %}
 </body>
 </html>

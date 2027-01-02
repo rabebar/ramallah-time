@@ -42,6 +42,27 @@
       ('WhatsApp statements', 'A ready message with dates, amounts and the total. You press send.'),
       ('Staff accounts', 'Staff add invoices; you decide who may record payments.')
     ] %}
+  {% elif product == 'lajnaflex' %}
+    {% set page_title = 'LajnaFlex: Building Committee Software' %}
+    {% set eyebrow = 'For apartment building committees' %}
+    {% set headline = 'Who paid, who did not, and where every shekel went' %}
+    {% set summary = 'LajnaFlex replaces the building committee\'s notebook: monthly dues for every flat, expenses with pictures of the bills, and receipts, reminders and a monthly statement on WhatsApp. The app itself is in Arabic.' %}
+    {% set price = 'One week free · 10 ILS monthly or 120 ILS yearly for the whole building · no setup fee' %}
+    {% set primary_url = '/lajna/register' %}
+    {% set primary_label = 'Start the Free Week' %}
+    {% set login_url = '/lajna/login' %}
+    {% set login_label = 'LajnaFlex Login' %}
+    {% set accent = '#2f478f' %}
+    {% set hero_visual = '/static/assets/product-lajnaflex.webp' %}
+    {% set hero_visual_alt = 'LajnaFlex phone screens: the building, the monthly reminder and a receipt' %}
+    {% set features = [
+      ('The building at a glance', 'Yellow windows paid, dark ones did not. Tap a flat to record a payment.'),
+      ('Receipts on WhatsApp', 'Photograph the receipt and the resident opens it from a link, with no account.'),
+      ('Monthly reminders', 'From the 1st of the month a message is ready for each flat, with the dues and old debt. You press send.'),
+      ('Expenses with their bills', 'Cleaning, repairs, electricity and the lift, each with a picture of its bill.'),
+      ('A statement for the residents', 'Income, expenses and what is left, ready for the building\'s group.'),
+      ('Three committee accounts', 'One person edits and two only read, with a log of every change to the money.')
+    ] %}
   {% else %}
     {% set page_title = 'Custom Website and Web System Design' %}
     {% set eyebrow = 'Made-to-order development' %}
@@ -106,6 +127,28 @@
     ('الدفعات الجزئية', 'تُخصم الدفعة من أقدم فاتورة أولاً، ويمكن إلغاؤها إذا سُجلت بالخطأ.'),
     ('كشف حساب عبر واتساب', 'رسالة جاهزة بالتواريخ والمبالغ والمجموع، ترسلها أنت بضغطة.'),
     ('حسابات للموظفين', 'الموظف يضيف الفواتير، وأنت تقرر إن كان يسجل الدفعات.')
+  ] %}
+{% elif product == 'lajnaflex' %}
+  {% set page_title = 'برنامج لجنة العمارة: اشتراكات ومصاريف البناية' %}
+  {% set meta_description = 'لجنة فليكس: برنامج لجنة العمارة بالعربي على الهاتف. اشتراكات الشقق، مصاريف البناية، وصولات وتذكير عبر واتساب. أسبوع مجاني، ثم 10 شيقل في الشهر للعمارة كلها.' %}
+  {% set eyebrow = 'للجان العمارات السكنية' %}
+  {% set headline = 'من دفع، ومن لم يدفع، وأين صُرف كل شيقل' %}
+  {% set summary = 'لجنة فليكس بدل دفتر لجنة العمارة: اشتراك كل شقة، والمصاريف بصور فواتيرها، والوصل والتذكير وكشف الشهر عبر واتساب.' %}
+  {% set price = 'أسبوع مجاني · 10 شيقل في الشهر أو 120 في السنة للعمارة كلها · بدون رسوم تأسيس' %}
+  {% set primary_url = '/lajna/register' %}
+  {% set primary_label = 'جرّب أسبوعاً مجاناً' %}
+  {% set login_url = '/lajna/login' %}
+  {% set login_label = 'دخول لجنة فليكس' %}
+  {% set accent = '#2f478f' %}
+  {% set hero_visual = '/static/assets/product-lajnaflex.webp' %}
+  {% set hero_visual_alt = 'شاشات لجنة فليكس على الهاتف: العمارة، وتذكير الشهر، ووصل الدفع' %}
+  {% set features = [
+    ('العمارة أمامك', 'الشباك الأصفر دفع، والكحلي لم يدفع. اضغط على الشقة لتسجيل الدفعة.'),
+    ('الوصل عبر واتساب', 'صوّر الوصل وأرسله، فيفتحه الساكن من رابط من دون حساب.'),
+    ('تذكير كل شهر', 'من أول الشهر تجد رسالة جاهزة لكل شقة، فيها الاشتراك والدين السابق. ترسلها أنت بضغطة.'),
+    ('المصاريف بفواتيرها', 'النظافة والصيانة وكهرباء الدرج والمصعد، ومع كل مصروف صورة فاتورته.'),
+    ('كشف الشهر للسكان', 'ما دخل وما صُرف وما بقي، جاهز للإرسال إلى مجموعة العمارة.'),
+    ('ثلاثة حسابات للجنة', 'واحد يعدّل واثنان للقراءة فقط، مع سجل بكل تغيير على المبالغ.')
   ] %}
 {% else %}
   {% set page_title = 'تصميم موقع أو نظام خاص' %}
@@ -176,7 +219,7 @@
 <body class="{{ 'ltr' if is_en else 'rtl' }}">
   <header><div class="wrap nav"><a class="rt-brand" href="/" aria-label="RT Studio"><img src="/static/brand/rt-icon.png" alt="" width="38" height="38"><span class="rt-brand-text"><span class="rt-brand-name">RT Studio</span><span class="rt-brand-tag">Software Solutions for Small Businesses</span></span></a><a class="back" href="/#products">{{ 'Products' if is_en else 'المنتجات' }} {{ '→' if is_en else '←' }}</a><a class="lang-switch" href="{{ switch_url }}" lang="{{ 'ar' if is_en else 'en' }}">{{ 'عربي' if is_en else 'EN' }}</a></div></header>
   <main>
-    <section class="hero"><div class="wrap hero-inner"><div class="hero-copy"><span class="eyebrow">{{ eyebrow }}</span><h1>{{ headline }}</h1><p>{{ summary }}</p><div class="price">{{ price }}</div><div class="actions"><a class="btn primary" href="{{ primary_url }}" {% if product == 'custom' %}target="_blank" rel="noopener"{% endif %}>{{ primary_label }}</a><a class="btn secondary" href="{{ login_url }}">{{ login_label }}</a>{% if product == 'flex' %}<a class="btn secondary" href="/flex/login?install=1">{{ 'Install on Computer' if is_en else 'تنزيل FLEX للكمبيوتر' }}</a>{% endif %}</div></div>{% if product == 'debtflex' %}<figure class="hero-visual ba" id="ba"><div class="ba-stage"><img src="/static/assets/debtflex-after.webp" alt="{{ 'The same shopkeeper with a clean counter, checking his phone' if is_en else 'صاحب المحل نفسه خلف طاولة مرتبة ينظر إلى هاتفه' }}" width="1280" height="960" fetchpriority="high"><img class="ba-before" src="/static/assets/debtflex-before.webp" alt="{{ 'A shopkeeper lost in a debt notebook, with a drawer full of receipts' if is_en else 'صاحب محل يبحث في دفتر الديون والدرج مليء بالفواتير' }}" width="1280" height="960" fetchpriority="high"></div><span class="ba-tag before">{{ 'Before' if is_en else 'قبل' }}</span><span class="ba-tag after">{{ 'After' if is_en else 'بعد' }}</span><span class="ba-line" aria-hidden="true"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></i></span><input type="range" min="0" max="100" value="38" aria-label="{{ 'Compare before and after' if is_en else 'قارن بين قبل وبعد' }}"><img class="ba-phone" src="/static/assets/debtflex-phone.webp" alt="{{ 'DebtFlex home screen on a phone' if is_en else 'شاشة DebtFlex الرئيسية على الهاتف' }}" width="468" height="960"></figure><script>(function(){var b=document.getElementById('ba'),r=b.querySelector('input');r.addEventListener('input',function(){b.classList.add('held');b.style.setProperty('--p',r.value)})})()</script>{% else %}<figure class="hero-visual{% if product == 'flex' %} flex-product-visual{% endif %}"><img src="{{ hero_visual }}" alt="{{ hero_visual_alt }}" width="1536" height="1024" fetchpriority="high"></figure>{% endif %}</div></section>
+    <section class="hero"><div class="wrap hero-inner"><div class="hero-copy"><span class="eyebrow">{{ eyebrow }}</span><h1>{{ headline }}</h1><p>{{ summary }}</p><div class="price">{{ price }}</div><div class="actions"><a class="btn primary" href="{{ primary_url }}" {% if product == 'custom' %}target="_blank" rel="noopener"{% endif %}>{{ primary_label }}</a><a class="btn secondary" href="{{ login_url }}">{{ login_label }}</a>{% if product == 'flex' %}<a class="btn secondary" href="/flex/login?install=1">{{ 'Install on Computer' if is_en else 'تنزيل FLEX للكمبيوتر' }}</a>{% endif %}{% if product == 'lajnaflex' %}<a class="btn secondary" href="/lajna/login?install=1">{{ 'Install on Your Phone' if is_en else 'حمّله على هاتفك' }}</a>{% endif %}</div></div>{% if product == 'debtflex' %}<figure class="hero-visual ba" id="ba"><div class="ba-stage"><img src="/static/assets/debtflex-after.webp" alt="{{ 'The same shopkeeper with a clean counter, checking his phone' if is_en else 'صاحب المحل نفسه خلف طاولة مرتبة ينظر إلى هاتفه' }}" width="1280" height="960" fetchpriority="high"><img class="ba-before" src="/static/assets/debtflex-before.webp" alt="{{ 'A shopkeeper lost in a debt notebook, with a drawer full of receipts' if is_en else 'صاحب محل يبحث في دفتر الديون والدرج مليء بالفواتير' }}" width="1280" height="960" fetchpriority="high"></div><span class="ba-tag before">{{ 'Before' if is_en else 'قبل' }}</span><span class="ba-tag after">{{ 'After' if is_en else 'بعد' }}</span><span class="ba-line" aria-hidden="true"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6-6 6 6 6M15 6l6 6-6 6"/></svg></i></span><input type="range" min="0" max="100" value="38" aria-label="{{ 'Compare before and after' if is_en else 'قارن بين قبل وبعد' }}"><img class="ba-phone" src="/static/assets/debtflex-phone.webp" alt="{{ 'DebtFlex home screen on a phone' if is_en else 'شاشة DebtFlex الرئيسية على الهاتف' }}" width="468" height="960"></figure><script>(function(){var b=document.getElementById('ba'),r=b.querySelector('input');r.addEventListener('input',function(){b.classList.add('held');b.style.setProperty('--p',r.value)})})()</script>{% else %}<figure class="hero-visual{% if product == 'flex' %} flex-product-visual{% endif %}"><img src="{{ hero_visual }}" alt="{{ hero_visual_alt }}" width="1536" height="1024" fetchpriority="high"></figure>{% endif %}</div></section>
     <section class="features"><div class="wrap"><div class="section-head"><small>{{ 'What do you get?' if is_en else 'ما الذي تحصل عليه؟' }}</small><h2>{{ 'Features designed around your goal' if is_en else 'مزايا تخدم هدفك مباشرة' }}</h2></div><div class="grid">{% for title, description in features %}<article class="card"><span>✓</span><h3>{{ title }}</h3><p>{{ description }}</p></article>{% endfor %}</div></div></section>
     {% if product == 'custom' %}
     <section class="wrap work"><img src="/static/assets/mizan-political-showcase.png" alt="{{ 'Mizan Political website' if is_en else 'موقع مؤسسة الميزان السياسي' }}"><div class="work-copy"><small>{{ 'Featured work' if is_en else 'من أعمالنا' }}</small><h2>{{ 'Mizan Political' if is_en else 'مؤسسة الميزان السياسي' }}</h2><p>{{ 'An Arabic research and media website for news, analysis, and translations, with a responsive editorial interface, search, and clear content categories.' if is_en else 'موقع بحثي وإعلامي عربي للأخبار والتحليلات والترجمات، بواجهة تحريرية متجاوبة وبحث وتصنيفات واضحة.' }}</p><a href="https://www.rtstudio.store/mizan-political/" target="_blank" rel="noopener noreferrer">{{ 'Visit the live website ↗' if is_en else 'زيارة الموقع الحي ↗' }}</a></div></section>
@@ -192,6 +235,15 @@
       <div><h3>في أي دول يعمل؟</h3><p>في فلسطين والأردن وسوريا والكويت، بالشيقل والدينار الأردني والليرة السورية والدينار الكويتي.</p></div>
     </div></div></section>
     {% endif %}
+    {% if product == 'lajnaflex' and not is_en %}
+    <section class="faq"><div class="wrap"><div class="section-head"><small>أسئلة شائعة</small><h2>ما تسأل عنه لجان العمارات</h2></div><div class="faq-list">
+      <div><h3>هل يدفع كل ساكن؟</h3><p>لا. السعر للعمارة كلها مهما كان عدد الشقق، وتدفعه اللجنة من صندوق العمارة.</p></div>
+      <div><h3>هل يحتاج السكان إلى حساب أو تحميل البرنامج؟</h3><p>لا. البرنامج للجنة فقط، ويصل الساكن الوصل والتذكير على واتساب.</p></div>
+      <div><h3>هل يُرسل التذكير وحده؟</h3><p>يجهّز البرنامج رسالة كل شقة من أول الشهر، ويضغط المسؤول زر الإرسال.</p></div>
+      <div><h3>ماذا يحدث بعد أسبوع التجربة؟</h3><p>تبقى بياناتك محفوظة وتستطيع رؤيتها، ويعود التسجيل عليها بعد الاشتراك.</p></div>
+      <div><h3>كيف أحمّله على هاتفي؟</h3><p>افتح <a href="/lajna/login?install=1">صفحة الدخول</a> واضغط «تحميل البرنامج على الهاتف». يعمل على أندرويد وآيفون.</p></div>
+    </div></div></section>
+    {% endif %}
     {% if product == 'flex' %}
     <section class="agents" id="agents"><div class="wrap agents-inner"><div class="agents-copy"><small>{{ 'Partner with us' if is_en else 'شراكة' }}</small><h2>{{ 'Authorized FLEX agents wanted' if is_en else 'مطلوب وكلاء معتمدين لبرنامج FLEX' }}</h2><p>{{ 'We are looking for one trusted agent in each of Palestine, Jordan, Syria and Kuwait to introduce FLEX to laundries in their country, collect subscriptions locally, and help each laundry get started.' if is_en else 'نبحث عن وكيل موثوق في كل من فلسطين والأردن وسوريا والكويت، يعرّف المغاسل في بلده على FLEX، ويستلم الاشتراكات محلياً، ويساعد كل مغسلة على البدء.' }}</p><a class="btn agents-btn" href="https://wa.me/970592776784?text={{ 'Hello%2C%20I%20would%20like%20to%20become%20an%20authorized%20FLEX%20agent%20in%20my%20country%3A%20' if is_en else '%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D8%8C%20%D8%A8%D8%AF%D9%8A%20%D8%A3%D9%83%D9%88%D9%86%20%D9%88%D9%83%D9%8A%D9%84%20%D9%85%D8%B9%D8%AA%D9%85%D8%AF%20%D9%84%D8%A8%D8%B1%D9%86%D8%A7%D9%85%D8%AC%20FLEX%20%D9%81%D9%8A%20%D8%A8%D9%84%D8%AF%D9%8A%3A%20' }}" target="_blank" rel="noopener">{{ 'Apply on WhatsApp' if is_en else 'قدّم طلبك عبر واتساب' }}</a></div><ul class="agents-list"><li><b>{{ 'Commission on every subscription' if is_en else 'عمولة على كل اشتراك' }}</b><span>{{ 'Earn on every laundry you bring, for as long as it stays subscribed.' if is_en else 'دخل من كل مغسلة تجلبها، طوال مدة اشتراكها.' }}</span></li><li><b>{{ 'Training and support' if is_en else 'تدريب ودعم' }}</b><span>{{ 'We train you on FLEX and support you with every customer.' if is_en else 'ندرّبك على البرنامج وندعمك مع كل زبون.' }}</span></li><li><b>{{ 'Activation by RT Studio only' if is_en else 'التفعيل من RT Studio فقط' }}</b><span>{{ 'Accounts are activated only by RT Studio, after the payment or a transfer receipt is received.' if is_en else 'لا يُفعَّل أي حساب إلا من RT Studio، وبعد استلام المبلغ أو صورة الحوالة.' }}</span></li></ul></div></section>
     {% endif %}
@@ -199,7 +251,7 @@
   </main>
   <footer><img class="rt-footer-logo" src="/static/brand/rt-logo.png" alt="RT Studio — Software Solutions for Small Businesses" width="624" height="204">© 2026 RT Studio · {{ 'Made in Palestine' if is_en else 'صُنع في فلسطين' }}</footer>
   <script>localStorage.setItem('rt_lang','{{ lang|default("ar") }}');</script>
-{% with wa_page=product if product in ('flex','debtflex') else 'websites' %}{% include '_wa_help.html' %}{% endwith %}
-{% with page=product if product in ('flex','debtflex') else 'websites' %}{% include '_visit.html' %}{% endwith %}
+{% with wa_page=product if product in ('flex','debtflex','lajnaflex') else 'websites' %}{% include '_wa_help.html' %}{% endwith %}
+{% with page=product if product in ('flex','debtflex','lajnaflex') else 'websites' %}{% include '_visit.html' %}{% endwith %}
 </body>
 </html>

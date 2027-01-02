@@ -266,6 +266,7 @@ def render_public_product(product, lang):
     paths = {
         'flex': {'ar': '/products/flex', 'en': '/en/products/flex'},
         'debtflex': {'ar': '/products/debtflex', 'en': '/en/products/debtflex'},
+        'lajnaflex': {'ar': '/products/lajnaflex', 'en': '/en/products/lajnaflex'},
         'custom': {'ar': '/services/custom-websites', 'en': '/en/services/custom-websites'},
     }
     return render_template(
@@ -288,6 +289,12 @@ def flex_product(lang):
 @app.route('/en/products/debtflex', defaults={'lang': 'en'})
 def debtflex_product(lang):
     return render_public_product('debtflex', lang)
+
+
+@app.route('/products/lajnaflex', defaults={'lang': 'ar'})
+@app.route('/en/products/lajnaflex', defaults={'lang': 'en'})
+def lajnaflex_product(lang):
+    return render_public_product('lajnaflex', lang)
 
 
 @app.route('/services/custom-websites', defaults={'lang': 'ar'})
@@ -601,9 +608,11 @@ def sitemap_xml():
         'https://rtstudio.store/kids-world',
         'https://rtstudio.store/products/flex',
         'https://rtstudio.store/products/debtflex',
+        'https://rtstudio.store/products/lajnaflex',
         'https://rtstudio.store/services/custom-websites',
         'https://rtstudio.store/en/products/flex',
         'https://rtstudio.store/en/products/debtflex',
+        'https://rtstudio.store/en/products/lajnaflex',
         'https://rtstudio.store/en/services/custom-websites',
     ]
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n'

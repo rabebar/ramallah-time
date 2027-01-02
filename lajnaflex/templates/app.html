@@ -6,4 +6,4 @@
 <div id="toast" role="status" hidden><span></span><button data-a="undo">تراجع</button></div>
 <form method="post" action="{{ url_for('logout') }}" id="out" hidden></form>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static',filename='app.js') }}?v={{ version }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static',filename='install.js') }}?v={{ version }}"></script><script src="{{ url_for('static',filename='app.js') }}?v={{ version }}"></script>{% endblock %}

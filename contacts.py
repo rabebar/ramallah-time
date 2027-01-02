@@ -13,7 +13,7 @@ from collections import defaultdict
 from flask import Blueprint, abort, flash, jsonify, redirect, request, session, url_for
 
 contacts_bp = Blueprint('contacts', __name__)
-PAGES = {'home': 'الصفحة الرئيسية', 'links': 'صفحة الروابط', 'flex': 'صفحة FLEX', 'debtflex': 'صفحة DebtFlex', 'websites': 'صفحة تصميم المواقع'}
+PAGES = {'home': 'الصفحة الرئيسية', 'links': 'صفحة الروابط', 'flex': 'صفحة FLEX', 'debtflex': 'صفحة DebtFlex', 'lajnaflex': 'صفحة لجنة فليكس', 'websites': 'صفحة تصميم المواقع'}
 PER_HOUR, MOST_WAITING = 5, 500  # requests from one address, and unanswered requests in all
 _sent, _lock, _ready = defaultdict(list), threading.Lock(), False
 

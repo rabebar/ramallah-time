@@ -52,6 +52,9 @@ const TABS=[['home','العمارة','M5 21V3h14v18zM9 7h2M13 7h2M9 11h2M13 11h2
 const ad=h=>S.me.admin?h:'';
 const sub=()=>{const s=S.sub;return s.suspended?'الحساب متوقف':s.open?(s.trial?'تجربة مجانية':'الاشتراك فعّال')+' حتى '+dS(s.ends):'انتهت '+(s.trial?'التجربة المجانية':'مدة الاشتراك')};
 const subNote=()=>{const s=S.sub;if(s.open&&!s.trial&&s.days>7)return'';return`<div class="note ${s.open?'':'bad'} row"><span>${sub()}${s.open?'':'. البيانات محفوظة، والتسجيل متوقف'}${s.waiting?' · بانتظار تأكيد الدفع':''}</span>${ad(`<a class="btn sm" href="subscription">${s.trial?'اشترك':'تجديد'}</a>`)}</div>`};
+let later=false;try{later=!!localStorage.getItem('lj-later')}catch(e){}
+const instCard=()=>Install.on()||later||!Install.ready()?'':'<div class="card"><h2>حمّل البرنامج على هاتفك</h2><p>يفتح من أيقونته مباشرة، من دون كتابة الرابط.</p><div class="two"><button class="btn" data-a="install">تحميل</button><button class="btn s" data-a="later">لاحقاً</button></div></div>';
+Install.watch(()=>{if(S&&!dlg.open&&!busy)draw()});
 const queue=()=>S.flats.filter(a=>owes(a)>0);
 function draw(){
   document.body.className='app';
@@ -67,7 +70,7 @@ function building(){
   return ROOF+`<div class="fac">${fl.map(f=>{const r=S.flats.filter(a=>a.f===f);return`<div class="fl"><span title="الطابق ${f}">${f}</span><div style="grid-template-columns:repeat(${Math.min(r.length,3)},minmax(0,1fr))">${r.map(a=>{const l=left(a,M),k=!l?'on':l<feeAt(M)?'half':'';return`<button class="win ${k}" data-a="flat" data-v="${a.id}"><b>${esc(who(a))}</b><i>${a.name?esc(a.n)+' · ':''}${!l?'دفع ✓':k?'باقي '+num(l):'لم يدفع'}</i></button>`}).join('')}</div></div>`}).join('')}<div class="door"><span>${esc(S.b.name)}</span><i></i></div></div>`}
 function home(){
   const q=queue(),wait=q.filter(a=>!S.sent[a.id]),ow=[...q].sort((a,b)=>owes(b)-owes(a));
-  return subNote()+ad(wait.length?`<div class="call"><h2>تذكير شهر ${mS(NOW())} جاهز</h2><p>${wait.length===1?'رسالة واحدة تنتظر':wait.length+' رسائل تنتظر'} الإرسال، وفيها الاشتراك والدين السابق.</p><button class="btn" data-a="queue">ابدأ إرسال التذكير</button></div>`:'')
+  return subNote()+instCard()+ad(wait.length?`<div class="call"><h2>تذكير شهر ${mS(NOW())} جاهز</h2><p>${wait.length===1?'رسالة واحدة تنتظر':wait.length+' رسائل تنتظر'} الإرسال، وفيها الاشتراك والدين السابق.</p><button class="btn" data-a="queue">ابدأ إرسال التذكير</button></div>`:'')
   +`<p class="dim">الشباك الأصفر دفع، والكحلي لم يدفع بعد.${ad(' اضغط على الشقة لتسجيل دفعة.')}</p><div class="row"><h2>المطلوب من السكان</h2><span class="sum bad">${sh(ow.reduce((t,a)=>t+owes(a),0))}</span></div><div>${ow.map(a=>`<div class="item"><div><b>${esc(who(a))}</b>${a.name?`<div class="dim">شقة ${esc(a.n)}</div>`:''}</div><span class="num bad">${sh(owes(a))}</span><button class="btn s sm" data-a="flat" data-v="${a.id}">فتح</button></div>`).join('')||'<p class="note ok">كل الشقق مسدّدة.</p>'}</div>`}
 function expenses(ex){
   const cs=S.cats.map(c=>({c,amt:sum(ex.filter(e=>e.cat===c))})).filter(x=>x.amt).sort((a,b)=>b.amt-a.amt);
@@ -79,7 +82,7 @@ function com(){
   return`<div class="row"><h2>إعلانات للسكان</h2>${ad('<button class="btn sm" data-a="post" data-v="notice">إعلان جديد</button>')}</div><div>${n.map(p=>`<div class="item" style="flex-wrap:wrap"><div style="flex-basis:100%">${esc(p.t)}<div class="dim">${dS(p.d)}</div></div><div class="acts"><a class="btn s sm" target="_blank" rel="noopener" href="${esc(wa('',`*إعلان من لجنة ${S.b.name}*\n\n${p.t}`))}">إرسال</a>${ad(`<button class="btn red sm" data-a="delpost" data-v="${p.id}">حذف</button>`)}</div></div>`).join('')||'<p class="dim">لا توجد إعلانات.</p>'}</div>
   <div class="row"><h2>طلبات الصيانة</h2>${ad('<button class="btn sm" data-a="post" data-v="repair">طلب جديد</button>')}</div><div>${r.map(p=>`<div class="item" style="flex-wrap:wrap"><div style="flex-basis:100%"><b>${esc(p.t)}</b><div class="dim">${p.who?esc(p.who)+' · ':''}${dS(p.d)} · ${p.done?'<b class="ok">تم الإصلاح ✓</b>':'<b class="bad">بانتظار الإصلاح</b>'}</div></div>${ad(`<div class="acts"><button class="btn s sm" data-a="done" data-v="${p.id}">${p.done?'إعادة فتح':'تم الإصلاح'}</button><button class="btn red sm" data-a="delpost" data-v="${p.id}">حذف</button></div>`)}</div>`).join('')||'<p class="dim">لا توجد طلبات.</p>'}</div>
   <h2>حسابات اللجنة</h2><div>${S.users.map(u=>`<div class="item" style="flex-wrap:wrap"><div style="flex-basis:100%"><b>${esc(u.name)}${u.id===S.me.id?' (أنت)':''}</b><div class="dim"><bdi dir="ltr">0${u.phone}</bdi> · ${u.role==='admin'?'مسؤول، يسجّل ويعدّل':'للقراءة فقط'}</div></div>${me&&u.role==='viewer'?`<div class="acts"><button class="btn s sm" data-a="newpw" data-v="${u.id}">كلمة مرور جديدة</button><button class="btn red sm" data-a="deluser" data-v="${u.id}">حذف</button></div>`:''}</div>`).join('')}</div>${me&&v.length<2?'<button class="btn s" data-a="adduser">إضافة حساب للقراءة فقط</button>':''}
-  <h2>العمارة</h2><p>${S.flats.length} شقة · الاشتراك ${say(feeAt(NOW()))} في الشهر</p><p>${sub()}</p><div class="g">${ad('<a class="btn" href="subscription">اشتراك البرنامج</a>')}${ad('<button class="btn s" data-a="set">تعديل بيانات العمارة</button><button class="btn s" data-a="addflat">إضافة شقة</button>')}<button class="btn s" data-a="log">سجل التعديلات</button><button class="btn s" data-a="pw">تغيير كلمة المرور</button><button class="btn red" data-a="logout">تسجيل الخروج</button></div>`}
+  <h2>العمارة</h2><p>${S.flats.length} شقة · الاشتراك ${say(feeAt(NOW()))} في الشهر</p><p>${sub()}</p><div class="g">${ad('<a class="btn" href="subscription">اشتراك البرنامج</a>')}${ad('<button class="btn s" data-a="set">تعديل بيانات العمارة</button><button class="btn s" data-a="addflat">إضافة شقة</button>')}${Install.on()?'':'<button class="btn s" data-a="install">تحميل البرنامج على الهاتف</button>'}<button class="btn s" data-a="log">سجل التعديلات</button><button class="btn s" data-a="pw">تغيير كلمة المرور</button><button class="btn red" data-a="logout">تسجيل الخروج</button></div>`}
 const perF=(n,o=[])=>Array.from({length:n},(_,i)=>`<label>طابق ${i+1}<input id="p${i}" name="p${i}" value="${esc(o[i]??3)}" inputmode="numeric" autocomplete="off"></label>`).join('');
 function drawSetup(){
   root.innerHTML=`<header class="top"><div class="w"><h1>لجنة فليكس <bdi>LajnaFlex</bdi></h1><p>${esc(S.b.name)}</p></div></header><main class="w page">${S.me.admin?`<form data-f="setup" class="card"><h2>تجهيز العمارة</h2><p class="dim">مرة واحدة فقط. الأسماء والأرقام تضيفها بعدها من كل شقة.</p>${fld('عدد الطوابق','fl','5',I+' required')}<div><b>عدد الشقق في كل طابق</b><div class="mos" id="per" style="margin-top:8px">${perF(5)}</div></div><p class="note" id="tot">المجموع: 15 شقة</p>${fld('الاشتراك الشهري لكل شقة، بالشيقل','fee','',N+' required')}${fld('رصيد الصندوق الآن','open','0',N)}<button class="btn">ابدأ</button></form>`:'<p class="note">العمارة غير مجهّزة بعد.</p>'}<button class="btn s" data-a="logout">تسجيل الخروج</button></main>${$('#foot').innerHTML}`}
@@ -109,6 +112,7 @@ const fresh=f=>open('حساب '+esc(f.name),`<p class="note ok">الحساب ج�
 
 const A={
   tab:v=>{tab=v;draw();scrollTo(0,0)},m:v=>{M=addM(M,+v);draw()},close:()=>dlg.close(),flat:flatSheet,rec:recSheet,exp:expSheet,queue:queueSheet,
+  install:async()=>{if(!await Install.ask())open('تحميل البرنامج',Install.how())},later:()=>{later=true;try{localStorage.setItem('lj-later','1')}catch(e){}draw()},
   undo:()=>{const u=undo;$('#toast').hidden=true;undo=null;u&&u()},logout:()=>$('#out').submit(),
   cat:(v,b)=>{cat=v;dlg.querySelectorAll('.chips button').forEach(x=>x.setAttribute('aria-pressed',x===b))},
   pic:v=>open('صورة الفاتورة',`<img class="ph" src="photo/${v}" alt="صورة الفاتورة">`),
@@ -156,5 +160,4 @@ dlg.addEventListener('close',()=>{$('#toast').parentNode===dlg&&document.body.ap
 const load=()=>call('state').catch(e=>{if(!S)root.innerHTML=`<main class="w page"><p class="note bad">${esc(e.message)}</p><a class="btn" href="./">إعادة المحاولة</a></main>`});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&!dlg.open&&!busy)load()});
 load();
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

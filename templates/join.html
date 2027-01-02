@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="google-site-verification" content="KLX3kKnhgUvUUs6De5PwzcWfR4wO8qlF7jaEDpRUCo0">
 <title>RT Studio | برنامج مغاسل ودراي كلين، وبرامج للمحلات الصغيرة</title>
-<meta name="description" content="حلول برمجية للمحلات الصغيرة من رام الله: FLEX برنامج إدارة المغاسل والدراي كلين، وDebtFlex لديون المحلات، وتصميم المواقع.">
+<meta name="description" content="حلول برمجية للمحلات الصغيرة من رام الله: FLEX برنامج إدارة المغاسل والدراي كلين، وDebtFlex لديون المحلات، ولجنة فليكس للعمارات، وتصميم المواقع.">
 <link rel="canonical" href="https://rtstudio.store/">
 <link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png">
 <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
@@ -505,6 +505,7 @@ body { background: #F5F8F9; }
 .service-choice-grid .service-choice-card.flex-product { background: #E6F2FD; border: 2px solid #8FC1EC; }
 .service-choice-grid .service-choice-card.solution { background: #DFF6F0; border: 2px solid #7FCDBD; }
 .service-choice-grid .service-choice-card.debtflex-product { background: #FFF3D6; border: 2px solid #E5C26B; }
+.service-choice-grid .service-choice-card.lajna-product { background: #E6EAF8; border: 2px solid #93A4D8; }
 .service-choice-grid .service-choice-card.kids-product { background: #FBE9F1; border: 2px solid #E3A6C2; }
 .service-choice-grid .service-choice-card.custom { background: #EAE8FA; border: 2px solid #B0A9E2; }
 .service-choice-grid .service-choice-card.health { background: #E8F5DF; border: 2px solid #A5CC8B; }
@@ -626,6 +627,17 @@ body { background: #F5F8F9; }
     <a class="product-link" href="/products/debtflex" data-ar="صفحة المنتج" data-en="Product Page">صفحة المنتج</a>
    </div>
   </article>
+  <article class="service-choice-card lajna-product">
+   <span class="product-label" data-ar="للعمارات السكنية" data-en="For Apartment Buildings">للعمارات السكنية</span>
+   <img class="service-icon" src="/lajna/static/icons/icon-192.png" alt="" width="56" height="56" style="border-radius:13px">
+   <h3 data-ar="لجنة فليكس للعمارات" data-en="LajnaFlex for Building Committees">لجنة فليكس للعمارات</h3>
+   <p data-ar="برنامج لجنة العمارة: من دفع الاشتراك ومن لم يدفع، والمصاريف بصور الفواتير، والوصل والتذكير عبر واتساب." data-en="For the building committee: who paid and who did not, expenses with pictures of the bills, and receipts and reminders on WhatsApp.">برنامج لجنة العمارة: من دفع الاشتراك ومن لم يدفع، والمصاريف بصور الفواتير، والوصل والتذكير عبر واتساب.</p>
+   <div class="product-price"><strong data-ar="10 شيقل" data-en="10 ILS">10 شيقل</strong><span data-ar="في الشهر للعمارة كلها · أسبوع مجاني" data-en="per month for the whole building · one week free">في الشهر للعمارة كلها · أسبوع مجاني</span></div>
+   <div class="product-actions">
+    <a class="service-choice-action" href="/lajna/register" data-ar="ابدأ التجربة" data-en="Start Free Trial">ابدأ التجربة</a>
+    <a class="product-link" href="/products/lajnaflex" data-ar="صفحة المنتج" data-en="Product Page">صفحة المنتج</a>
+   </div>
+  </article>
   <article class="service-choice-card kids-product">
    <span class="product-label" data-ar="للأطفال" data-en="For Kids">للأطفال</span>
    <img class="service-icon" src="/static/brand/products/kids-world.svg" alt="" width="56" height="56">
@@ -691,6 +703,7 @@ function setLang(lang) {
  const localizedRoutes = {
   '/products/flex': '/en/products/flex',
   '/products/debtflex': '/en/products/debtflex',
+  '/products/lajnaflex': '/en/products/lajnaflex',
   '/services/custom-websites': '/en/services/custom-websites'
  };
  document.documentElement.lang = lang;
