@@ -577,7 +577,7 @@ Allow: /
 Disallow: /superadmin
 Disallow: /d/
 
-Sitemap: https://www.rtstudio.store/sitemap.xml
+Sitemap: https://rtstudio.store/sitemap.xml
 """
     return content, 200, {'Content-Type': 'text/plain; charset=utf-8'}
 
@@ -585,14 +585,14 @@ Sitemap: https://www.rtstudio.store/sitemap.xml
 @app.route('/sitemap.xml')
 def sitemap_xml():
     urls = [
-        'https://www.rtstudio.store/',
-        'https://www.rtstudio.store/kids-world',
-        'https://www.rtstudio.store/products/flex',
-        'https://www.rtstudio.store/products/debtflex',
-        'https://www.rtstudio.store/services/custom-websites',
-        'https://www.rtstudio.store/en/products/flex',
-        'https://www.rtstudio.store/en/products/debtflex',
-        'https://www.rtstudio.store/en/services/custom-websites',
+        'https://rtstudio.store/',
+        'https://rtstudio.store/kids-world',
+        'https://rtstudio.store/products/flex',
+        'https://rtstudio.store/products/debtflex',
+        'https://rtstudio.store/services/custom-websites',
+        'https://rtstudio.store/en/products/flex',
+        'https://rtstudio.store/en/products/debtflex',
+        'https://rtstudio.store/en/services/custom-websites',
     ]
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
     xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

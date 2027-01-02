@@ -135,20 +135,20 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{{ page_title }} | RT Studio</title>
   <meta name="description" content="{{ meta_description or summary }}">
-  <link rel="canonical" href="https://www.rtstudio.store{{ canonical_url }}">
-  <link rel="alternate" hreflang="{{ lang|default('ar') }}" href="https://www.rtstudio.store{{ canonical_url }}">
-  <link rel="alternate" hreflang="{{ 'ar' if is_en else 'en' }}" href="https://www.rtstudio.store{{ alternate_url }}">
-  <link rel="alternate" hreflang="x-default" href="https://www.rtstudio.store{{ alternate_url if is_en else canonical_url }}">
+  <link rel="canonical" href="https://rtstudio.store{{ canonical_url }}">
+  <link rel="alternate" hreflang="{{ lang|default('ar') }}" href="https://rtstudio.store{{ canonical_url }}">
+  <link rel="alternate" hreflang="{{ 'ar' if is_en else 'en' }}" href="https://rtstudio.store{{ alternate_url }}">
+  <link rel="alternate" hreflang="x-default" href="https://rtstudio.store{{ alternate_url if is_en else canonical_url }}">
   <meta property="og:type" content="website"><meta property="og:site_name" content="RT Studio">
   <meta property="og:title" content="{{ page_title }}"><meta property="og:description" content="{{ meta_description or summary }}">
-  <meta property="og:url" content="https://www.rtstudio.store{{ canonical_url }}"><meta property="og:image" content="https://www.rtstudio.store{{ hero_visual }}">
+  <meta property="og:url" content="https://rtstudio.store{{ canonical_url }}"><meta property="og:image" content="https://rtstudio.store{{ hero_visual }}">
   {% if product == 'flex' %}<script type="application/ld+json">{{ {
     "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "FLEX", "alternateName": "فليكس",
-    "description": meta_description or summary, "url": "https://www.rtstudio.store" ~ canonical_url,
-    "image": "https://www.rtstudio.store" ~ hero_visual, "applicationCategory": "BusinessApplication",
+    "description": meta_description or summary, "url": "https://rtstudio.store" ~ canonical_url,
+    "image": "https://rtstudio.store" ~ hero_visual, "applicationCategory": "BusinessApplication",
     "operatingSystem": "Android, iOS, Windows", "inLanguage": "ar",
     "offers": {"@type": "Offer", "price": "150", "priceCurrency": "ILS", "description": "3 months in Palestine, after a one-time 200 ILS setup"},
-    "publisher": {"@type": "Organization", "name": "RT Studio", "url": "https://www.rtstudio.store/", "telephone": "+970592776784"}
+    "publisher": {"@type": "Organization", "name": "RT Studio", "url": "https://rtstudio.store/", "telephone": "+970592776784"}
   }|tojson }}</script>{% endif %}
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">

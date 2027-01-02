@@ -12,7 +12,7 @@ class SearchTest(unittest.TestCase):
         import app
         cls.c = app.app.test_client()
 
-    def get(self, path, host="www.rtstudio.store"):
+    def get(self, path, host="rtstudio.store"):
         return self.c.get(path, base_url="https://" + host)
 
     def test_flex_page(self):
@@ -28,7 +28,8 @@ class SearchTest(unittest.TestCase):
 
     def test_every_sitemap_page_opens_and_names_itself(self):
         for url in re.findall(r"<loc>(.*?)</loc>", self.get("/sitemap.xml").get_data(as_text=True)):
-            reply = self.get(url.replace("https://www.rtstudio.store", ""))
+            reply = self.get(url.replace("https://rtstudio.store", ""))
+            self.assertTrue(url.startswith("https://rtstudio.store/"), url)  # www redirects here, so Google must see this one
             self.assertEqual(reply.status_code, 200, url)
             self.assertIn(f'rel="canonical" href="{url}"', reply.get_data(as_text=True))
 
