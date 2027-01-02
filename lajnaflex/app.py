@@ -22,7 +22,7 @@ from lajnaflex import store
 from lajnaflex.store import db
 
 app = Flask(__name__)
-VERSION = "4"  # changes with every release, so phones load the new files
+VERSION = "5"  # changes with every release, so phones load the new files
 LOGIN_URL = "https://rtstudio.store/lajna/login"
 
 
