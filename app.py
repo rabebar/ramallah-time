@@ -582,6 +582,12 @@ Sitemap: https://rtstudio.store/sitemap.xml
     return content, 200, {'Content-Type': 'text/plain; charset=utf-8'}
 
 
+# Proves to Google Search Console that the site is his. It has to stay after verification.
+@app.route('/google63008b0ba10f4e83.html')
+def google_verification():
+    return 'google-site-verification: google63008b0ba10f4e83.html', 200, {'Content-Type': 'text/html; charset=utf-8'}
+
+
 @app.route('/sitemap.xml')
 def sitemap_xml():
     urls = [
